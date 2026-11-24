@@ -65,6 +65,10 @@ damage, a table), read it from the disassembly rather than guessing.
   so play builds go out as 720 KB `.st` images.
 - **Speed (decided): 60 Hz, the NES's own speed.** The program switches the shifter to 60 Hz at start
   (`$FF820A` bit 1 clear) and puts the old mode back when it leaves. Game logic runs one NES frame per VBL.
+- **Screen (decided): no overscan.** The NES's 256-pixel-wide picture sits in the middle of the ST's 320, and
+  the 32-pixel margins on each side hold the hearts and Pit's health. The play view is 200 lines of the NES's
+  240, so the camera has to follow Pit inside a shorter window. Overscan for the full height stays an option
+  for later.
 - Vertical scrolling is the cheap direction on the ST (whole lines move, no bit shifts); the screen base
   only moves in 256-byte steps, so fine scrolling still means copying or redrawing lines.
 - Emulator: Hatari 2.4 or later with EmuTOS 512k (never committed; the nes2st repo has a copy). A headless

@@ -16,8 +16,8 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 
 ## 2. World 1 by hand
 
-- Screen: decide with the author how the 256 x 240 NES picture fits the ST's 320 x 200 (overscan, as in
-  Willow and Punch-Out, or a shorter view with the status in the side margins).
+- Screen (decided): the 256-pixel playfield centred, hearts and health in the side margins, 200 lines
+  of view with the camera following Pit. Overscan for the full 240 lines: maybe later, as an option.
 - Vertical scrolling at 60 Hz within the frame budget; the left-right wrap.
 - Pit: walking, jumping, ducking, shooting, the speeds and timings from the disassembly.
 - Then World 1's enemies, doors, hearts, the three stages, and the first fortress.
