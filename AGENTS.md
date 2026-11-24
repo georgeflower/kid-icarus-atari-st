@@ -82,10 +82,10 @@ damage, a table), read it from the disassembly rather than guessing.
   (1 when the camera moved), arrow hit `$D994` (|dy| < 12, |dx| < 8), touching Pit `$DA41` (push 4 apart,
   `$0728` = 127, health minus `$7E40[type]`), walk/fall `$9017`, speeds and moves `$DBF8`/`$DC23`, drawing
   `$C7D5`. Hit: puff for 24 frames, then a heart worth 1 until the timer ends (`$DEEA`).
-- **The NES's map buffer is not quite the map**: at 1-1's start two cells of screen 1 (`$069E`, `$06AE`) hold
-  `$50`/`$24` where the stage data gives `$58` (RAM used for something else, not found). Enemies sampling
-  there (near the top of the picture) can then differ from the NES; `pit_heart.txt` is compared to frame 830
-  for that reason.
+- **Doors**: the chamber doors come from a table in the fixed bank at `$F001` (via `$7F56`; entries stage,
+  screen, position, door); the game writes `$50` at the position and the door number (`$20-$2F`) one row
+  below. Pit goes in when a side sample (`$04D5`/`$04D6`) is `$2x` (`$CD5C`). The stage exit is door `$29`,
+  in the stage data at row 10, column 14 of the top screen of every World 1 stage.
 - **Camera** (bank 2 `$9411`): while Pit is above line 128 the camera moves up one line a frame and Pit down
   one, until the stage's top. It never moves down. `$FD`/`$1A` count the camera down.
 - Worlds 1 and 3 scroll up; World 2 scrolls sideways; fortresses are flip-screen mazes; the sky world
@@ -123,7 +123,12 @@ damage, a table), read it from the disassembly rather than guessing.
   took more than one VBL; the arrows are compared too. `--start X,Y` places Pit on both (`pit_fall.txt` from
   34,100 moves the camera). The walkers, Pit's health, hurt counter and hearts are compared too, and the
   NES's walkers at the start are copied into the test build. Scripts: pit_walk, pit_climb, pit_more,
-  pit_fall, pit_shoot, pit_enemies, pit_kill and pit_heart (both `--start 110,60`; pit_heart `--frames 830`).
+  pit_fall, pit_shoot, pit_enemies, pit_kill and pit_heart (both `--start 110,60`).
+- **Stages**: `tools/make_w1.py` writes all three World 1 stages and a `stage_table` of offsets (the PRG
+  has no relocations); `new_stage` in `main.s` copies one into the `V_S...` pointers. ST colours 0-7 are
+  fixed for the sprites, 8-15 are the stage's background. `make START_STAGE=1` (or 2) begins in 1-2 (1-3);
+  `make START_EXIT=1` begins at 1-1's top beside the exit, to check it. The test build needs Hatari with
+  1 MB (`pit_test.py` asks for it) because of its log; the game itself fits the 512 KB machine.
 - Emulator: Hatari 2.4 or later with EmuTOS 512k (never committed; the nes2st repo has a copy). A headless
   check: `SDL_VIDEODRIVER=dummy hatari --tos etos512k.img --machine st --memsize 0 --disk-a KID001.ST
   --auto 'A:\ICARUS.PRG' --fast-forward true --sound off --avirecord --avi-file out.avi --run-vbls 1500`,

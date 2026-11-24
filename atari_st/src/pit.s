@@ -35,14 +35,14 @@ sample_at:
         move.b  %d2,%d0
         add.w   V_CAM(%a5),%d0
         lsr.w   #4,%d0
-        cmp.w   #STAGE_ROWS,%d0
+        cmp.w   V_SROWS(%a5),%d0
         bcc.s   9f
         lsl.w   #4,%d0
         moveq   #0,%d1
         move.b  %d3,%d1
         lsr.b   #4,%d1
         add.w   %d1,%d0
-        lea     stage_coll(%pc),%a0
+        move.l  V_SCOLL(%a5),%a0
         move.b  0(%a0,%d0.w),%d0
         rts
 9:      moveq   #0,%d0                          | below the stage: nothing to stand on
@@ -465,6 +465,24 @@ d2d6:
         addq.b  #1,PY(%a5)
 6:      addq.b  #1,PY(%a5)
 7:      addq.b  #1,PY(%a5)
+9:      rts
+
+| $CD5C: a door at Pit's side (map number $20-$2F) takes him in. The exit door ($29) ends the stage; the
+| doors to chambers are not done yet.
+doors:
+        move.b  S5(%a5),%d0
+        move.b  %d0,%d1
+        and.b   #0xF0,%d1
+        cmp.b   #0x20,%d1
+        beq.s   1f
+        move.b  S6(%a5),%d0
+        move.b  %d0,%d1
+        and.b   #0xF0,%d1
+        cmp.b   #0x20,%d1
+        bne.s   9f
+1:      cmp.b   #EXIT_DOOR,%d0
+        bne.s   9f
+        move.w  #1,V_NEXT(%a5)
 9:      rts
 
 | Bank 2 $9411: above line 128 the camera moves up a line and Pit down a line, until the stage's top.

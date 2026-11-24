@@ -83,7 +83,17 @@ V_SAVEP         = 338                   | .l  save slots (above the screen buffe
 V_TESTP         = 342                   | .l  the test build's log (after the save slots)
 SLOTS           = 12                    | 0-1 Pit, 2-3 the arrows, 4-11 the walkers (drawn in that order)
 SLOT            = 6+PIT_LINES*16        | .w lines, .l address, the lines (16 bytes each)
-V_SIZE          = 346
+V_STAGE         = 346                   | .w  0-2: stage 1-1 to 1-3
+V_SPAL          = 348                   | the stage (copied from stage_table): .l palette
+V_SMT           = 352                   | .l  blocks
+V_SGFX          = 356                   | .l  map of blocks
+V_SCOLL         = 360                   | .l  map numbers (collision)
+V_STYPES        = 364                   | .l  enemy type per screen
+V_SROWS         = 368                   | .w  rows
+V_SCAM0         = 370                   | .w  the camera at the start
+V_SLINES        = 372                   | .w  rows * 16
+V_NEXT          = 374                   | .w  1: Pit went through the exit door
+V_SIZE          = 376
 SAVESIZE        = 4*SLOTS*SLOT
 .ifdef TEST
 TESTSIZE        = TEST_FRAMES*36
@@ -191,12 +201,11 @@ start:
         bsr     wait_vbl
         clr.b   0xffff8260.w                    | low resolution
         bclr    #1,0xffff820a.w                 | 60 Hz
-        lea     st_palette(%pc),%a0
-        lea     0xffff8240.w,%a1
-        moveq   #15,%d0
-4:      move.w  (%a0)+,(%a1)+
-        dbra    %d0,4b
-
+        clr.w   V_STAGE(%a5)                    | a new game
+.ifdef START_STAGE
+        move.w  #START_STAGE,V_STAGE(%a5)       | make START_STAGE=N: begin in 1-(N+1)
+.endif
+        clr.w   V_HEARTS(%a5)
         bsr     new_stage
 .ifdef TEST
 .ifdef TEST_PY0
@@ -219,10 +228,20 @@ frame:
         bsr     test_pad
 .endif
         bsr     pit_update
+        bsr     doors
         bsr     camera
         bsr     arrows
         bsr     walkers
-        tst.w   V_PITDEAD(%a5)                  | no health left: start again (no game over yet)
+        tst.w   V_NEXT(%a5)                     | through the exit door: the next stage (after 1-3, 1-1 again)
+        beq.s   2f
+        move.w  V_STAGE(%a5),%d0
+        addq.w  #1,%d0
+        cmp.w   #3,%d0
+        bcs.s   3f
+        moveq   #0,%d0
+3:      move.w  %d0,V_STAGE(%a5)
+        bra.s   0f
+2:      tst.w   V_PITDEAD(%a5)                  | no health left: start again (no game over yet)
         bne.s   0f
         cmp.w   #0xE8,V_PY(%a5)                 | fell off the bottom: start again
         bcs.s   1f
@@ -501,9 +520,38 @@ draw_text:
 
 | ---- the stage ----------------------------------------------------------------------------------
 new_stage:
-        move.w  #STAGE_CAM0,V_CAM(%a5)
+        lea     stage_table(%pc),%a0            | the stage's tables and its colours
+        move.w  V_STAGE(%a5),%d0
+        mulu    #24,%d0
+        add.w   %d0,%a0
+        lea     V_SPAL(%a5),%a1
+        lea     stage_table(%pc),%a2            | offsets -> addresses
+        moveq   #4,%d0
+5:      move.l  (%a0)+,%d1
+        add.l   %a2,%d1
+        move.l  %d1,(%a1)+
+        dbra    %d0,5b
+        move.l  (%a0)+,(%a1)+                   | rows, cam0
+        move.w  V_SROWS(%a5),%d0
+        lsl.w   #4,%d0
+        move.w  %d0,V_SLINES(%a5)
+        clr.w   V_NEXT(%a5)
+        bsr     wait_vbl
+        move.l  V_SPAL(%a5),%a0
+        lea     0xffff8240.w,%a1
+        moveq   #15,%d0
+4:      move.w  (%a0)+,(%a1)+
+        dbra    %d0,4b
+        move.w  V_SCAM0(%a5),V_CAM(%a5)
         move.w  #PIT_X0,V_PX(%a5)
         move.w  #PIT_Y0,V_PY(%a5)
+.ifdef START_EXIT
+        tst.w   V_STAGE(%a5)                    | check build: 1-1 starts at its top, by the exit
+        bne.s   1f
+        clr.w   V_CAM(%a5)
+        move.w  #0xD6,V_PX(%a5)
+1:
+.endif
         clr.w   V_XS(%a5)
         clr.w   V_YS(%a5)
         clr.w   V_ST(%a5)
@@ -527,7 +575,6 @@ new_stage:
         clr.w   V_TYPECNT(%a5)
         clr.w   V_INV(%a5)
         move.w  #7,V_HEALTH(%a5)
-        clr.w   V_HEARTS(%a5)
         clr.w   V_HUDVAL(%a5)
         clr.w   V_SCROLLED(%a5)
         clr.w   V_PITDEAD(%a5)
@@ -620,16 +667,16 @@ render_line:
         cmp.w   #192,%d3
         bcs.s   1f
         moveq   #0,%d2
-1:      cmp.w   #STAGE_ROWS*16,%d0
+1:      cmp.w   V_SLINES(%a5),%d0
         bcc.s   8f
         move.w  %d0,%d3
         lsr.w   #4,%d3
         lsl.w   #4,%d3
-        lea     stage_gfx(%pc),%a2
+        move.l  V_SGFX(%a5),%a2
         add.w   %d3,%a2
         and.w   #15,%d0
         lsl.w   #3,%d0
-        lea     mt_gfx(%pc),%a3
+        move.l  V_SMT(%a5),%a3
         add.w   %d0,%a3
         lea     0(%a1,%d2.l),%a4
         moveq   #15,%d3

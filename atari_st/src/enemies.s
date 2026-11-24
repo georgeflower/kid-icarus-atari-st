@@ -26,11 +26,12 @@ walkers:
         or.b    16+E_FL(%a2),%d0
         or.b    24+E_FL(%a2),%d0
         bne.s   5f
-        move.w  #STAGE_ROWS*16-1,%d0            | $04D1: the screen at the camera's top, from the bottom
+        move.w  V_SLINES(%a5),%d0               | $04D1: the screen at the camera's top, from the bottom
+        subq.w  #1,%d0
         sub.w   V_CAM(%a5),%d0
         ext.l   %d0
         divu    #240,%d0
-        lea     stage_types(%pc),%a0
+        move.l  V_STYPES(%a5),%a0
         move.b  0(%a0,%d0.w),%d0
         lsl.b   #3,%d0
         cmp.b   #0x18,%d0                       | two-slot type (not done yet): slots 0 and 2

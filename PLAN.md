@@ -28,8 +28,11 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   Pit, walking and turning, shot by arrows, hurting Pit (pushed apart, health down, his colours flash),
   dying into a heart worth 1, the hearts counter. Pit's health running out restarts the stage. Every test
   script matches the NES frame by frame (see AGENTS.md), no frame lost after the first.
-- Next in 1-1: the other enemy types (`$18`, two slots, bank 2 `$9051`; `$68`, the flying one, `$8C28` and
-  `$8F09`; the bonus object `$8434`), the health bar's real look, the stage exit and stages 1-2, 1-3.
+- Done (`KID006.ST`): stages 1-2 and 1-3 with their own colours, the chamber doors drawn in the map (from the
+  table at `$F001`), and the exit at the top of each stage (door `$29`) leading to the next one (1-3 goes back
+  to 1-1 for now; the NES's score corridor between stages is not there yet). Every test script matches.
+- Next: the other enemy types (`$18`, two slots, bank 2 `$9051`; `$68`, the flying one in 1-2, `$8C28` and
+  `$8F09`; the bonus object `$8434`), the health bar's real look, the score corridor, the chamber doors.
 - Later: the NES's death (a fall, the game over and the password screen), score and skill points, bottles,
   sounds.
 - The view moves in two-line steps while the NES camera moves one line a frame; if that shows, eight buffers

@@ -25,7 +25,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from world1 import World1  # noqa: E402
 import nesrun  # noqa: E402
 
-STAGE = 0                       # 1-1
 POSES = list(range(0x20))      # $10-$1F: the same poses while shooting
 DUCK = 0x20                     # pose number of the duck picture in pit_frames
 ARROWS = [(0x4C, 0x00), (0x3C, 0x40), (0x3C, 0x00)]   # up, right, left ($D748: tile, attributes)
@@ -86,17 +85,18 @@ class Palette:
         if nes_colour == 0x20:      # the NES's two whites look the same; save a colour
             nes_colour = 0x30
         if nes_colour not in self.nes:
-            if len(self.nes) < 16:
+            if len(self.nes) < self.cap:
                 self.nes.append(nes_colour)
             else:
                 r, g, b = nesrun.NES_RGB[nes_colour]
-                best = min(range(1, 16), key=lambda i: sum((u - v) ** 2 for u, v in
+                best = min(range(1, len(self.nes)), key=lambda i: sum((u - v) ** 2 for u, v in
                                                             zip(nesrun.NES_RGB[self.nes[i]], (r, g, b))))
                 self.mapped[nes_colour] = self.nes[best]
                 return best
         return self.nes.index(nes_colour)
 
     mapped = {}
+    cap = 16
 
 
 def planar16(pixels, opaque=None):
@@ -113,50 +113,59 @@ def planar16(pixels, opaque=None):
     return mask, planes
 
 
+FIXED_COLOURS = [0x0F, 0x30, 0x26, 0x07, 0x31, 0x02, 0x15, 0x12]   # ST 0-7 in every stage: Pit, status, snakes
+
+
+def block_gfx(w1, m, nes_pal, sub, pal):
+    tiles = w1.metatile(m)
+    lines = []
+    for ly in range(16):
+        px = []
+        for half in range(2):
+            t = tiles[(ly >> 3) * 2 + half]
+            tp = w1.tile_pixels(t)[ly & 7]
+            px += [pal.index(nes_pal[sub * 4 + c]) if c else 0 for c in tp]
+        lines.append(planar16(px)[1])
+    return lines
+
+
+def sprite8(w1, t, attr, p4, pal):
+    tp = w1.tile_pixels(t, 0)
+    lines = []
+    for yy in range(8):
+        row = tp[7 - yy] if attr & 0x80 else tp[yy]
+        row = row[::-1] if attr & 0x40 else row
+        px = [pal.index(p4[c]) if c else 0 for c in row] + [0] * 8
+        mask, planes = planar16(px, [c != 0 for c in row] + [False] * 8)
+        lines.append([mask] + planes)
+    return lines
+
+
+def words(L, label, pictures, comment=""):
+    L.append(label + ":" + ("          | " + comment if comment else ""))
+    for lines in pictures:
+        for ln in lines:
+            L.append("        .word " + ",".join("0x%04X" % v for v in ln))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("rom")
     ap.add_argument("outdir")
     args = ap.parse_args()
     w1 = World1(args.rom)
-    nes_pal = w1.palette(STAGE)
-    pal = Palette()
+    nes_pal = w1.palette(0)                       # the sprite palettes are the same in all three stages
+    base = Palette()
+    base.nes = list(FIXED_COLOURS)
+    base.mapped = {}
+    base.cap = 8
 
-    # background blocks
-    rows, pals = w1.stage_map(STAGE)
-    blocks = {}
-    gfx = []
-    stage_gfx = []
-    for y, row in enumerate(rows):
-        out = []
-        for x, m in enumerate(row):
-            key = (m, pals[y][x])
-            if key not in blocks:
-                blocks[key] = len(gfx)
-                tiles = w1.metatile(m)
-                lines = []
-                for ly in range(16):
-                    px = []
-                    for half in range(2):
-                        t = tiles[(ly >> 3) * 2 + half]
-                        tp = w1.tile_pixels(t)[ly & 7]
-                        px += [pal.index(nes_pal[key[1] * 4 + c]) if c else 0 for c in tp]
-                    lines.append(planar16(px)[1])
-                gfx.append(lines)
-            out.append(blocks[key])
-        stage_gfx.append(out)
-    if len(gfx) > 256:
-        raise SystemExit("more than 256 different blocks: %d" % len(gfx))
-
-    # Pit
+    # sprites (colours 0-7, the same in every stage)
     poses = run_pose_builder(args.rom)
     sprite_pal = nes_pal[16:20]
     hud_pal = nes_pal[16 + HUD_PAL * 4:20 + HUD_PAL * 4]
-    for c in sprite_pal[1:] + hud_pal[1:] + nes_pal[24:28][1:] + nes_pal[28:32][1:]:   # colours wanted, in order
-        pal.index(c)
     frames = []
-    for pose in [(pp, pose) for pp in range(4) for pose in POSES + [DUCK]]:
-        pose_pal, pose = pose
+    for pose_pal, pose in [(pp, pose) for pp in range(4) for pose in POSES + [DUCK]]:
         spal = nes_pal[16 + pose_pal * 4:20 + pose_pal * 4]
         img = [[None] * 16 for _ in range(25)]
         sprites = list(poses[pose])
@@ -175,122 +184,105 @@ def main():
                     X = dx + 4 + xx
                     Y = dy + 1 + 16 + yy                # sprites show one line below their y
                     if 0 <= X < 16 and 0 <= Y < 25:
-                        img[Y][X] = pal.index(spal[c])
+                        img[Y][X] = base.index(spal[c])
         lines = []
         for Y in range(25):
             px = [c or 0 for c in img[Y]]
             mask, planes = planar16(px, [c is not None for c in img[Y]])
             lines.append([mask] + planes)
         frames.append(lines)
-
-    arrows = []
-    for t, a in ARROWS:
-        tp = w1.tile_pixels(t, 0)
-        lines = []
-        for yy in range(8):
-            row = tp[7 - yy] if a & 0x80 else tp[yy]
-            row = row[::-1] if a & 0x40 else row
-            px = [pal.index(sprite_pal[c]) if c else 0 for c in row] + [0] * 8
-            mask, planes = planar16(px, [c != 0 for c in row] + [False] * 8)
-            lines.append([mask] + planes)
-        arrows.append(lines)
-
-    spr8 = []
-    for t, sp in SPR8:
-        tp = w1.tile_pixels(t, 0)
-        p4 = nes_pal[16 + sp * 4:20 + sp * 4]
-        lines = []
-        for yy in range(8):
-            px = [pal.index(p4[c]) if c else 0 for c in tp[yy]] + [0] * 8
-            mask, planes = planar16(px, [c != 0 for c in tp[yy]] + [False] * 8)
-            lines.append([mask] + planes)
-        spr8.append(lines)
-
-    # status display: digits and the heart (8 x 8, left-aligned in 16)
-    hud = []
-    for t in HUD_TILES:
-        tp = w1.tile_pixels(t, 0)
-        lines = []
-        for yy in range(8):
-            px = [pal.index(hud_pal[c]) if c else 0 for c in tp[yy]] + [0] * 8
-            mask, planes = planar16(px, [c != 0 for c in tp[yy]] + [False] * 8)
-            lines.append([mask] + planes)
-        hud.append(lines)
-
-    bar_colour = pal.index(hud_pal[3])
-    font_colour = pal.index(0x30)
+    arrows = [sprite8(w1, t, a, sprite_pal, base) for t, a in ARROWS]
+    spr8 = [sprite8(w1, t, 0, nes_pal[16 + sp * 4:20 + sp * 4], base) for t, sp in SPR8]
+    hud = [sprite8(w1, t, 0, hud_pal, base) for t in HUD_TILES]
     font = []                                    # background tiles $00-$2F: 0-9, signs, A-Z ($16-$2F)
     for t in range(0x30):
         tp = w1.tile_pixels(t, 0x1000)
         font.append([sum(0x80 >> x for x in range(8) if tp[y][x]) for y in range(8)])
-    if len(pal.nes) > 16:
-        raise SystemExit("more than 16 colours: %s" % ["%02X" % c for c in pal.nes])
-    st_pal = [st_colour(c) for c in pal.nes] + [0] * (16 - len(pal.nes))
+    if len(base.nes) > 8:
+        raise SystemExit("the sprites need more than the 8 fixed colours: %s" % base.nes)
 
-    # start: Pit at (x $22, y $AA); the NES camera's top line, (2 lines above the bottom screen's top,
-    # FD = $EE), gives Pit's feet the alignment the landing test wants ((y + FD) & $0C == 8)
-    height = len(rows) * 16
-    cam0 = height - 240 - 2
-
+    # the three stages
     os.makedirs(args.outdir, exist_ok=True)
     L = ["| World 1 data made by tools/make_w1.py from the ROM. Never committed.",
          "        .section .rodata",
          "        .even",
-         "        .globl st_palette, mt_gfx, stage_gfx, stage_coll, pit_frames, arrow_gfx, hud_gfx, font_gfx, spr8_gfx",
-         "        .globl stage_types, enemy_damage",
-         "STAGE_ROWS = %d" % len(rows),
-         "STAGE_CAM0 = %d" % cam0,
          "PIT_X0 = 0x22",
          "PIT_Y0 = 0xAA",
          "POSE_DUCK = %d" % DUCK,
          "HUD_HEART = 10",
          "HUD_BOX = 11",
          "POSES_PER_PAL = %d" % (len(POSES) + 1),
-         "HUD_BAR_COLOUR = %d" % bar_colour,
-         "FONT_COLOUR = %d" % font_colour,
-         "st_palette:"]
-    L.append("        .word " + ",".join("0x%03X" % c for c in st_pal))
-    L.append("mt_gfx:")
-    for lines in gfx:
-        for planes in lines:
-            L.append("        .word " + ",".join("0x%04X" % p for p in planes))
-    L.append("spr8_gfx:                       | 8 x 8 sprites (list in tools/make_w1.py): 8 lines of mask, planes")
-    for lines in spr8:
-        for ln in lines:
-            L.append("        .word " + ",".join("0x%04X" % v for v in ln))
-    L.append("stage_types:                    | enemy type per screen (from the bottom), $7D3A")
-    tp = w1.w(0x7D3A + 2 * STAGE)
-    L.append("        .byte " + ",".join("%d" % w1.b(tp + i) for i in range(len(w1.screens(STAGE)) + 4)))
-    L.append("enemy_damage:                   | damage by type, $7E40")
+         "FONT_COLOUR = %d" % base.index(0x30),
+         "EXIT_DOOR = 0x29",
+         "stage_table:                    | per stage, offsets from here: palette, blocks, map, collision, enemy types; rows, cam0",
+         "        .long   s1_pal-stage_table, s1_mt-stage_table, s1_gfx-stage_table, s1_coll-stage_table, s1_types-stage_table",
+         "        .word   S1_ROWS, S1_CAM0",
+         "        .long   s2_pal-stage_table, s2_mt-stage_table, s2_gfx-stage_table, s2_coll-stage_table, s2_types-stage_table",
+         "        .word   S2_ROWS, S2_CAM0",
+         "        .long   s3_pal-stage_table, s3_mt-stage_table, s3_gfx-stage_table, s3_coll-stage_table, s3_types-stage_table",
+         "        .word   S3_ROWS, S3_CAM0"]
+    L.append("enemy_damage:                   | damage by type, $7E40")      # small tables first (in reach)
     L.append("        .byte " + ",".join("%d" % w1.b(0x7E40 + i) for i in range(16)))
     L.append("        .even")
-    L.append("arrow_gfx:                      | up, right, left: 8 lines of mask, plane 0-3")
-    for lines in arrows:
-        for ln in lines:
-            L.append("        .word " + ",".join("0x%04X" % v for v in ln))
-    L.append("hud_gfx:                        | 8 lines of mask, plane 0-3")
-    for lines in hud:
-        for ln in lines:
-            L.append("        .word " + ",".join("0x%04X" % v for v in ln))
+    words(L, "spr8_gfx", spr8, "8 x 8 sprites (list in tools/make_w1.py)")
+    words(L, "arrow_gfx", arrows, "up, right, left")
+    words(L, "hud_gfx", hud, "digits, heart, health box")
     L.append("font_gfx:                       | 8 bytes a character, 1 = ink")
     for glyph in font:
         L.append("        .byte " + ",".join("0x%02X" % b for b in glyph))
-    L.append("stage_gfx:")
-    for row in stage_gfx:
-        L.append("        .byte " + ",".join("%d" % b for b in row))
-    L.append("stage_coll:")
-    for row in rows:
-        L.append("        .byte " + ",".join("0x%02X" % b for b in row))
     L.append("        .even")
-    L.append("pit_frames:                     | last (it is big): 4 palettes x poses, 25 lines of mask, planes")
-    for lines in frames:
-        for ln in lines:
-            L.append("        .word " + ",".join("0x%04X" % v for v in ln))
+    words(L, "pit_frames", frames, "4 palettes x poses, 25 lines of mask, planes (the stages follow)")
+    report = []
+    for stage in range(3):
+        n = stage + 1
+        spal = w1.palette(stage)
+        pal = Palette()
+        pal.nes = list(base.nes)
+        pal.mapped = {}
+        pal.cap = 16
+        rows, pals = w1.stage_map(stage)
+        blocks, gfx, stage_gfx = {}, [], []
+        for y, row in enumerate(rows):
+            out = []
+            for x, m in enumerate(row):
+                key = (m, pals[y][x])
+                if key not in blocks:
+                    blocks[key] = len(gfx)
+                    gfx.append(block_gfx(w1, m, spal, key[1], pal))
+                out.append(blocks[key])
+            stage_gfx.append(out)
+        if len(gfx) > 255:
+            raise SystemExit("stage %d: more than 255 different blocks: %d" % (n, len(gfx)))
+        st_pal = [st_colour(c) for c in pal.nes] + [0] * (16 - len(pal.nes))
+        cam0 = len(rows) * 16 - 240 - 2         # as at 1-1's start: FD = $EE, the bottom screen 2 lines down
+        L.append("S%d_ROWS = %d" % (n, len(rows)))
+        L.append("S%d_CAM0 = %d" % (n, cam0))
+        L.append("s%d_pal:" % n)
+        L.append("        .word " + ",".join("0x%03X" % c for c in st_pal))
+        L.append("s%d_types:                      | enemy type per screen (from the bottom), $7D3A" % n)
+        tp = w1.w(0x7D3A + 2 * stage)
+        L.append("        .byte " + ",".join("%d" % w1.b(tp + i) for i in range(len(w1.screens(stage)) + 4)))
+        L.append("        .even")
+        L.append("s%d_mt:" % n)
+        for lines in gfx:
+            for planes in lines:
+                L.append("        .word " + ",".join("0x%04X" % p for p in planes))
+        L.append("s%d_gfx:" % n)
+        for row in stage_gfx:
+            L.append("        .byte " + ",".join("%d" % b for b in row))
+        L.append("s%d_coll:" % n)
+        for row in rows:
+            L.append("        .byte " + ",".join("0x%02X" % b for b in row))
+        L.append("        .even")
+        report.append("1-%d: %d rows, %d blocks, %d colours, near: %s" % (
+            n, len(rows), len(gfx), len(pal.nes),
+            " ".join("%02X->%02X" % kv for kv in sorted(pal.mapped.items())) or "none"))
+
     open(os.path.join(args.outdir, "w1.s"), "w").write("\n".join(L) + "\n")
-    print("w1.s: %d rows, %d blocks (%d bytes), %d colours %s, cam0 %d; colours shown as near ones: %s"
-          % (len(rows), len(gfx), len(gfx) * 128, len(pal.nes), " ".join("%02X" % c for c in pal.nes), cam0,
-             " ".join("%02X->%02X" % kv for kv in sorted(pal.mapped.items())) or "none"),
-          file=sys.stderr)
+    print("w1.s: sprites in colours %s (near: %s)" % (" ".join("%02X" % c for c in base.nes),
+          " ".join("%02X->%02X" % kv for kv in sorted(base.mapped.items())) or "none"), file=sys.stderr)
+    for r in report:
+        print("w1.s: " + r, file=sys.stderr)
 
 
 if __name__ == "__main__":

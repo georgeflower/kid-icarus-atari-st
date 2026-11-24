@@ -15,6 +15,9 @@ Where the data is (see AGENTS.md and disassembly/notes):
   * $799C + 4*metatile: four tile numbers (top left, top right, bottom left, bottom right); the
     background uses the pattern table at $1000.
   * Palette of a stage: 32 bytes ending at $7DA7 + byte[$7DA4 + stage].
+  * Doors (bank 6 $94FE, table at $F001 in the fixed bank, via $7F56): entries of four bytes, stage, screen
+    (from the bottom), position (y*16+x), door ($20-$26), ending with $FF; the game puts $50 at the position
+    and the door one row below when it builds that screen. The stage's own exit door ($29) is in its data.
   * The CHR RAM for World 1: bank 0 $8000-$8BFF, bank 1 $8000-$83FF, bank 0 $9000-$9BFF,
     bank 1 $8400-$87FF (checked against the runner).
 
@@ -55,8 +58,20 @@ class World1:
         y = self.b(0x7DA4 + stage)
         return [self.b(0x7DA7 + y - 31 + i) for i in range(32)]
 
-    def screen(self, ptr):
-        """16 x 15 metatile numbers and 8 x 8 attribute bytes, as bank 2 $978E builds them."""
+    def doors(self, stage):
+        """(screen, position, door) of the stage's doors, from the table at $F001."""
+        prg_f = self.prg[7 * BANK:]
+        p = 0xF001 - 0xC000
+        out = []
+        while prg_f[p] != 0xFF:
+            if prg_f[p] == stage:
+                out.append((prg_f[p + 1], prg_f[p + 2], prg_f[p + 3]))
+            p += 4
+        return out
+
+    def screen(self, ptr, doors=()):
+        """16 x 15 metatile numbers and 8 x 8 attribute bytes, as bank 2 $978E builds them (and bank 6
+        $94FE puts the doors in)."""
         mt = bytearray(240)
         attr = bytearray([(0x00, 0x55, 0xAA, 0xFF)[self.b(ptr) & 3]] * 64)
         i = 1
@@ -81,6 +96,10 @@ class World1:
                         break
                 q += 1 + n
                 row += 1
+        for pos, door in doors:
+            mt[pos] = 0x50
+            if pos + 16 < 240:
+                mt[pos + 16] = door
         return mt, attr
 
     @staticmethod
@@ -108,8 +127,10 @@ class World1:
     def stage_map(self, stage):
         """The whole stage, top screen first: rows of 16 metatiles, and a parallel array of palettes."""
         rows, pals = [], []
-        for ptr in reversed(self.screens(stage)):
-            mt, attr = self.screen(ptr)
+        doors = self.doors(stage)
+        scr = self.screens(stage)
+        for k in reversed(range(len(scr))):
+            mt, attr = self.screen(scr[k], [(p, d) for s, p, d in doors if s == k])
             for y in range(15):
                 rows.append(list(mt[y * 16:(y + 1) * 16]))
                 pr = []
