@@ -135,7 +135,11 @@ V_C63           = 592                   | .b  ($0763)
 V_C66           = 593                   | .b  the chunk ($0766)
 V_C67           = 594                   | .b  the containers worked out ($0767)
 V_CWAIT         = 595                   | .b  the status picture's frames ($04E2)
-V_SIZE          = 596
+V_DOOR          = 596                   | .w  the chamber door Pit went in ($3B), 0 none
+V_RCAM          = 598                   | .w  the camera, Pit's y and x before it ($04DA-$04DF)
+V_RPY           = 600
+V_RPX           = 602
+V_SIZE          = 604
 SAVESIZE        = 4*SLOTS*SLOT
 .ifdef TEST
 TESTSIZE        = TEST_FRAMES*74                | as REC in test.s
@@ -258,6 +262,7 @@ start:
 .ifndef START_EXIT
 .ifndef CORRTEST
 .ifndef PWSCREEN
+.ifndef CHAMBERTEST
         bsr     new_stage                       | (the screen and colours set up)
         bsr     start_menu
         tst.w   %d0
@@ -267,9 +272,13 @@ start:
 .endif
 .endif
 .endif
+.endif
         bsr     new_stage
 .ifdef PWSCREEN
         bsr     password_screen                 | check build: the death screen at once
+.endif
+.ifdef CHAMBERTEST
+        move.w  #CHAMBERTEST,V_DOOR(%a5)        | check build: into a chamber at once
 .endif
 .ifdef CORRTEST
         move.l  #0x39300000,V_SCORE(%a5)        | check build: score 12345, total 49900, skill 777
@@ -360,7 +369,14 @@ frame:
         bsr     walkers
         bsr     group2                          | $862A
         bsr     shot                            | $9175
-        tst.w   V_NEXT(%a5)                     | through the exit door: the score corridor, then the next
+        tst.w   V_DOOR(%a5)                     | a chamber door: the room, then back here
+        beq.s   6f
+.ifndef TEST
+        bsr     chamber
+.endif
+        clr.w   V_DOOR(%a5)
+        bra     frame
+6:      tst.w   V_NEXT(%a5)                     | through the exit door: the score corridor, then the next
         beq.s   2f                              | stage (after 1-3, 1-1 again)
 .ifndef TEST
         bsr     corridor
@@ -690,6 +706,17 @@ start_menu:
 | ---- the stage ----------------------------------------------------------------------------------
 new_stage:
         move.w  V_STAGE(%a5),V_CSTAGE(%a5)      | the CONTINUE slot ($C38A at each stage's start)
+        lea     stage_table(%pc),%a0            | the stage's blocks and maps unpacked into stage_buf
+        add.l   #stage_packs-stage_table,%a0
+        move.w  V_STAGE(%a5),%d0
+        lsl.w   #3,%d0
+        move.l  4(%a0,%d0.w),%d1
+        lea     0(%a0,%d1.l),%a2
+        move.l  0(%a0,%d0.w),%d1
+        lea     0(%a0,%d1.l),%a0
+        lea     stage_table(%pc),%a1
+        add.l   #stage_buf-stage_table,%a1
+        bsr     lz_unpack
         lea     stage_table(%pc),%a0            | the stage's tables and its colours
         move.w  V_STAGE(%a5),%d0
         mulu    #36,%d0
@@ -734,6 +761,12 @@ new_stage:
         move.w  #0xD6,V_PX(%a5)
 1:
 .endif
+        move.w  #7,V_HEALTH(%a5)
+        bsr     open_doors                      | the chamber doors open again
+        bsr.s   stage_objects
+        bra     stage_view
+| no objects, Pit standing (on leaving a chamber Pit's place, health and the camera are kept)
+stage_objects:
         clr.w   V_XS(%a5)
         clr.w   V_YS(%a5)
         clr.w   V_ST(%a5)
@@ -776,7 +809,6 @@ new_stage:
         dbra    %d0,7b
         clr.w   V_TYPECNT(%a5)
         clr.w   V_INV(%a5)
-        move.w  #7,V_HEALTH(%a5)
         clr.w   V_HUDVAL(%a5)
         move.w  #-1,V_HUDHP(%a5)
         clr.w   V_SCROLLED(%a5)
@@ -790,6 +822,9 @@ new_stage:
         clr.l   (%a0)+
         clr.l   (%a0)+
         clr.l   (%a0)+
+        rts
+| the stage's four buffers drawn at the camera, the status and the sprites
+stage_view:
         move.l  V_BUF(%a5),%a0                  | clear the buffers (margins too)
         move.w  #4*BUFSIZE/16-1,%d0
         moveq   #0,%d1
@@ -1412,6 +1447,8 @@ clear_hud:                                      | keeps d4-d7
         .include "password.s"
         .include "score.s"
         .include "corridor.s"
+        .include "chamber.s"
+        .include "lz.s"
 .ifdef TEST
         .include "test.s"
 .endif

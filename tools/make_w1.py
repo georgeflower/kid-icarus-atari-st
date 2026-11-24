@@ -24,6 +24,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from world1 import World1  # noqa: E402
 import nesrun  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'atari_st', 'tools'))
+import lzpack  # noqa: E402
 
 POSES = list(range(0x20))      # $10-$1F: the same poses while shooting
 DUCK = 0x20                     # pose number of the duck picture in pit_frames
@@ -299,12 +301,14 @@ def main():
          "CRAWL_HP = %d" % w1.b(0x7E20 + 5),            # type $28: hit points
          "HOP_HP = %d" % w1.b(0x7E20 + 10),             # type $50: hit points
          "JUMP_HP = %d" % w1.b(0x7E20 + 13),            # type $68: hit points, hearts it leaves
+         "stage_doors:                    | per stage, the offset of its chamber doors",
+         "        .long   s1_doors-stage_doors, s2_doors-stage_doors, s3_doors-stage_doors",
          "stage_table:                    | per stage, offsets from here: palette, blocks, map, collision, enemy types, jumper places, second group's types and jumper places; rows, cam0",
-         "        .long   s1_pal-stage_table, s1_mt-stage_table, s1_gfx-stage_table, s1_coll-stage_table, s1_types-stage_table, s1_jump-stage_table, s1_types2-stage_table, s1_jump2-stage_table",
+         "        .long   s1_pal-stage_table, stage_buf-stage_table, stage_buf+S1_GFX-stage_table, stage_buf+S1_COLL-stage_table, s1_types-stage_table, s1_jump-stage_table, s1_types2-stage_table, s1_jump2-stage_table",
          "        .word   S1_ROWS, S1_CAM0",
-         "        .long   s2_pal-stage_table, s2_mt-stage_table, s2_gfx-stage_table, s2_coll-stage_table, s2_types-stage_table, s2_jump-stage_table, s2_types2-stage_table, s2_jump2-stage_table",
+         "        .long   s2_pal-stage_table, stage_buf-stage_table, stage_buf+S2_GFX-stage_table, stage_buf+S2_COLL-stage_table, s2_types-stage_table, s2_jump-stage_table, s2_types2-stage_table, s2_jump2-stage_table",
          "        .word   S2_ROWS, S2_CAM0",
-         "        .long   s3_pal-stage_table, s3_mt-stage_table, s3_gfx-stage_table, s3_coll-stage_table, s3_types-stage_table, s3_jump-stage_table, s3_types2-stage_table, s3_jump2-stage_table",
+         "        .long   s3_pal-stage_table, stage_buf-stage_table, stage_buf+S3_GFX-stage_table, stage_buf+S3_COLL-stage_table, s3_types-stage_table, s3_jump-stage_table, s3_types2-stage_table, s3_jump2-stage_table",
          "        .word   S3_ROWS, S3_CAM0"]
     L.append("pw_chars:                       | $CA88: the password's 64 characters as font tiles")
     L.append("        .byte " + ",".join("%d" % w1.prg[7 * 0x4000 + 0xCA88 - 0xC000 + i] for i in range(64)))
@@ -329,6 +333,7 @@ def main():
     L.append("        .even")
     words(L, "pit_frames", frames, "4 palettes x poses, 25 lines of mask, planes (the stages follow)")
     report = []
+    stage_buf = 0
     for stage in range(3):
         n = stage + 1
         spal = w1.palette(stage)
@@ -347,6 +352,19 @@ def main():
                     gfx.append(block_gfx(w1, m, spal, key[1], pal))
                 out.append(blocks[key])
             stage_gfx.append(out)
+        nscr = len(w1.screens(stage))           # the chamber doors: open and closed ($8333: $51 over $52)
+        door_list = []
+        for k, pos, door in w1.doors(stage):
+            r50 = (nscr - 1 - k) * 15 + (pos >> 4)
+            x = pos & 15
+            ent = [r50 * 16 + 16 + x, door]
+            for m, yy in ((0x50, r50), (door, r50 + 1), (0x51, r50), (0x52, r50 + 1)):
+                key = (m, pals[yy][x])
+                if key not in blocks:
+                    blocks[key] = len(gfx)
+                    gfx.append(block_gfx(w1, m, spal, key[1], pal))
+                ent.append(blocks[key])
+            door_list.append(ent)
         if len(gfx) > 255:
             raise SystemExit("stage %d: more than 255 different blocks: %d" % (n, len(gfx)))
         if stage == 0:                          # the score corridor's tiles, in 1-1's colours
@@ -382,21 +400,92 @@ def main():
         jp = w1.w(0x7D6F + 2 * stage)
         L.append("        .byte " + ",".join("%d" % w1.b(jp + i) for i in range(len(w1.screens(stage)) + 4)))
         L.append("        .even")
-        L.append("s%d_mt:" % n)
-        for lines in gfx:
+        L.append("s%d_doors:                      | chamber doors: map offset of the door, its number, blocks of $50, the door, $51, $52; -1 ends" % n)
+        for e in door_list:
+            L.append("        .word %d" % e[0])
+            L.append("        .byte " + ",".join("%d" % v for v in e[1:]) + ",0")
+        L.append("        .word -1")
+        raw = bytearray()                       # blocks, map of blocks, map numbers: packed, unpacked
+        for lines in gfx:                       # into stage_buf at each stage's start
             for planes in lines:
-                L.append("        .word " + ",".join("0x%04X" % p for p in planes))
-        L.append("s%d_gfx:" % n)
+                for q in planes:
+                    raw += bytes([q >> 8, q & 255])
+        gfx_at = len(raw)
         for row in stage_gfx:
-            L.append("        .byte " + ",".join("%d" % b for b in row))
-        L.append("s%d_coll:" % n)
+            raw += bytes(row)
+        coll_at = len(raw)
         for row in rows:
-            L.append("        .byte " + ",".join("0x%02X" % b for b in row))
+            raw += bytes(row)
+        packed = lzpack.pack(bytes(raw))
+        assert lzpack.unpack(packed) == bytes(raw)
+        stage_buf = max(stage_buf, len(raw))
+        L.append("S%d_GFX = %d" % (n, gfx_at))
+        L.append("S%d_COLL = %d" % (n, coll_at))
+        L.append("s%d_pack:                       | blocks, map of blocks, map numbers (LZ4: %d bytes from %d)" % (n, len(packed), len(raw)))
+        for i in range(0, len(packed), 32):
+            L.append("        .byte " + ",".join("%d" % b for b in packed[i:i + 32]))
+        L.append("s%d_pack_end:" % n)
         L.append("        .even")
         report.append("1-%d: %d rows, %d blocks, %d colours, near: %s" % (
             n, len(rows), len(gfx), len(pal.nes),
             " ".join("%02X->%02X" % kv for kv in sorted(pal.mapped.items())) or "none"))
 
+    # the chambers behind the doors $20-$27 ($8208 in bank 6 gives the pair of room screens, the second is
+    # the room; the screen list is at $7BF6) in the chambers' colours ($7DA7, palette 31)
+    room_pal_nes = [w1.b(0x7DA7 + i) for i in range(32)]
+    pairs = [w1.prg[6 * 0x4000 + 0x8208 - 0x8000 + d] for d in range(8)]
+    rooms, door_room = [], []
+    for d in range(8):
+        ptr = w1.w(0x7BF6 + 2 * (pairs[d] + 1))
+        if ptr not in rooms:
+            rooms.append(ptr)
+        door_room.append(rooms.index(ptr))
+    L.append("door_rooms:                     | the room behind doors $20-$27")
+    L.append("        .byte " + ",".join("%d" % r for r in door_room))
+    L.append("        .even")
+    L.append("room_table:                     | per room, offsets from here: palette, blocks, map, collision")
+    L.append("        .long " + ", ".join("r%d_pal-room_table, r%d_mt-room_table, r%d_gfx-room_table, r%d_coll-room_table"
+                                         % (k, k, k, k) for k in range(len(rooms))))
+    for k, ptr in enumerate(rooms):
+        pal = Palette()
+        pal.nes = list(base.nes)
+        pal.mapped = {}
+        pal.cap = 16
+        mt, attr = w1.screen(ptr)
+        blocks, gfx, gmap = {}, [], []
+        for y in range(15):
+            for x in range(16):
+                a = attr[(y // 2) * 8 + x // 2]
+                sub = (a >> (2 * (((y & 1) << 1) | (x & 1)))) & 3
+                key = (mt[y * 16 + x], sub)
+                if key not in blocks:
+                    blocks[key] = len(gfx)
+                    gfx.append(block_gfx(w1, key[0], room_pal_nes, sub, pal))
+                gmap.append(blocks[key])
+        st_pal = [st_colour(c) for c in pal.nes] + [0] * (16 - len(pal.nes))
+        L.append("r%d_pal:" % k)
+        L.append("        .word " + ",".join("0x%03X" % c for c in st_pal))
+        L.append("r%d_mt:" % k)
+        for lines in gfx:
+            for planes in lines:
+                L.append("        .word " + ",".join("0x%04X" % q for q in planes))
+        L.append("r%d_gfx:                        | 15 rows of 16 blocks" % k)
+        for y in range(15):
+            L.append("        .byte " + ",".join("%d" % b for b in gmap[y * 16:y * 16 + 16]))
+        L.append("r%d_coll:                       | a solid row above, then the room's 15 rows of map numbers" % k)
+        L.append("        .byte " + ",".join(["0x54"] * 16))
+        for y in range(15):
+            L.append("        .byte " + ",".join("0x%02X" % b for b in mt[y * 16:y * 16 + 16]))
+        L.append("        .even")
+        report.append("room %d ($%04X): %d blocks, %d colours, near: %s" % (
+            k, ptr, len(gfx), len(pal.nes),
+            " ".join("%02X->%02X" % kv for kv in sorted(pal.mapped.items())) or "none"))
+
+    L.append("stage_packs:                    | per stage: its packed data and end, from here")
+    L.append("        .long   " + ", ".join("s%d_pack-stage_packs, s%d_pack_end-stage_packs" % (n, n) for n in (1, 2, 3)))
+    L.append("stage_buf:                      | the stage being played, unpacked")
+    L.append("        .space  %d" % stage_buf)
+    L.append("        .even")
     open(os.path.join(args.outdir, "w1.s"), "w").write("\n".join(L) + "\n")
     print("w1.s: sprites in colours %s (near: %s)" % (" ".join("%02X" % c for c in base.nes),
           " ".join("%02X->%02X" % kv for kv in sorted(base.mapped.items())) or "none"), file=sys.stderr)

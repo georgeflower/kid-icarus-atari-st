@@ -167,6 +167,19 @@ damage, a table), read it from the disassembly rather than guessing.
   screen, position, door); the game writes `$50` at the position and the door number (`$20-$2F`) one row
   below. Pit goes in when a side sample (`$04D5`/`$04D6`) is `$2x` (`$CD5C`). The stage exit is door `$29`,
   in the stage data at row 10, column 14 of the top screen of every World 1 stage.
+- **Chambers** (doors `$20-$27`): bank 6 `$8075` keeps the door in `$3B`, sets `$3A` = 1 and gives skill the
+  points of 3 (`$E328`); `$8028` runs `$3B & 15`'s handler (`$20`/`$21` `$8052` the treasure chamber with its
+  pots, `$22` `$867E` the same room with enemies, `$23` `$8791` "CAN YOU ENDURE...", `$24` `$8A5B`, `$25`
+  `$8B3D` a shop "MAY I HELP YOU?", `$26` `$8FF4` the black market "WHAT DO YA SAY!", `$27` `$90C4`; 8 and up
+  the score corridor). States in `$3A`: 1 for 48 frames (fade out), 5-7 (`$8191` keeps camera and Pit in
+  `$04DA-$04DF`, builds the room, Pit at (153, 200) facing left; 57 frames), 8 the room, until a side
+  sample is the room's door `$21` (`$80DB`); 64 frames later the stage is back with Pit where he was, the
+  door he used shut (`$8333`: `$51` over `$52`) and the enemies gone. The room is the second of a pair of
+  screens (`$8208[door & 15]` into the list at `$7BF6`; the first is the corridor), coloured by the
+  palette at `$7DA7`; World 1 has two rooms (`$77C5`, `$7810`). Seen by poking `$20` into the map beside
+  Pit (`build/w1_room20.pkl`: inside the treasure chamber). On the ST in `chamber.s` (the frame and the way
+  back; what is in the rooms is not done); `--defsym CHAMBERTEST=0x20` opens a chamber at once and walks
+  out after 3 seconds.
 - **Camera** (bank 2 `$9411`): while Pit is above line 128 the camera moves up one line a frame and Pit down
   one, until the stage's top. It never moves down. `$FD`/`$1A` count the camera down.
 - Worlds 1 and 3 scroll up; World 2 scrolls sideways; fortresses are flip-screen mazes; the sky world
@@ -226,7 +239,9 @@ damage, a table), read it from the disassembly rather than guessing.
   1 MB (`pit_test.py` asks for it) because of its log; the game itself fits the 512 KB machine, but only
   just: program, 256,000 bytes of buffers and 38 sprite save slots per buffer (each sized for the largest
   piece, Pit's 17-line body: about 42 KB) come to about 390 KB of the 406 KB free (EmuTOS 512k leaves less:
-  at 55 KB of slots the program refused to start there). Save-slot addresses pass 32 KB, so they are added as longs.
+  at 55 KB of slots, and again at a 102 KB program, it refused to start there). So each stage's blocks
+  and maps are packed (LZ4, `tools/lzpack.py`) and unpacked into `stage_buf` when the stage starts (37 KB
+  down to 11 KB plus a 15 KB buffer); check a play build on a 512 KB machine after anything large. Save-slot addresses pass 32 KB, so they are added as longs.
 - Emulator: Hatari 2.4 or later with EmuTOS 512k (never committed; the nes2st repo has a copy). A headless
   check: `SDL_VIDEODRIVER=dummy hatari --tos etos512k.img --machine st --memsize 0 --disk-a KID001.ST
   --auto 'A:\ICARUS.PRG' --fast-forward true --sound off --avirecord --avi-file out.avi --run-vbls 1500`,
@@ -262,6 +277,7 @@ atari_st/src/popup.s     the pop-up (type $18) and its shot
 atari_st/src/password.s  the "SACRED WORDS" screen and its password, the menu
 atari_st/src/score.s     score and skill
 atari_st/src/corridor.s  the score corridor between stages and its tally
+atari_st/src/chamber.s   the chambers behind the doors: the room, the way in and back
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)
 atari_st/tools/          make_prg.py, make_disk.py, lzpack.py, check_reach.py (from the Zelda port)

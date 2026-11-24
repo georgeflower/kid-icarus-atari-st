@@ -469,8 +469,8 @@ d2d6:
 7:      addq.b  #1,PY(%a5)
 9:      rts
 
-| $CD5C: a door at Pit's side (map number $20-$2F) takes him in. The exit door ($29) ends the stage; the
-| doors to chambers are not done yet.
+| $CD5C: a door at Pit's side (map number $20-$2F) takes him in. The exit door ($29) ends the stage;
+| $20-$27 lead to the chambers (bank 6 $8075: V_DOOR = $3B).
 doors:
         move.b  S5(%a5),%d0
         move.b  %d0,%d1
@@ -483,9 +483,14 @@ doors:
         cmp.b   #0x20,%d1
         bne.s   9f
 1:      cmp.b   #EXIT_DOOR,%d0
-        bne.s   9f
+        bne.s   2f
         move.w  #1,V_NEXT(%a5)
 9:      rts
+2:      cmp.b   #0x28,%d0
+        bcc.s   9b
+        and.w   #0xFF,%d0
+        move.w  %d0,V_DOOR(%a5)
+        rts
 
 | Bank 2 $9411: above line 128 the camera moves up a line and Pit down a line, until the stage's top.
 camera:

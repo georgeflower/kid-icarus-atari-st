@@ -51,7 +51,13 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   skill into its total, and the health containers follow (the health bar shows one cell per container). Pit's
   path and the numbers match the NES frame by frame. Missing there: the 80-frame status picture when a
   container is gained, sounds.
-- Next: the title picture; where the NES takes a password in (not on the menu: to find), the
+- Done: the chamber doors lead into their rooms (drawn from the stage data in the chambers' colours) and
+  back, the door then shut, as on the NES. The rooms are still empty: the pots, the shops, the god and the
+  enemies in them are next.
+- Memory: each stage's blocks and maps are packed and unpacked when it starts (about 11 KB saved), so the
+  game starts on a 512 KB machine again.
+- Next: what is in the chambers (treasure pots, shops, black market, the training god, the enemies' room);
+  the title picture; where the NES takes a password in (not on the menu: to find), the
   chamber doors (shops, treasure rooms: their own screens and logic), items in the record.
 - Speed: crowded screens (the flock diving with four hoppers or platforms) lose one frame in three or four.
 - Later: the NES's death (a fall, the game over and the password screen), score and skill points, bottles,
