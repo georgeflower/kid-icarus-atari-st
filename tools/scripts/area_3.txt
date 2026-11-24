@@ -1,0 +1,16 @@
+# Start in area $A0=3 through CONTINUE: the save slot's area ($6028/$602D) and stage ($6029/$602E) poked on the menu.
+# $A0: 2 World 1, 3 its fortress, 4 World 2, 5 fortress, 6 World 3, 7 fortress, 8 the sky world.
+300 -
+5 START
+60 -
+poke 6028 03
+poke 6029 00
+poke 602D 03
+poke 602E 00
+5 DOWN
+10 -
+5 START
+400 -
+shot area_3.png
+fuzz 4000 3
+shot area_3_fuzz.png

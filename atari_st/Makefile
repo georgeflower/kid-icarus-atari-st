@@ -1,0 +1,50 @@
+# Kid Icarus for the Atari ST: assets -> as -> ld -> objcopy -> PRG -> disk.
+# Same toolchain as the Zelda 1 port: GNU binutils for m68k, python3.
+BUILD_DIR := build
+SRC_DIR := src
+TOOLS_DIR := tools
+PYTHON ?= python3
+# Debian/Ubuntu: m68k-linux-gnu-*, Arch (AUR m68k-elf-binutils): m68k-elf-*. TOOLCHAIN_PREFIX=... picks another.
+TOOLCHAIN_PREFIX ?= $(or $(if $(shell command -v m68k-linux-gnu-as 2>/dev/null),m68k-linux-gnu-),$(if $(shell command -v m68k-elf-as 2>/dev/null),m68k-elf-),m68k-linux-gnu-)
+AS := $(TOOLCHAIN_PREFIX)as
+LD := $(TOOLCHAIN_PREFIX)ld
+OBJCOPY := $(TOOLCHAIN_PREFIX)objcopy
+NM := $(TOOLCHAIN_PREFIX)nm
+
+ASFLAGS := -m68000 -I $(BUILD_DIR)/generated -I $(SRC_DIR)
+LDFLAGS := -T link.ld -nostdlib -e _start
+
+OBJ := $(BUILD_DIR)/icarus.o
+ELF := $(BUILD_DIR)/icarus.elf
+BIN := $(BUILD_DIR)/icarus.bin
+PRG := $(BUILD_DIR)/ICARUS.PRG
+LISTING := $(BUILD_DIR)/icarus.lst
+SOURCES := $(wildcard $(SRC_DIR)/*.s)
+# Disk images that are sent are KIDnnn.ST, one up each time: the counter lives in build/build_number.
+DISK := $(BUILD_DIR)/ICARUS.ST
+
+.PHONY: all disk clean check
+all: $(PRG)
+
+$(OBJ): $(SOURCES)
+	@mkdir -p $(BUILD_DIR)/generated
+	$(AS) $(ASFLAGS) -al=$(LISTING) -o $@ $(SRC_DIR)/main.s
+
+$(ELF): $(OBJ) link.ld
+	$(LD) $(LDFLAGS) -o $@ $(OBJ)
+	$(PYTHON) $(TOOLS_DIR)/check_reach.py --nm $(NM) --listing $(LISTING) $@ $(SOURCES)
+
+$(BIN): $(ELF)
+	$(OBJCOPY) -O binary $< $@
+
+$(PRG): $(BIN) $(TOOLS_DIR)/make_prg.py
+	$(PYTHON) $(TOOLS_DIR)/make_prg.py $< $@
+
+disk: $(PRG) $(TOOLS_DIR)/make_disk.py
+	$(PYTHON) $(TOOLS_DIR)/make_disk.py $(DISK) $(PRG)
+
+check: $(PRG)
+	$(PYTHON) $(TOOLS_DIR)/make_prg.py --check $(PRG)
+
+clean:
+	rm -rf $(BUILD_DIR)

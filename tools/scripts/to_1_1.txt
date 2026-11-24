@@ -1,0 +1,8 @@
+# power on -> title -> Start -> menu (START) -> Start -> World 1-1
+300 -
+5 START
+60 -
+shot menu.png
+5 START
+240 -
+shot w1_1.png

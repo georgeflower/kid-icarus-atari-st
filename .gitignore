@@ -1,0 +1,12 @@
+# The ROM, TOS images and anything made from the ROM are never committed.
+ext/
+roms/
+*.nes
+*.img
+*.st
+*.ST
+*.ym
+*.cdl
+build/
+atari_st/build/
+__pycache__/
