@@ -96,8 +96,10 @@ damage, a table), read it from the disassembly rather than guessing.
   covered in the buffer shown before is put back after the next VBL. Details in `atari_st/src/main.s`.
 - The ST shows NES lines 32-231. Colours: World 1's background, Pit and the status use 15 of the 16; the
   enemies will need their colours mapped or the palette changed down the screen.
-- **Controls (for now)**: joystick or cursor keys; fire or Space = A (jump), Alt = B (shoot); Esc leaves.
-  To be settled with the author.
+- **Controls (decided by the author)**: up jumps (NES A, held for height), fire shoots (NES B), down ducks
+  or drops through. Up pushed while fire is held aims upward (NES up) until up is let go. Keys: cursor keys,
+  Space or Alt = fire. Esc or Tab opens the menu (for now a pause; the inventory screen goes there); in it,
+  Esc or Tab goes back, Q leaves the game. `read_pad` in `main.s` turns this into NES pad bits.
 - **Test against the NES**: `tools/pit_test.py ext/KidIcarus.nes tools/scripts/pit_walk.txt --tos <etos512k.img>`
   plays the script on the NES runner and on a test build in Hatari (`make -C atari_st test`: scripted pad,
   log written to a GEMDOS drive) and compares Pit's x, y and the camera every frame, and counts frames that
@@ -106,7 +108,9 @@ damage, a table), read it from the disassembly rather than guessing.
 - Emulator: Hatari 2.4 or later with EmuTOS 512k (never committed; the nes2st repo has a copy). A headless
   check: `SDL_VIDEODRIVER=dummy hatari --tos etos512k.img --machine st --memsize 0 --disk-a KID001.ST
   --auto 'A:\ICARUS.PRG' --fast-forward true --sound off --avirecord --avi-file out.avi --run-vbls 1500`,
-  then pick frames out of the AVI with ffmpeg. `KID001.ST` (the start-up check) shows its bars at 60 Hz there.
+  then pick frames out of the AVI with ffmpeg. Keys can be sent with `--cmd-fifo FIFO` and lines such as
+  `hatari-event keydown 72` / `keyup 72` (ST scan codes) written to the FIFO while it runs; Esc and Q
+  worked that way, Tab did not register there (not found why yet).
 
 ## 5. Layout
 

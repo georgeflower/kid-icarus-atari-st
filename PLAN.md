@@ -33,7 +33,9 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   ice; the fortress after them. The sacred bow's longer range comes with the items.
 - The view moves in two-line steps while the NES camera moves one line a frame; if that shows, eight buffers
   do not fit in 512 KB, so the fix would be sync scrolling (to try later).
-- Controls: to be settled with the author.
+- Done (`KID004.ST`): the author's controls (up jumps, fire shoots, fire + up aims up) and a pause on
+  Esc/Tab (Q leaves from there).
+- Menu: the NES's pause screen with the inventory (items, strength, hearts) behind Esc/Tab.
 
 ## 3. Later
 

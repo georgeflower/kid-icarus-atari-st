@@ -58,6 +58,9 @@ V_AW            = 58                    | .w  arrow_wait ($1F), low byte
 V_ARR           = 60                    | 2 arrows of 4 bytes, as $0738/$073C: y, flags, range, x
 V_HSHIFT        = 68                    | .w  Pit's head shift in the air ($D027): -2, 0, +2
 V_WIN           = 70                    | .l  window of the buffer being drawn
+V_AIM           = 74                    | .w  up means aiming (fire was held when up was pushed)
+V_UPPREV        = 76                    | .w  up held last frame
+V_MENUPREV      = 78                    | .w  Esc or Tab held last frame
 V_HUDA          = 82                    | 4 .l: where the status is drawn, per buffer (0 none)
 V_OLDVEC        = 98                    | .l VBL, .l ACIA
 V_OLDBASE       = 106                   | .l  screen address before
@@ -77,6 +80,7 @@ _start:
         .data
         .even
 vars:           .space  V_SIZE
+pause_save:     .space  8*LINE
 basepage:       .long   0
 old_ssp:        .long   0
         .section .stack,"aw"
@@ -204,7 +208,8 @@ frame:
         bsr     test_log
         bne.s   leave
 .endif
-        tst.b   V_KEYS+0x01(%a5)                | Esc
+        bsr     menu_key
+        tst.w   %d0
         beq     frame
 leave:
 
@@ -304,50 +309,158 @@ wait_vbl:
         rts
 
 | ---- input --------------------------------------------------------------------------------------
-| NES pad bits from the joystick (fire = A, jump) and the keys (cursor keys, Space = A, Alt = B).
+| The author's controls: up jumps (NES A, held for a higher jump), fire shoots (NES B), down ducks or drops
+| through a platform. Up pushed while fire is held aims upward instead (NES up) until up is let go, so:
+| hold fire, push up, and every further press of fire shoots up. Keys: cursor keys, Space or Alt = fire.
+| Gives NES pad bits: 0 right, 1 left, 2 down, 3 up, 6 B, 7 A.
 read_pad:
-        moveq   #0,%d0
-        move.w  V_JOY(%a5),%d1
-        btst    #3,%d1
+        moveq   #0,%d2                          | stick: 0 up, 1 down, 2 left, 3 right, 7 fire
+        move.w  V_JOY(%a5),%d2
+        and.w   #0x8F,%d2
+        lea     V_KEYS(%a5),%a0
+        tst.b   0x48(%a0)
         beq.s   1f
-        bset    #0,%d0                          | right
-1:      btst    #2,%d1
+        bset    #0,%d2
+1:      tst.b   0x50(%a0)
         beq.s   2f
-        bset    #1,%d0                          | left
-2:      btst    #1,%d1
+        bset    #1,%d2
+2:      tst.b   0x4B(%a0)
         beq.s   3f
-        bset    #2,%d0                          | down
-3:      btst    #0,%d1
+        bset    #2,%d2
+3:      tst.b   0x4D(%a0)
         beq.s   4f
-        bset    #3,%d0                          | up
-4:      btst    #7,%d1
-        beq.s   5f
-        bset    #7,%d0                          | fire: A
-5:      lea     V_KEYS(%a5),%a0
-        tst.b   0x4D(%a0)
+        bset    #3,%d2
+4:      tst.b   0x39(%a0)
+        bne.s   5f
+        tst.b   0x38(%a0)
         beq.s   6f
-        bset    #0,%d0
-6:      tst.b   0x4B(%a0)
+5:      bset    #7,%d2
+6:      moveq   #0,%d0
+        btst    #3,%d2
         beq.s   7f
-        bset    #1,%d0
-7:      tst.b   0x50(%a0)
+        bset    #0,%d0                          | right
+7:      btst    #2,%d2
         beq.s   8f
-        bset    #2,%d0
-8:      tst.b   0x48(%a0)
+        bset    #1,%d0                          | left
+8:      btst    #1,%d2
         beq.s   9f
-        bset    #3,%d0
-9:      tst.b   0x39(%a0)
+        bset    #2,%d0                          | down
+9:      btst    #7,%d2
         beq.s   10f
-        bset    #7,%d0
-10:     tst.b   0x38(%a0)
-        beq.s   11f
-        bset    #6,%d0
-11:     move.w  V_HELD(%a5),%d1
+        bset    #6,%d0                          | fire: B
+10:     btst    #0,%d2
+        bne.s   11f
+        clr.w   V_AIM(%a5)                      | up let go
+        clr.w   V_UPPREV(%a5)
+        bra.s   14f
+11:     tst.w   V_UPPREV(%a5)
+        bne.s   12f
+        move.w  #1,V_UPPREV(%a5)                | up just pushed: aim if fire is held
+        clr.w   V_AIM(%a5)
+        btst    #7,%d2
+        beq.s   12f
+        move.w  #1,V_AIM(%a5)
+12:     tst.w   V_AIM(%a5)
+        beq.s   13f
+        bset    #3,%d0                          | aiming up
+        bra.s   14f
+13:     bset    #7,%d0                          | jump
+14:     move.w  V_HELD(%a5),%d1
         move.w  %d0,V_HELD(%a5)
         not.w   %d1
         and.w   %d0,%d1
         move.w  %d1,V_NEW(%a5)
         rts
+
+| Esc or Tab: pause (the inventory screen will go here). While paused, Esc or Tab goes on, Q leaves the game.
+| d0 = 1 when the player chose to leave.
+menu_key:
+        lea     V_KEYS(%a5),%a0
+        moveq   #0,%d0
+        move.b  0x01(%a0),%d0
+        or.b    0x0F(%a0),%d0
+        move.w  V_MENUPREV(%a5),%d1
+        move.w  %d0,V_MENUPREV(%a5)
+        tst.b   %d0
+        beq.s   9f
+        tst.w   %d1
+        bne.s   9f
+        bsr     pause
+        rts
+9:      moveq   #0,%d0
+        rts
+
+pause:
+        move.l  V_WIN(%a5),%a0                  | save the 8 lines the word goes on (line 96)
+        lea     96*LINE(%a0),%a0
+        lea     pause_save(%pc),%a1
+        move.w  #8*LINE/4-1,%d0
+1:      move.l  (%a0)+,(%a1)+
+        dbra    %d0,1b
+        move.l  V_WIN(%a5),%a0
+        lea     96*LINE+PF+6*8(%a0),%a0         | "PAUSE" in the middle of the playfield
+        lea     pause_text(%pc),%a2
+        bsr     draw_text
+2:      bsr     wait_vbl                        | wait for Esc/Tab let go and pressed again, or Q
+        lea     V_KEYS(%a5),%a0
+        tst.b   0x10(%a0)
+        bne.s   4f
+        move.b  0x01(%a0),%d0
+        or.b    0x0F(%a0),%d0
+        move.w  V_MENUPREV(%a5),%d1
+        move.w  %d0,V_MENUPREV(%a5)
+        tst.b   %d0
+        beq.s   2b
+        tst.w   %d1
+        bne.s   2b
+        moveq   #0,%d1
+        bra.s   5f
+4:      moveq   #1,%d1
+5:      move.l  V_WIN(%a5),%a0                  | put the lines back
+        lea     96*LINE(%a0),%a0
+        lea     pause_save(%pc),%a1
+        move.w  #8*LINE/4-1,%d0
+6:      move.l  (%a1)+,(%a0)+
+        dbra    %d0,6b
+        move.w  %d1,%d0
+        rts
+pause_text:
+        .byte   0x19,0x16,0x2A,0x28,0x1A,0xFF   | P A U S E (the game's font: A = $16)
+        .even
+
+| Text in the game's font, white: a0 = first 16-pixel group (even column), a2 = characters ending in $FF
+draw_text:
+        moveq   #0,%d3                          | 0 = left half of the group, 1 = right
+1:      moveq   #0,%d0
+        move.b  (%a2)+,%d0
+        cmp.b   #0xFF,%d0
+        beq.s   9f
+        lsl.w   #3,%d0
+        lea     font_gfx(%pc),%a3
+        add.w   %d0,%a3
+        move.l  %a0,%a4
+        add.w   %d3,%a4
+        moveq   #7,%d4
+2:      move.b  (%a3)+,%d0
+        moveq   #3,%d5
+        move.w  #FONT_COLOUR,%d6
+        move.l  %a4,%a1
+3:      lsr.w   #1,%d6
+        bcc.s   4f
+        or.b    %d0,(%a1)
+        bra.s   5f
+4:      not.b   %d0
+        and.b   %d0,(%a1)
+        not.b   %d0
+5:      addq.w  #2,%a1
+        dbra    %d5,3b
+        lea     LINE(%a4),%a4
+        dbra    %d4,2b
+        eor.w   #1,%d3
+        bne.s   1b
+        addq.w  #8,%a0
+        bra.s   1b
+9:      rts
 
 | ---- the stage ----------------------------------------------------------------------------------
 new_stage:

@@ -9,8 +9,9 @@ You need your own ROM: put it in `ext/KidIcarus.nes`. Nothing from the ROM is in
 
 Stage 1-1: the scrolling, Pit's movement and shooting (no enemies yet). What is left is in [PLAN.md](PLAN.md).
 
-Controls: joystick or cursor keys; fire or Space jumps; Alt shoots; down ducks or drops through a platform;
-up aims; Esc leaves. Needs about 260 KB free.
+Controls: joystick or cursor keys. Up jumps (hold it for a higher jump), fire shoots, down ducks or drops
+through a platform. To shoot upwards, hold fire and push up; while up stays pushed, every press of fire
+shoots up. Space or Alt work as fire. Esc or Tab pauses; Q in the pause goes back to the desktop. Needs about 260 KB free.
 
 ## Build (Linux, or Windows through WSL)
 

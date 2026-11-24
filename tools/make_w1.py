@@ -190,6 +190,11 @@ def main():
         hud.append(lines)
 
     bar_colour = pal.index(hud_pal[3])
+    font_colour = pal.index(0x30)
+    font = []                                    # background tiles $00-$2F: 0-9, signs, A-Z ($16-$2F)
+    for t in range(0x30):
+        tp = w1.tile_pixels(t, 0x1000)
+        font.append([sum(0x80 >> x for x in range(8) if tp[y][x]) for y in range(8)])
     if len(pal.nes) > 16:
         raise SystemExit("more than 16 colours: %s" % ["%02X" % c for c in pal.nes])
     st_pal = [st_colour(c) for c in pal.nes] + [0] * (16 - len(pal.nes))
@@ -203,7 +208,7 @@ def main():
     L = ["| World 1 data made by tools/make_w1.py from the ROM. Never committed.",
          "        .section .rodata",
          "        .even",
-         "        .globl st_palette, mt_gfx, stage_gfx, stage_coll, pit_frames, arrow_gfx, hud_gfx",
+         "        .globl st_palette, mt_gfx, stage_gfx, stage_coll, pit_frames, arrow_gfx, hud_gfx, font_gfx",
          "STAGE_ROWS = %d" % len(rows),
          "STAGE_CAM0 = %d" % cam0,
          "PIT_X0 = 0x22",
@@ -211,6 +216,7 @@ def main():
          "POSE_DUCK = %d" % DUCK,
          "HUD_HEART = 10",
          "HUD_BAR_COLOUR = %d" % bar_colour,
+         "FONT_COLOUR = %d" % font_colour,
          "st_palette:"]
     L.append("        .word " + ",".join("0x%03X" % c for c in st_pal))
     L.append("mt_gfx:")
@@ -229,6 +235,9 @@ def main():
     for lines in hud:
         for ln in lines:
             L.append("        .word " + ",".join("0x%04X" % v for v in ln))
+    L.append("font_gfx:                       | 8 bytes a character, 1 = ink")
+    for glyph in font:
+        L.append("        .byte " + ",".join("0x%02X" % b for b in glyph))
     L.append("stage_gfx:")
     for row in stage_gfx:
         L.append("        .byte " + ",".join("%d" % b for b in row))
