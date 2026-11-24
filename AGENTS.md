@@ -177,9 +177,22 @@ damage, a table), read it from the disassembly rather than guessing.
   door he used shut (`$8333`: `$51` over `$52`) and the enemies gone. The room is the second of a pair of
   screens (`$8208[door & 15]` into the list at `$7BF6`; the first is the corridor), coloured by the
   palette at `$7DA7`; World 1 has two rooms (`$77C5`, `$7810`). Seen by poking `$20` into the map beside
-  Pit (`build/w1_room20.pkl`: inside the treasure chamber). On the ST in `chamber.s` (the frame and the way
-  back; what is in the rooms is not done); `--defsym CHAMBERTEST=0x20` opens a chamber at once and walks
-  out after 3 seconds.
+  Pit (`build/w1_room20.pkl`: inside the treasure chamber). On the ST in `chamber.s`.
+- **The treasure chamber** (`$20`/`$21`): `$8362` puts eight pots in the object slots `$0760-$07DF` (16 bytes
+  apart: y, flags, timer, x) at World 1's places (`$83C7`: y in the high nibble + 9, x in the low * 16 + 5),
+  flags ((slot + `$26`) & 7) | `$80`: the content in the low nibble (0-3 a heart worth 5, 4 the god, 5-7 a
+  hammer `$014F`), timer `$C0`. Each frame (`$83D7`, after Pit and the arrows): an arrow touching a whole
+  pot (`$D994`) goes; with 5 hearts or more the pot breaks for 5 hearts and 500 skill (`$DE8A`), and the
+  eighth to break holds an item instead (`$846D`, by `$EF`: 8 bottle `$0151`, 9 feather `$0150`, 10 barrel
+  (`$0151` + `$40`), 11 card `$014E`; no second barrel or card). A broken pot puffs (`$4A` 9 frames, `$5A`
+  8, `$4B` 8) and shows what it held; Pit touching it takes it and every whole pot goes (`$8607`). When
+  every timer is out the room ends (64 frames). The god ends it too: 255 frames still, then only the god
+  stays for 64. `$EF`/`$F0` are the sound code's random bits (bank 4 `$A25F`, once a frame: rotated right
+  as one, bit 1 of each xored in); the ST keeps its own. These items sit below `$0157`: the password does
+  not keep them. On the ST the pots stay drawn (only a changed one is redrawn, from its own saved
+  background): eight pots redrawn every frame did not fit in the border. `--defsym CHAMBERTEST=0x20`
+  opens the chamber at once and plays the pad of a script; its log `C:\CHAM.BIN` (Pit, hearts, the pots'
+  flags and timers) matched the NES for all 497 frames (breaking a pot with a heart in it, taking it).
 - **Camera** (bank 2 `$9411`): while Pit is above line 128 the camera moves up one line a frame and Pit down
   one, until the stage's top. It never moves down. `$FD`/`$1A` count the camera down.
 - Worlds 1 and 3 scroll up; World 2 scrolls sideways; fortresses are flip-screen mazes; the sky world
@@ -237,8 +250,9 @@ damage, a table), read it from the disassembly rather than guessing.
   fixed for the sprites, 8-15 are the stage's background. `make START_STAGE=1` (or 2) begins in 1-2 (1-3);
   `make START_EXIT=1` begins at 1-1's top beside the exit, to check it. The test build needs Hatari with
   1 MB (`pit_test.py` asks for it) because of its log; the game itself fits the 512 KB machine, but only
-  just: program, 256,000 bytes of buffers and 38 sprite save slots per buffer (each sized for the largest
-  piece, Pit's 17-line body: about 42 KB) come to about 390 KB of the 406 KB free (EmuTOS 512k leaves less:
+  just: program, 256,000 bytes of buffers and two areas of 38 sprite save slots (each slot sized for the
+  largest piece, Pit's 17-line body; only two buffers have sprites at a time, `V_AREA` says which area
+  each uses: 21 KB) come to about 375 KB of the 406 KB free (EmuTOS 512k leaves less:
   at 55 KB of slots, and again at a 102 KB program, it refused to start there). So each stage's blocks
   and maps are packed (LZ4, `tools/lzpack.py`) and unpacked into `stage_buf` when the stage starts (37 KB
   down to 11 KB plus a 15 KB buffer); check a play build on a 512 KB machine after anything large. Save-slot addresses pass 32 KB, so they are added as longs.
@@ -277,7 +291,7 @@ atari_st/src/popup.s     the pop-up (type $18) and its shot
 atari_st/src/password.s  the "SACRED WORDS" screen and its password, the menu
 atari_st/src/score.s     score and skill
 atari_st/src/corridor.s  the score corridor between stages and its tally
-atari_st/src/chamber.s   the chambers behind the doors: the room, the way in and back
+atari_st/src/chamber.s   the chambers behind the doors: the room, the way in and back, the treasure chamber
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)
 atari_st/tools/          make_prg.py, make_disk.py, lzpack.py, check_reach.py (from the Zelda port)

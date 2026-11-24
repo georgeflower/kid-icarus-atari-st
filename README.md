@@ -7,7 +7,7 @@ You need your own ROM: put it in `ext/KidIcarus.nes`. Nothing from the ROM is in
 
 ## Status
 
-Stages 1-1 to 1-3: the scrolling, Pit's movement and shooting, World 1's enemies (snakes, jumpers, flyers, crawlers, hoppers, pop-ups) and moving platforms, the exit from one stage to the next through the score corridor, and the chamber doors (the rooms are still empty) (the other enemies are still missing). What is left is in [PLAN.md](PLAN.md).
+Stages 1-1 to 1-3: the scrolling, Pit's movement and shooting, World 1's enemies (snakes, jumpers, flyers, crawlers, hoppers, pop-ups) and moving platforms, the exit from one stage to the next through the score corridor, and the chamber doors (the treasure chamber works; the other rooms are still empty) (the other enemies are still missing). What is left is in [PLAN.md](PLAN.md).
 
 Controls: joystick or cursor keys. Up jumps (hold it for a higher jump), fire shoots, down ducks or drops
 through a platform. To shoot upwards, hold fire and push up; while up stays pushed, every press of fire

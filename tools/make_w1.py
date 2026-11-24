@@ -440,6 +440,32 @@ def main():
         if ptr not in rooms:
             rooms.append(ptr)
         door_room.append(rooms.index(ptr))
+    # the treasure chamber's pots (pose $0E: $46 $47 / $56 $57), their puffs ($84EF: $4A, $5A, $4B in all four
+    # places, the pot's colours) and the 12 contents ($8523: tiles $861E, attributes $864E; 0-3 one pixel
+    # right on the left)
+    b6 = w1.prg[6 * 0x4000:7 * 0x4000]
+    rsp = lambda q: room_pal_nes[16 + 4 * q:20 + 4 * q]
+    pics = [compose(w1, [(0x46, 0, 0, 0), (0x47, 0, 8, 0), (0x56, 0, 0, 8), (0x57, 0, 8, 8)], 16, rsp(0), base)]
+    for t in (0x4A, 0x5A, 0x4B):
+        pics.append(compose(w1, [(t, 0, 0, 0), (t, 0, 8, 0), (t, 0, 0, 8), (t, 0, 8, 8)], 16, rsp(0), base))
+    content_pic, seen = [], {}
+    for c in range(12):
+        tiles = [b6[0x861E - 0x8000 + 4 * c + i] for i in range(4)]
+        attrs = [b6[0x864E - 0x8000 + 4 * c + i] for i in range(4)]
+        key = (tuple(tiles), tuple(attrs), c < 4)
+        if key not in seen:
+            seen[key] = len(pics)
+            nudge = 1 if c < 4 else 0
+            parts = [(tiles[i], attrs[i] & 0xC0, (i & 1) * 8 + (nudge if i % 2 == 0 else 0), (i >> 1) * 8)
+                     for i in range(4) if tiles[i] != 0x5F]
+            pics.append(compose(w1, parts, 16, rsp(attrs[0] & 3), base))
+        content_pic.append(seen[key])
+    L.append("pot_places:                     | $83C7: World 1's eight pots, y in the high nibble (+9), x in the low (*16 + 5)")
+    L.append("        .byte " + ",".join("%d" % b6[0x83C7 - 0x8000 + i] for i in range(8)))
+    L.append("pot_content:                    | the picture of each content (0-3 hearts, 4 the god, 5-7 a hammer, 8 bottle, 9 feather, 10 barrel, 11 card)")
+    L.append("        .byte " + ",".join("%d" % c for c in content_pic))
+    L.append("        .even")
+    words(L, "pot_gfx", pics, "the pot, its three puffs, the contents (16 x 16)")
     L.append("door_rooms:                     | the room behind doors $20-$27")
     L.append("        .byte " + ",".join("%d" % r for r in door_room))
     L.append("        .even")

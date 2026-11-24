@@ -79,7 +79,7 @@ V_ESAMP         = 316                   | 4 bytes: an enemy's map samples D3, D4
 V_ESPR          = 320                   | 4 walkers: top picture, bottom picture ($FF none), top x, bottom x
 V_PITDEAD       = 336                   | .w  Pit's health ran out
 V_LASTVBL       = 80                    | .w  VBL count when the frame began
-V_SAVEP         = 338                   | .l  save slots (above the screen buffers): per buffer, SLOTS of them
+V_SAVEP         = 338                   | .l  save slots (above the screen buffers): two areas of SLOTS, V_AREA says whose
 V_TESTP         = 342                   | .l  the test build's log (after the save slots)
 SLOTS           = 38                    | 0-1 Pit, 2-3 arrows, 4-11 walkers, 12-14 jumper, 18-25 flock, 26-33 second group, 34-36 its jumper, 37 shot
 SLOT            = 6+(PIT_LINES-8)*16    | .w lines, .l address, the lines (16 bytes each); the largest is Pit's body
@@ -139,16 +139,34 @@ V_DOOR          = 596                   | .w  the chamber door Pit went in ($3B)
 V_RCAM          = 598                   | .w  the camera, Pit's y and x before it ($04DA-$04DF)
 V_RPY           = 600
 V_RPX           = 602
-V_SIZE          = 604
-SAVESIZE        = 4*SLOTS*SLOT
+V_ITEMS         = 604                   | .b x4: bottles ($0151: count, $40 the barrel), feathers ($0150),
+                                        | hammers, the card ($014E)
+V_EF            = 608                   | .w  the sound code's random bits $EF, $F0 (bank 4 $A25F)
+V_RSTATE        = 610                   | .w  a chamber's state ($3A: 8 the room, 9 the god, 10 the end)
+V_RTIME         = 612                   | .w  its timer ($0724)
+V_POTS          = 614                   | 8 x 8 bytes: the treasure chamber's pots (chamber.s)
+V_AREA          = 678                   | .b x4: the save area (0, 1) of each buffer's sprites
+V_SIZE          = 682
+SAVESIZE        = 2*SLOTS*SLOT                  | two areas: only two buffers have sprites at a time
 .ifdef TEST
 TESTSIZE        = TEST_FRAMES*74                | as REC in test.s
 .else
 .ifdef CORRTEST
 TESTSIZE        = 4096
 .else
+.ifdef CHAMBERTEST
+TESTSIZE        = 16384
+.else
 TESTSIZE        = 0
 .endif
+.endif
+.endif
+CHECKLOG        = 0
+.ifdef CORRTEST
+CHECKLOG        = 1
+.endif
+.ifdef CHAMBERTEST
+CHECKLOG        = 1
 .endif
 
         .section .text.boot,"ax"
@@ -257,6 +275,8 @@ start:
         move.w  #START_STAGE,V_STAGE(%a5)       | make START_STAGE=N: begin in 1-(N+1)
 .endif
         clr.w   V_HEARTS(%a5)
+        clr.l   V_ITEMS(%a5)
+        move.w  #0x5A3C,V_EF(%a5)               | (any start but 0)
 .ifndef TEST
 .ifndef START_STAGE
 .ifndef START_EXIT
@@ -278,7 +298,14 @@ start:
         bsr     password_screen                 | check build: the death screen at once
 .endif
 .ifdef CHAMBERTEST
-        move.w  #CHAMBERTEST,V_DOOR(%a5)        | check build: into a chamber at once
+        move.w  #CHAMBERTEST,V_DOOR(%a5)        | check build: into a chamber at once, its log to C:\CHAM.BIN
+        move.l  V_TESTP(%a5),-(%sp)
+        bsr     chamber
+        lea     chamtest_name(%pc),%a1
+        bra.s   write_log
+chamtest_name:
+        .asciz  "C:\\CHAM.BIN"
+        .even
 .endif
 .ifdef CORRTEST
         move.l  #0x39300000,V_SCORE(%a5)        | check build: score 12345, total 49900, skill 777
@@ -288,12 +315,20 @@ start:
         move.b  #0x03,V_SKILL+1(%a5)
         move.l  V_TESTP(%a5),-(%sp)             | check build: the corridor at once, Pit's path to C:\CORR.BIN
         bsr     corridor
+        lea     corrtest_name(%pc),%a1
+        bra.s   write_log
+corrtest_name:
+        .asciz  "C:\\CORR.BIN"
+        .even
+.endif
+.if CHECKLOG
+write_log:                                      | the log from (sp) to V_TESTP into the file a1, then leave
         move.l  (%sp)+,%a0
         move.l  V_TESTP(%a5),%d0
         sub.l   %a0,%d0
         movem.l %d0/%a0,-(%sp)
         clr.w   -(%sp)
-        pea     corrtest_name(%pc)
+        move.l  %a1,-(%sp)
         move.w  #0x3C,-(%sp)
         trap    #1
         addq.l  #8,%sp
@@ -310,9 +345,6 @@ start:
         trap    #1
         addq.l  #4,%sp
         bra     leave
-corrtest_name:
-        .asciz  "C:\\CORR.BIN"
-        .even
 .endif
 .ifdef PWTEST
         move.w  #PWTEST_STAGE,V_STAGE(%a5)      | check build: one password to C:\PW.BIN, then leave
@@ -521,6 +553,14 @@ wait_frame:
 | $EB59: $26 = ($26 rotated right twice through carry) + $23, once a frame. The NES's carry going in
 | depends on the code before; here it is taken as clear. The test build takes the NES's values instead.
 random:
+        move.b  V_EF(%a5),%d0                   | bank 4 $A25F, once a frame: $EF and $F0 rotated right
+        move.b  V_EF+1(%a5),%d1                 | as one, carry in = bit 1 of $EF xor bit 1 of $F0
+        eor.b   %d1,%d0
+        and.b   #2,%d0
+        neg.b   %d0                             | (X set when not 0)
+        move.w  V_EF(%a5),%d0
+        roxr.w  #1,%d0
+        move.w  %d0,V_EF(%a5)
 .ifdef TEST
         bra     test_random
 .else
@@ -701,6 +741,7 @@ start_menu:
         rts
 1:      clr.w   V_STAGE(%a5)
         clr.w   V_HEARTS(%a5)
+        clr.l   V_ITEMS(%a5)
 9:      rts
 
 | ---- the stage ----------------------------------------------------------------------------------
@@ -773,7 +814,7 @@ stage_objects:
         move.w  #7,V_POSE(%a5)
         move.w  #-1,V_PEND(%a5)
         move.l  V_SAVEP(%a5),%a0                | no saved sprites
-        move.w  #4*SLOTS-1,%d0
+        move.w  #2*SLOTS-1,%d0
 6:      clr.w   (%a0)
         lea     SLOT(%a0),%a0
         dbra    %d0,6b
@@ -993,7 +1034,12 @@ show:
         move.w  V_DISP(%a5),%d0
         and.w   #7,%d0
         lsr.w   #1,%d0
-        move.w  %d0,V_K(%a5)                    | the next buffer
+        move.w  V_K(%a5),%d1                    | the next buffer: its sprites in the other save area
+        lea     V_AREA(%a5),%a0                 | than the one still to be taken off
+        move.b  0(%a0,%d1.w),%d1
+        eor.b   #1,%d1
+        move.b  %d1,0(%a0,%d0.w)
+        move.w  %d0,V_K(%a5)
         move.w  %d0,%d1
         move.w  V_DISP(%a5),%d0
         bsr     window
@@ -1102,6 +1148,9 @@ sprites_bottom:
 | ---- sprites: the arrows and Pit ------------------------------------------------------------------
 | Put back what the sprites covered in buffer d0, last drawn first.
 restore_sprites:
+        lea     V_AREA(%a5),%a2                 | buffer d0's area
+        move.b  0(%a2,%d0.w),%d0
+        and.w   #1,%d0
         mulu    #SLOTS*SLOT,%d0
         move.l  V_SAVEP(%a5),%a2
         lea     SLOTS*SLOT(%a2),%a2
@@ -1210,8 +1259,11 @@ nes_row:
 | Draw a 16-pixel-wide masked picture: a0 = lines of (mask, 4 planes), d6 = lines, d3 = first ST line
 | (may be off the screen), d0 = x in the playfield (0-255), d1 = save slot. Saves what it covers.
 draw_sprite:
-        move.w  %d1,%d2                         | the save slot of buffer V_K
+        move.w  %d1,%d2                         | the save slot of buffer V_K: its area, then the slot
         move.w  V_K(%a5),%d1
+        lea     V_AREA(%a5),%a3
+        move.b  0(%a3,%d1.w),%d1
+        and.w   #1,%d1
         mulu    #SLOTS,%d1
         add.w   %d2,%d1
         mulu    #SLOT,%d1
