@@ -22,6 +22,8 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   The status shows the heart, 000 and a full health bar. Falling off the bottom restarts the stage.
 - Done (`KID003.ST`): shooting: the arrows up, left and right, with their range and blocks, as on the NES
   (test script pit_shoot.txt matches).
+- Done (`KID004.ST`): the author's controls (up jumps, fire shoots, fire + up aims up) and a pause on
+  Esc/Tab (Q leaves from there).
 - Done (`KID005.ST`): the snakes (type `$10`) of 1-1 as on the NES: appearing at the top, falling towards
   Pit, walking and turning, shot by arrows, hurting Pit (pushed apart, health down, his colours flash),
   dying into a heart worth 1, the hearts counter. Pit's health running out restarts the stage. Every test
