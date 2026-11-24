@@ -117,7 +117,10 @@ V_JADDR         = 552                   | .w  the jumper being run: its slot's N
 V_SHOT          = 554                   | the pop-up's shot, as $07F0: y, flags, direction, x
 V_SHOTPIC       = 558                   | .w  its picture in spr8_gfx, -1 none
 V_HUDHP         = 560                   | .w  health shown in the status
-V_SIZE          = 562
+V_MSEL          = 562                   | .w  the menu's line: 0 START, 1 CONTINUE
+V_MPREV         = 564                   | .w  up/down held last frame in the menu
+V_CSTAGE        = 566                   | .w  the CONTINUE slot's stage (the last begun)
+V_SIZE          = 568
 SAVESIZE        = 4*SLOTS*SLOT
 .ifdef TEST
 TESTSIZE        = TEST_FRAMES*68                | as REC in test.s
@@ -226,10 +229,21 @@ start:
         clr.b   0xffff8260.w                    | low resolution
         bclr    #1,0xffff820a.w                 | 60 Hz
         clr.w   V_STAGE(%a5)                    | a new game
+        clr.w   V_CSTAGE(%a5)
 .ifdef START_STAGE
         move.w  #START_STAGE,V_STAGE(%a5)       | make START_STAGE=N: begin in 1-(N+1)
 .endif
         clr.w   V_HEARTS(%a5)
+.ifndef TEST
+.ifndef START_STAGE
+.ifndef START_EXIT
+        bsr     new_stage                       | (the screen and colours set up)
+        bsr     start_menu
+        tst.w   %d0
+        bmi     leave
+.endif
+.endif
+.endif
         bsr     new_stage
 .ifdef PWSCREEN
         bsr     password_screen                 | check build: the death screen at once
@@ -599,8 +613,23 @@ draw_text_d3:
         bra.s   1b
 9:      rts
 
+| The menu, and what it picked: START a new game in 1-1 (no hearts), CONTINUE the last stage begun.
+| d0 -1 to leave.
+start_menu:
+        bsr     menu
+        tst.w   %d0
+        bmi.s   9f
+        beq.s   1f
+        move.w  V_CSTAGE(%a5),V_STAGE(%a5)
+        moveq   #0,%d0
+        rts
+1:      clr.w   V_STAGE(%a5)
+        clr.w   V_HEARTS(%a5)
+9:      rts
+
 | ---- the stage ----------------------------------------------------------------------------------
 new_stage:
+        move.w  V_STAGE(%a5),V_CSTAGE(%a5)      | the CONTINUE slot ($C38A at each stage's start)
         lea     stage_table(%pc),%a0            | the stage's tables and its colours
         move.w  V_STAGE(%a5),%d0
         mulu    #36,%d0

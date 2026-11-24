@@ -33,7 +33,8 @@ HUD_TILES = [0x60 + i for i in range(10)] + [0x27] + [0x80 + i for i in range(8)
 SPR8 = [(0x8C, 2), (0x8D, 2), (0x8A, 2), (0x8B, 2),        # the walker (Shemum): bottom, top
         (0x4A, 2), (0x5A, 2), (0x4B, 2),                    # an enemy's end ($DEEA)
         (0x27, 1), (0x5F, 1),                               # the heart it leaves
-        (0xA9, 1)]                                          # 9: the pop-up's shot ($91D9)
+        (0xA9, 1),                                          # 9: the pop-up's shot ($91D9)
+        (0x09, 0)]                                          # 10: the menu's cursor
 JUMPER = [0x70 + i for i in range(8)] + [0xB0 + i for i in range(8)]   # type $68 (poses $20-$27), palette 2
 
 

@@ -235,3 +235,68 @@ sacred_text:
 pw_buf:         .space  PW_A+24
 pw_line:        .space  8
         .text
+
+| The menu (area 1): START on NES row 12 and CONTINUE on row 14 from column 13, the cursor (sprite tile 9)
+| at x 80 beside the one chosen. The NES moves it with SELECT; here up and down do. Fire, Space or Return
+| picks: START is a new game from 1-1, CONTINUE goes back to the last stage begun. Q leaves the program.
+| Gives d0: 0 START, 1 CONTINUE, -1 leave.
+menu:
+        bsr     wait_vbl
+        move.l  V_WIN(%a5),%a0
+        move.w  #200*LINE/4-1,%d0
+1:      clr.l   (%a0)+
+        dbra    %d0,1b
+        lea     start_text(%pc),%a2
+        moveq   #12,%d0
+        moveq   #13,%d1
+        bsr     pw_text
+        lea     continue_text(%pc),%a2
+        moveq   #14,%d0
+        moveq   #13,%d1
+        bsr     pw_text
+        clr.w   V_MSEL(%a5)
+        bsr.s   m_cursor
+2:      bsr     wait_vbl                        | let go of everything first
+        bsr     pw_key
+        bne.s   2b
+3:      bsr     wait_vbl
+        lea     V_KEYS(%a5),%a0
+        tst.b   0x10(%a0)                       | Q
+        bne.s   8f
+        move.b  0x48(%a0),%d0                   | up or down: the other line
+        or.b    0x50(%a0),%d0
+        move.w  V_JOY(%a5),%d1
+        and.b   #3,%d1
+        beq.s   4f
+        st      %d0
+4:      move.w  V_MPREV(%a5),%d1
+        move.b  %d0,V_MPREV+1(%a5)
+        tst.b   %d0
+        beq.s   5f
+        tst.b   %d1
+        bne.s   5f
+        move.w  V_K(%a5),%d0                    | rub out the cursor, move it
+        bsr     restore_sprites
+        eor.w   #1,V_MSEL(%a5)
+        bsr.s   m_cursor
+5:      bsr     pw_key
+        beq.s   3b
+        move.w  V_K(%a5),%d0
+        bsr     restore_sprites
+        move.w  V_MSEL(%a5),%d0
+        rts
+8:      moveq   #-1,%d0
+        rts
+m_cursor:
+        move.w  V_MSEL(%a5),%d3                 | NES line 96 or 112 (+1 as sprites are drawn)
+        lsl.w   #4,%d3
+        add.w   #97,%d3
+        moveq   #10,%d0
+        moveq   #80,%d1
+        moveq   #2,%d2
+        bra     walker_pic2
+start_text:
+        .byte   0x28,0x29,0x16,0x27,0x29,0xFF                   | START
+continue_text:
+        .byte   0x18,0x24,0x23,0x29,0x1E,0x23,0x2A,0x1A,0xFF    | CONTINUE
+        .even

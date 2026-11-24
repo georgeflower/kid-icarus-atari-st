@@ -139,6 +139,10 @@ damage, a table), read it from the disassembly rather than guessing.
   and 22 from columns 9 and 17. On the ST in `password.s`; checked against the NES's own routine on 20
   random records (in py65) and the ST's against that (`--defsym PWTEST=1`, a check build that writes one
   password to `C:\PW.BIN`; `PWSCREEN=1` opens the screen at once).
+- **The menu** (area 1): START on name table row 12 and CONTINUE on row 14 from column 13; the cursor is
+  sprite tile 9 at x 80 beside the line, moved by SELECT (up and down do nothing); START picks. CONTINUE
+  with nothing saved starts World 1. On the ST (`menu` in `password.s`) up/down move it, fire, Space or
+  Return pick, Q leaves; CONTINUE goes back to the last stage begun. The title picture is not done.
 - **Doors**: the chamber doors come from a table in the fixed bank at `$F001` (via `$7F56`; entries stage,
   screen, position, door); the game writes `$50` at the position and the door number (`$20-$2F`) one row
   below. Pit goes in when a side sample (`$04D5`/`$04D6`) is `$2x` (`$CD5C`). The stage exit is door `$29`,
