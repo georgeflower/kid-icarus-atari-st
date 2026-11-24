@@ -156,8 +156,9 @@ damage, a table), read it from the disassembly rather than guessing.
   fixed for the sprites, 8-15 are the stage's background. `make START_STAGE=1` (or 2) begins in 1-2 (1-3);
   `make START_EXIT=1` begins at 1-1's top beside the exit, to check it. The test build needs Hatari with
   1 MB (`pit_test.py` asks for it) because of its log; the game itself fits the 512 KB machine, but only
-  just: program, 256,000 bytes of buffers and 34 sprite save slots per buffer (about 55 KB) come to
-  about 400 KB of the 406 KB free. Save-slot addresses pass 32 KB, so they are added as longs.
+  just: program, 256,000 bytes of buffers and 34 sprite save slots per buffer (each sized for the largest
+  piece, Pit's 17-line body: about 38 KB) come to about 380 KB of the 406 KB free (EmuTOS 512k leaves less:
+  at 55 KB of slots the program refused to start there). Save-slot addresses pass 32 KB, so they are added as longs.
 - Emulator: Hatari 2.4 or later with EmuTOS 512k (never committed; the nes2st repo has a copy). A headless
   check: `SDL_VIDEODRIVER=dummy hatari --tos etos512k.img --machine st --memsize 0 --disk-a KID001.ST
   --auto 'A:\ICARUS.PRG' --fast-forward true --sound off --avirecord --avi-file out.avi --run-vbls 1500`,
