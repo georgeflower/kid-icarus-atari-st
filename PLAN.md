@@ -26,8 +26,8 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   (hits `$D9C8`/`$DA1F`/`$DA41`, movement `$DBF8`, map samples `$E08B`, drawing `$C7D5`). The four slots at
   `$07C0`-`$07DF` (8 bytes each; type in the high five bits of byte 1) take the walking enemies; which
   type a screen gets comes from per-stage tables at `$7D3A` and `$7D6F`, indexed by the screen (`$04D1`).
-  The slot at `$0750` is a bonus object placed by the table at `$7E07`. `$27` is added to every enemy's y
-  when the camera moves (`$860D`). Bank 2 frame order (`$8175`): Pit, arrows (`$D4DA`), then `$91F4`,
+  The slot at `$0750` is a bonus object placed by the table at `$7E07`. `$860D` adds `$27` to an enemy's y
+  (probably the camera's move that frame; to check). Bank 2 frame order (`$8175`): Pit, arrows (`$D4DA`), then `$91F4`,
   `$8EBC`, `$862A`, `$8434`. Port them one type at a time, each checked against the NES like Pit.
 - Next: the enemies of 1-1 and their colours, hearts and damage; stage 1-1's exit and stages 1-2 and 1-3;
   ice; the fortress after them. The sacred bow's longer range comes with the items.
