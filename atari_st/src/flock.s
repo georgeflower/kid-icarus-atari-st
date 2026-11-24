@@ -135,19 +135,17 @@ f_move:
         move.w  V_SCROLLED(%a5),%d0
         add.b   %d0,E_Y(%a2)
         bsr     move_obj                        | $DBF8
-        moveq   #FLOCK_PIC,%d0                  | $9325: body $79 at (y, x), head $78 at (y-8, x-2),
-        move.b  E_X(%a2),%d1                    | or mirrored at x+2 going right
-        move.b  %d1,3(%a3)
+        move.b  #0xFE,(%a3)                     | $9325: one 16 x 16 picture: body $79 at (y, x),
+        moveq   #0,%d0                          | head $78 at (y-8, x-2), or mirrored at x+2 going right
+        move.b  E_X(%a2),%d1
         subq.b  #2,%d1
         move.b  E_TG(%a2),%d2
         and.b   #0x0F,%d2
         cmp.b   #8,%d2
         bcc.s   3f
-        addq.b  #2,%d0
-        addq.b  #4,%d1
-3:      move.b  %d0,(%a3)
-        addq.b  #1,%d0
-        move.b  %d0,1(%a3)
+        moveq   #1,%d0
+        addq.b  #2,%d1
+3:      move.b  %d0,1(%a3)
         move.b  %d1,2(%a3)
 9:      rts
 
@@ -182,9 +180,47 @@ updown:
         move.b  %d0,E_TG(%a2)
         rts
 
-| Draw the flock (save slots 18-25) as the walkers are drawn
+| Draw the flock (save slots 18-25): one 16 x 16 picture a flyer; its end (a puff, a heart) as the walkers'
 draw_flock:
+        lea     V_FSPR(%a5),%a2
+        lea     V_FLK(%a5),%a4
+        lea     flock_gfx(%pc),%a1
+        moveq   #18,%d4
+        moveq   #8,%d5
+        bsr     draw_big
         lea     V_FSPR(%a5),%a0
         lea     V_FLK(%a5),%a1
         moveq   #18,%d0
         bra     draw_group
+
+| Four objects drawn as 16 x 16 pictures where their picture entry (a2, 4 bytes each) is $FE: picture
+| number next, then x; from line y - 8. a4 = the objects (d5 bytes apart), a1 = the pictures, d4 = first
+| save slot (two per object)
+draw_big:
+        moveq   #0,%d7
+1:      cmp.b   #0xFE,(%a2)
+        bne.s   2f
+        moveq   #0,%d0
+        move.b  1(%a2),%d0
+        mulu    #160,%d0
+        move.l  %a1,%a0
+        add.w   %d0,%a0
+        moveq   #0,%d3
+        move.b  E_Y(%a4),%d3
+        subq.w  #7,%d3
+        bsr     nes_row
+        moveq   #0,%d0
+        move.b  2(%a2),%d0
+        moveq   #16,%d6
+        move.w  %d7,%d1
+        add.w   %d1,%d1
+        add.w   %d4,%d1
+        movem.l %d4-%d5/%d7/%a1-%a2/%a4,-(%sp)
+        bsr     draw_sprite
+        movem.l (%sp)+,%d4-%d5/%d7/%a1-%a2/%a4
+2:      addq.w  #4,%a2
+        add.w   %d5,%a4
+        addq.w  #1,%d7
+        cmp.w   #4,%d7
+        bne.s   1b
+        rts

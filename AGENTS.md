@@ -103,8 +103,9 @@ damage, a table), read it from the disassembly rather than guessing.
   `$07A0-$07BF`, slots as the walkers'. Each waits for its frame (slot address * 2 = the frame counter),
   starts at (8, `$80`) with target `$44`, flies across turning at x `$D8`/`$28` and up or down 48 lines
   from Pit (`$C76D`/`$C78D`/`$C7AD`), dives when over Pit on even stretches of 256 frames (`$85ED`, `$15`
-  is the frame counter's high byte), and ends as the snakes do. Written from the code but **not yet compared
-  with the NES**: no test makes a probe find Pit yet.
+  is the frame counter's high byte), and ends as the snakes do. `flock.txt` (from `build/w1_flock.pkl`,
+  made by `tools/make_flock_state.py`: Pit beside the jumper with full health) matches the NES for 540 frames;
+  at 541 the NES itself lags a frame (too much to do), which the ST does not copy.
   Note: `$FD` counts 239 to 0 within a screen and `$1A` counts the screens, so the camera in lines is
   `$1A * 240 + $FD`; on the ST, `$FD` is `V_CAM` mod 240.
 - **Doors**: the chamber doors come from a table in the fixed bank at `$F001` (via `$7F56`; entries stage,
@@ -135,13 +136,20 @@ damage, a table), read it from the disassembly rather than guessing.
 - The ST shows NES lines 32-231. Colours: 1-1's background, Pit, the status and the snakes' blue fill the 16;
   other NES colours are shown as the nearest of those (`tools/make_w1.py` prints which).
 - **Sprites on the shown screen**: when the camera has not moved, sprites are redrawn on the buffer being
-  shown, so `show` first waits until the video counter has passed the window's last line (`wait_beam`), and
-  `wait_frame` lets that drawing run into the next frame's top border. Pit is drawn first; the walkers last
+  shown, so `show` first waits until the video counter has passed the lowest line any sprite covers, this
+  frame or the last (`wait_beam`, `sprites_bottom`), and `wait_frame` lets that drawing run into the next
+  frame's top border. Pieces that sit side by side on the NES are drawn as one 16-pixel-wide picture (the
+  jumper's rows, a flyer of the flock), made by `compose` in `tools/make_w1.py`; `draw_sprite`'s plane
+  loop is unrolled. A crowded screen (jumper, flock, four flyers, Pit shooting) still loses about one frame
+  in three on the ST; the NES lags there too. Pit is drawn first; the walkers last
   (so they cover Pit where they overlap; on the NES Pit is in front).
 - **Controls (decided by the author)**: up jumps (NES A, held for height), fire shoots (NES B), down ducks
   or drops through. Up pushed while fire is held aims upward (NES up) until up is let go. Keys: cursor keys,
   Space or Alt = fire. Esc or Tab opens the menu (for now a pause; the inventory screen goes there); in it,
   Esc or Tab goes back, Q leaves the game. `read_pad` in `main.s` turns this into NES pad bits.
+- **Timing**: `pit_test.py` lists the frames that took more than a VBL. A Hatari profile was tried but gave
+  no data with the debugger's breakpoints; switching `wait_beam` off in a test build showed that most of the
+  lost time was the wait for the beam.
 - **Test against the NES**: `tools/pit_test.py ext/KidIcarus.nes tools/scripts/pit_walk.txt --tos <etos512k.img>`
   plays the script on the NES runner and on a test build in Hatari (`make -C atari_st test`: scripted pad,
   log written to a GEMDOS drive) and compares Pit's x, y and the camera every frame, and counts frames that

@@ -105,7 +105,8 @@ V_G2            = 444                   | the second group: 4 x 16 bytes, as $07
 V_G2PIC         = 508                   | its pictures: 4 x 4 bytes as V_ESPR ($FE: a 16 x 16 picture, pose next)
 V_TYPECNT2      = 524                   | .w  its type counter ($41, $DCD5)
 V_GSTEP         = 526                   | .w  draw_group: bytes from one object to the next
-V_SIZE          = 528
+V_MAXY          = 528                   | .w  sprites_bottom of the frame before
+V_SIZE          = 530
 SAVESIZE        = 4*SLOTS*SLOT
 .ifdef TEST
 TESTSIZE        = TEST_FRAMES*68                | as REC in test.s
@@ -823,10 +824,26 @@ show:
 | Wait until the shifter has shown the last line of the window (the video counter, $FF8205-09, passes it)
 | or a VBL has come. Then there are about 60 lines of border (some 30,000 cycles) before the next picture.
 wait_beam:
+        bsr     sprites_bottom                  | the lowest line a sprite covers, this frame or the last
+        move.w  V_MAXY(%a5),%d1
+        move.w  %d0,V_MAXY(%a5)
+        cmp.w   %d1,%d0
+        bcc.s   2f
+        move.w  %d1,%d0
+2:      add.w   V_CAM(%a5),%d0                  | NES line -> line in the picture (as nes_row)
+        sub.w   V_DISP(%a5),%d0
+        cmp.w   #32,%d0                         | at least below the status
+        bge.s   3f
+        moveq   #32,%d0
+3:      cmp.w   #200,%d0
+        ble.s   4f
+        move.w  #200,%d0
+4:      mulu    #LINE,%d0
+        move.l  %d0,-(%sp)
         move.w  V_K(%a5),%d1
         move.w  V_DISP(%a5),%d0
         bsr     window
-        lea     200*LINE(%a0),%a0
+        add.l   (%sp)+,%a0
         move.l  %a0,%d2
         move.w  V_VBL(%a5),%d3
 1:      cmp.w   V_VBL(%a5),%d3
@@ -840,6 +857,45 @@ wait_beam:
         cmp.l   %d2,%d0
         bcs.s   1b
 9:      rts
+
+| The lowest NES line any sprite covers now (+10 for the tallest pieces), for wait_beam: objects not in
+| use or below the picture ($F0 and over) do not count.
+sprites_bottom:
+        moveq   #0,%d0
+        move.b  PY(%a5),%d0
+        lea     V_ARR(%a5),%a0                  | arrows: y, flags
+        moveq   #1,%d2
+1:      tst.b   1(%a0)
+        bpl.s   2f
+        bsr.s   9f
+2:      addq.w  #4,%a0
+        dbra    %d2,1b
+        lea     V_EN(%a5),%a0                   | walkers (and the jumper, its probes)
+        moveq   #3,%d2
+        moveq   #8,%d3
+        bsr.s   8f
+        lea     V_FLK(%a5),%a0
+        moveq   #3,%d2
+        bsr.s   8f
+        lea     V_G2(%a5),%a0
+        moveq   #3,%d2
+        moveq   #16,%d3
+        bsr.s   8f
+        add.w   #10,%d0
+        rts
+8:      tst.b   1(%a0)                          | d2+1 objects d3 bytes apart
+        beq.s   7f
+        bsr.s   9f
+7:      add.w   %d3,%a0
+        dbra    %d2,8b
+        rts
+9:      move.b  (%a0),%d1                       | d0 = max(d0, y) for y below $F0
+        cmp.b   #0xF0,%d1
+        bcc.s   6f
+        cmp.b   %d1,%d0
+        bcc.s   6f
+        move.b  %d1,%d0
+6:      rts
 
 | ---- sprites: the arrows and Pit ------------------------------------------------------------------
 | Put back what the sprites covered in buffer d0, last drawn first.
@@ -1007,22 +1063,43 @@ draw_sprite:
         not.l   %d0
         move.w  %d0,%d4
         swap    %d0
-        moveq   #3,%d7
-6:      moveq   #0,%d1
+| the four planes, unrolled
+        moveq   #0,%d1
         move.w  (%a0)+,%d1
         swap    %d1
-        lsr.l   %d5,%d1
-        move.w  %d1,%d2                         | right word
-        swap    %d1                             | left word
-        move.w  (%a1),%d3
-        and.w   %d0,%d3
-        or.w    %d1,%d3
-        move.w  %d3,(%a1)+
-        move.w  (%a2),%d3
-        and.w   %d4,%d3
-        or.w    %d2,%d3
-        move.w  %d3,(%a2)+
-        dbra    %d7,6b
+        lsr.l   %d5,%d1                         | left word high, right word low
+        and.w   %d4,(%a2)
+        or.w    %d1,(%a2)+
+        swap    %d1
+        and.w   %d0,(%a1)
+        or.w    %d1,(%a1)+
+        moveq   #0,%d1
+        move.w  (%a0)+,%d1
+        swap    %d1
+        lsr.l   %d5,%d1                         | left word high, right word low
+        and.w   %d4,(%a2)
+        or.w    %d1,(%a2)+
+        swap    %d1
+        and.w   %d0,(%a1)
+        or.w    %d1,(%a1)+
+        moveq   #0,%d1
+        move.w  (%a0)+,%d1
+        swap    %d1
+        lsr.l   %d5,%d1                         | left word high, right word low
+        and.w   %d4,(%a2)
+        or.w    %d1,(%a2)+
+        swap    %d1
+        and.w   %d0,(%a1)
+        or.w    %d1,(%a1)+
+        moveq   #0,%d1
+        move.w  (%a0)+,%d1
+        swap    %d1
+        lsr.l   %d5,%d1                         | left word high, right word low
+        and.w   %d4,(%a2)
+        or.w    %d1,(%a2)+
+        swap    %d1
+        and.w   %d0,(%a1)
+        or.w    %d1,(%a1)+
         lea     LINE-8(%a1),%a1
         add.w   %a4,%a2
         dbra    %d6,5b

@@ -163,6 +163,9 @@ def main():
                          sx, sy, ds, arrows(sarr), enemies(sen), sextra, enemies(sflk), enemies(sg2)))
     vbl = [b[3] for b in st]
     slow = ((vbl[-1] - vbl[0]) & 0xFFFF) - (len(vbl) - 1)    # VBLs more than frames: frames lost
+    late = [i for i in range(1, len(vbl)) if (vbl[i] - vbl[i - 1]) & 0xFFFF > 1]
+    if late:
+        print("frames that took more than a VBL:", " ".join(str(i) for i in late[:40]) + (" ..." if len(late) > 40 else ""))
     print("%d frames compared, %d differ; %d frames were lost (took more than a VBL)" % (min(len(nes), len(st)), bad, slow))
     sys.exit(1 if bad else 0)
 

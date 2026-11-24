@@ -1,0 +1,5 @@
+# The flock (type $08): from build/w1_flock.pkl (tools/make_flock_state.py) Pit stands level with the jumper;
+# a probe finds him and wakes the flock, which flies and dives; then Pit shoots.
+500 -
+120 B
+120 LEFT+B

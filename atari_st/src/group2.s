@@ -139,8 +139,11 @@ g_move:
         cmp.b   #8,%d1
         bcc.s   4f
         moveq   #1,%d0
-4:      move.b  #0xFE,(%a3)                     | a 16 x 16 picture
+4:      move.b  #0xFE,(%a3)                     | a 16 x 16 picture from x - 4
         move.b  %d0,1(%a3)
+        move.b  E_X(%a2),%d0
+        subq.b  #4,%d0
+        move.b  %d0,2(%a3)
         tst.b   G_FL(%a2)
         beq.s   5f
         subq.b  #1,G_FL(%a2)
@@ -175,39 +178,12 @@ g_gone:                                         | $DD55
 | Draw the second group (save slots 26-33): a flyer as one 16 x 16 picture from (y - 8, x - 4); its end
 | (a puff, a heart) as the walkers'
 draw_group2:
-        moveq   #0,%d7
-1:      move.w  %d7,%d0
-        lsl.w   #2,%d0
         lea     V_G2PIC(%a5),%a2
-        add.w   %d0,%a2
-        cmp.b   #0xFE,(%a2)
-        bne.s   2f
-        move.w  %d7,%d0
-        lsl.w   #4,%d0
         lea     V_G2(%a5),%a4
-        add.w   %d0,%a4
-        moveq   #0,%d0
-        move.b  1(%a2),%d0
-        mulu    #160,%d0
-        lea     spr16_gfx(%pc),%a0
-        add.w   %d0,%a0
-        moveq   #0,%d3
-        move.b  E_Y(%a4),%d3
-        subq.w  #7,%d3
-        bsr     nes_row
-        moveq   #0,%d0
-        move.b  E_X(%a4),%d0
-        subq.b  #4,%d0
-        moveq   #16,%d6
-        move.w  %d7,%d1
-        add.w   %d1,%d1
-        add.w   #26,%d1
-        move.w  %d7,-(%sp)
-        bsr     draw_sprite
-        move.w  (%sp)+,%d7
-2:      addq.w  #1,%d7
-        cmp.w   #4,%d7
-        bne.s   1b
+        lea     spr16_gfx(%pc),%a1
+        moveq   #26,%d4
+        moveq   #16,%d5
+        bsr     draw_big
         lea     V_G2PIC(%a5),%a0                | the ends, as the walkers
         lea     V_G2(%a5),%a1
         moveq   #26,%d0

@@ -405,44 +405,35 @@ near_pit:
 8:      moveq   #1,%d0
         rts
 
-| Draw the jumper (save slots 12-17): three rows of two 8 x 8 pictures at y-17, y-9, y-1 and x-4, x+4
+| Draw the jumper (save slots 12-14): three rows of 16 x 8 from (y - 17, x - 4)
 draw_jumper:
         move.w  V_JPOSE(%a5),%d4
         bmi.s   9f
-        lea     j_tiles(%pc),%a4
         sub.w   #0x20,%d4
-        mulu    #6,%d4
+        mulu    #3*80,%d4
+        lea     jumper_gfx(%pc),%a4
         add.w   %d4,%a4
         moveq   #12,%d7
-1:      moveq   #0,%d0
-        move.b  (%a4)+,%d0
+1:      move.l  %a4,%a0
         moveq   #0,%d3
         move.b  V_EN+E_Y(%a5),%d3
         move.w  %d7,%d1
         sub.w   #12,%d1
-        lsr.w   #1,%d1
         lsl.w   #3,%d1
         add.w   %d1,%d3
         sub.w   #16,%d3
-        moveq   #0,%d1
-        move.b  V_EN+E_X(%a5),%d1
-        subq.b  #4,%d1
-        btst    #0,%d7
-        beq.s   2f
-        addq.b  #8,%d1
-2:      movem.l %d7/%a4,-(%sp)
-        move.w  %d7,%d2
-        bsr     walker_pic2
+        bsr     nes_row
+        moveq   #0,%d0
+        move.b  V_EN+E_X(%a5),%d0
+        subq.b  #4,%d0
+        moveq   #8,%d6
+        move.w  %d7,%d1
+        movem.l %d7/%a4,-(%sp)
+        bsr     draw_sprite
         movem.l (%sp)+,%d7/%a4
+        lea     80(%a4),%a4
         addq.w  #1,%d7
-        cmp.w   #18,%d7
+        cmp.w   #15,%d7
         bne.s   1b
 9:      rts
-
-| pictures in spr8_gfx for poses $20-$27 (left, right of each row; 9 + tile, 25 + tile mirrored)
-j_tiles:
-        .byte   9,10,11,12,13,14,     25+1,25,25+3,25+2,25+5,25+4
-        .byte   9,10,11,12,15,16,     25+1,25,25+3,25+2,25+7,25+6
-        .byte   17,18,19,20,21,22,    33+1,33,33+3,33+2,33+5,33+4
-        .byte   17,18,19,20,23,24,    33+1,33,33+3,33+2,33+7,33+6
         .even

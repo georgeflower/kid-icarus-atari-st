@@ -33,8 +33,9 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   to 1-1 for now; the NES's score corridor between stages is not there yet). Every test script matches.
 - Done: the jumper (type `$68`): placing, waiting, walking, leaping, its probes, arrows, its end and hearts;
   matches the NES frame by frame up to where the objects it wakes take part.
-- Written, not yet checked against the NES: the flock (type `$08`) the jumper's probes wake; a test that
-  puts Pit level with the jumper is needed.
+- Done: the flock (type `$08`), checked against the NES for 540 frames (`flock.txt`).
+- Speed: the beam wait now stops at the lowest sprite, side-by-side pieces are one picture, and the sprite
+  routine is unrolled; the crowded flock scene still loses about one frame in three (the NES lags too).
 - Done: the second group's frame and its flyer (type `$40`); the jumper test now matches to its end.
   Found on the way: touching Pit pushes him left whichever side the enemy is on, as on the NES.
 - Memory: about 380 KB of 406 KB with the save slots sized for the largest sprite piece (17 lines).

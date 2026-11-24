@@ -34,9 +34,6 @@ SPR8 = [(0x8C, 2), (0x8D, 2), (0x8A, 2), (0x8B, 2),        # the walker (Shemum)
         (0x4A, 2), (0x5A, 2), (0x4B, 2),                    # an enemy's end ($DEEA)
         (0x27, 1), (0x5F, 1)]                               # the heart it leaves
 JUMPER = [0x70 + i for i in range(8)] + [0xB0 + i for i in range(8)]   # type $68 (poses $20-$27), palette 2
-SPR8 += [(t, 2) for t in JUMPER] + [(t, 2, 0x40) for t in JUMPER]      # 9-24 as they are, 25-40 mirrored
-FLOCK_PIC = len(SPR8)                                                   # the flock ($08): head, body; mirrored
-SPR8 += [(0x78, 2), (0x79, 2), (0x78, 2, 0x40), (0x79, 2, 0x40)]
 
 
 def st_colour(nes):
@@ -163,6 +160,38 @@ def sprite16(w1, tiles, attr, p4, pal):
     return lines
 
 
+def compose(w1, parts, h, p4, pal):
+    """One 16-pixel-wide picture of h lines from 8 x 8 tiles: parts are (tile, attr, dx, dy)."""
+    img = [[0] * 16 for _ in range(h)]
+    for t, attr, dx, dy in parts:
+        tp = w1.tile_pixels(t, 0)
+        for yy in range(8):
+            row = tp[7 - yy] if attr & 0x80 else tp[yy]
+            row = row[::-1] if attr & 0x40 else row
+            for xx in range(8):
+                if row[xx] and 0 <= dy + yy < h and 0 <= dx + xx < 16:
+                    img[dy + yy][dx + xx] = row[xx]
+    lines = []
+    for row in img:
+        px = [pal.index(p4[c]) if c else 0 for c in row]
+        mask, planes = planar16(px, [c != 0 for c in row])
+        lines.append([mask] + planes)
+    return lines
+
+
+# The jumper's poses $20-$27 as three rows of 16 x 8 (from $C4CD: tiles at x-4 and x+4 in each row),
+# and the flock facing left (head at x-2, picture from x-2) and right (head at x+2, picture from x).
+JUMPER_ROWS = []
+for pose in range(8):
+    top = [0x70, 0x71, 0x72, 0x73] if pose < 4 else [0xB0, 0xB1, 0xB2, 0xB3]
+    bottom = [0x74, 0x75] if pose in (0, 1) else [0x76, 0x77] if pose in (2, 3) else \
+        [0xB4, 0xB5] if pose in (4, 5) else [0xB6, 0xB7]
+    pairs = [top[0:2], top[2:4], bottom]
+    for a, b in pairs:
+        JUMPER_ROWS.append([(a, 0, 0, 0), (b, 0, 8, 0)] if pose % 2 == 0 else [(b, 0x40, 0, 0), (a, 0x40, 8, 0)])
+FLOCK_PICS = [[(0x78, 0, 0, 0), (0x79, 0, 2, 8)], [(0x78, 0x40, 2, 0), (0x79, 0x40, 0, 8)]]
+
+
 def words(L, label, pictures, comment=""):
     L.append(label + ":" + ("          | " + comment if comment else ""))
     for lines in pictures:
@@ -214,6 +243,9 @@ def main():
             lines.append([mask] + planes)
         frames.append(lines)
     arrows = [sprite8(w1, t, a, sprite_pal, base) for t, a in ARROWS]
+    p2 = nes_pal[16 + 2 * 4:20 + 2 * 4]
+    jrows = [compose(w1, parts, 8, p2, base) for parts in JUMPER_ROWS]
+    flockp = [compose(w1, parts, 16, p2, base) for parts in FLOCK_PICS]
     spr16 = [sprite16(w1, t, a, nes_pal[16 + sp * 4:20 + sp * 4], base) for t, sp, a in SPR16]
     spr8 = [sprite8(w1, e[0], e[2] if len(e) > 2 else 0, nes_pal[16 + e[1] * 4:20 + e[1] * 4], base) for e in SPR8]
     hud = [sprite8(w1, t, 0, hud_pal, base) for t in HUD_TILES]
@@ -237,7 +269,6 @@ def main():
          "POSES_PER_PAL = %d" % (len(POSES) + 1),
          "FONT_COLOUR = %d" % base.index(0x30),
          "EXIT_DOOR = 0x29",
-         "FLOCK_PIC = %d" % FLOCK_PIC,
          "FLYER_HP = %d" % w1.b(0x7E20 + 8),            # type $40: hit points
          "JUMP_HP = %d" % w1.b(0x7E20 + 13),            # type $68: hit points, hearts it leaves
          "stage_table:                    | per stage, offsets from here: palette, blocks, map, collision, enemy types, jumper places, second group's types; rows, cam0",
@@ -254,6 +285,8 @@ def main():
     L.append("        .even")
     words(L, "spr8_gfx", spr8, "8 x 8 sprites (list in tools/make_w1.py)")
     words(L, "spr16_gfx", spr16, "16 x 16 sprites (list in tools/make_w1.py)")
+    words(L, "jumper_gfx", jrows, "the jumper: pose $20-$27, three rows of 16 x 8 each")
+    words(L, "flock_gfx", flockp, "the flock: 16 x 16, facing left, right")
     words(L, "arrow_gfx", arrows, "up, right, left")
     words(L, "hud_gfx", hud, "digits, heart, health box")
     L.append("font_gfx:                       | 8 bytes a character, 1 = ink")
