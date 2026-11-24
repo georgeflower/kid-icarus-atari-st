@@ -394,14 +394,22 @@ pos_step:
 | Draw the walkers (slots 4-11, two pictures each): bottom at (y, x), top at (y-8, top x). They are drawn
 | after Pit, so where they overlap him they cover him (on the NES Pit is in front).
 draw_walkers:
+        lea     V_ESPR(%a5),%a0
+        lea     V_EN(%a5),%a1
+        moveq   #4,%d0
+| four objects: a0 = their pictures (4 bytes each), a1 = their slots, d0 = first save slot
+draw_group:
+        move.l  %a0,V_GSPR(%a5)
+        move.l  %a1,V_GOBJ(%a5)
+        move.w  %d0,V_GSAVE(%a5)
         moveq   #0,%d7
 1:      move.w  %d7,%d0
         lsl.w   #2,%d0
-        lea     V_ESPR(%a5),%a2
+        move.l  V_GSPR(%a5),%a2
         add.w   %d0,%a2
         move.w  %d7,%d0
         lsl.w   #3,%d0
-        lea     V_EN(%a5),%a4
+        move.l  V_GOBJ(%a5),%a4
         add.w   %d0,%a4
         moveq   #0,%d0                          | the top picture
         move.b  (%a2),%d0
@@ -425,7 +433,8 @@ draw_walkers:
         movem.l %d7/%a2/%a4,-(%sp)
         move.w  %d7,%d2
         add.w   %d2,%d2
-        addq.w  #5,%d2
+        add.w   V_GSAVE(%a5),%d2
+        addq.w  #1,%d2
         bsr.s   walker_pic2
         movem.l (%sp)+,%d7/%a2/%a4
 3:      addq.w  #1,%d7
@@ -436,7 +445,7 @@ walker_pic:                                     | d0 picture, d3 NES line, d1 x;
         movem.l %d7/%a2/%a4,-(%sp)
         move.w  %d7,%d2
         add.w   %d2,%d2
-        addq.w  #4,%d2
+        add.w   V_GSAVE(%a5),%d2
         bsr.s   walker_pic2
         movem.l (%sp)+,%d7/%a2/%a4
         rts

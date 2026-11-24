@@ -33,7 +33,9 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   to 1-1 for now; the NES's score corridor between stages is not there yet). Every test script matches.
 - Done: the jumper (type `$68`): placing, waiting, walking, leaping, its probes, arrows, its end and hearts;
   matches the NES frame by frame up to where the objects it wakes take part.
-- Next: what the jumper wakes (type `$08`, `$07A0-$07BF`, `$91F7`); its flash; its larger puff and heart
+- Written, not yet checked against the NES: the flock (type `$08`) the jumper's probes wake; a test that
+  puts Pit level with the jumper is needed.
+- Next: the type `$40` group (`$0760-$079F`, bank 2 `$862A`); the jumper's flash; its larger puff and heart
   pictures (`$DD9D`; for now the snake's); the other types (`$18`, two slots, bank 2 `$9051`; the flying ones
   in 1-2; the bonus object `$8434`), the health bar's real look, the score corridor, the chamber doors.
 - Later: the NES's death (a fall, the game over and the password screen), score and skill points, bottles,

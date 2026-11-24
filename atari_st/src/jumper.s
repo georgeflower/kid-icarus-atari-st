@@ -2,7 +2,7 @@
 | (V_EN: y, flags, target, x, vx, vy, timer, hit points) and the byte after it (slot 1's y) as its flash
 | timer, as the NES does with $07C0-$07C8. Two probes (type $70) in the halves of slot 3 fly sideways
 | from it: one that reaches Pit sends it running at him. State 0 waits, 1 walks, 2 leaps, 3 is hit.
-| Not done yet: the other enemies the NES wakes when a probe finds Pit ($91F7), its palette flash.
+| Not done yet: its palette flash.
 
 J_T     = 6                             | $0706: the leap's timer
 J_HP    = 7                             | $0707: hit points
@@ -361,7 +361,9 @@ probe:
         and.b   #7,%d0
         cmp.b   #1,%d0
         bne.s   8f
-        move.b  #0x0A,E_TG(%a0)                 | $8CDC
+        bsr     wake_flock                      | $8CDC: $91F7, then at Pit
+        lea     V_EN(%a5),%a0
+        move.b  #0x0A,E_TG(%a0)
         move.b  E_X(%a0),%d0
         cmp.b   PX(%a5),%d0
         bcc.s   8f

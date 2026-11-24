@@ -35,6 +35,8 @@ SPR8 = [(0x8C, 2), (0x8D, 2), (0x8A, 2), (0x8B, 2),        # the walker (Shemum)
         (0x27, 1), (0x5F, 1)]                               # the heart it leaves
 JUMPER = [0x70 + i for i in range(8)] + [0xB0 + i for i in range(8)]   # type $68 (poses $20-$27), palette 2
 SPR8 += [(t, 2) for t in JUMPER] + [(t, 2, 0x40) for t in JUMPER]      # 9-24 as they are, 25-40 mirrored
+FLOCK_PIC = len(SPR8)                                                   # the flock ($08): head, body; mirrored
+SPR8 += [(0x78, 2), (0x79, 2), (0x78, 2, 0x40), (0x79, 2, 0x40)]
 
 
 def st_colour(nes):
@@ -216,6 +218,7 @@ def main():
          "POSES_PER_PAL = %d" % (len(POSES) + 1),
          "FONT_COLOUR = %d" % base.index(0x30),
          "EXIT_DOOR = 0x29",
+         "FLOCK_PIC = %d" % FLOCK_PIC,
          "JUMP_HP = %d" % w1.b(0x7E20 + 13),            # type $68: hit points, hearts it leaves
          "JUMP_HEARTS = %d" % w1.b(0x7E30 + 13),
          "stage_table:                    | per stage, offsets from here: palette, blocks, map, collision, enemy types, jumper places; rows, cam0",

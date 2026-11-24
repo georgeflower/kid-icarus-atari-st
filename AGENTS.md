@@ -87,8 +87,15 @@ damage, a table), read it from the disassembly rather than guessing.
   A table per stage (`$7D6F`, per screen: a line in the high nibble against `$FD`, x in the low) places it
   waiting at the top; it starts when `$FD & 15` is 4 with ground under it. It walks, leaps off edges, and two
   probes (type `$70`, the halves of slot 3) fly sideways from it: one that reaches Pit sends it running at
-  him and wakes a group of type `$08` objects in `$07A0-$07BF` (`$91F7`, not done yet: they hurt Pit, so
-  `jumper.txt` is compared to frame 174). Arrows hit it a little lower than the snakes (`$D979`).
+  him and wakes the flock (`$91F7`). Arrows hit it a little lower than the snakes (`$D979`). `jumper.txt`
+  is compared to frame 174: then a group of type `$40` in `$0760-$079F` (16 bytes each, bank 2 `$862A`,
+  not done yet) hurts Pit.
+- **The flock (type `$08`)** (bank 2 `$9219`, run before the walkers; on the ST in `flock.s`): four flyers in
+  `$07A0-$07BF`, slots as the walkers'. Each waits for its frame (slot address * 2 = the frame counter),
+  starts at (8, `$80`) with target `$44`, flies across turning at x `$D8`/`$28` and up or down 48 lines
+  from Pit (`$C76D`/`$C78D`/`$C7AD`), dives when over Pit on even stretches of 256 frames (`$85ED`, `$15`
+  is the frame counter's high byte), and ends as the snakes do. Written from the code but **not yet compared
+  with the NES**: no test makes a probe find Pit yet.
   Note: `$FD` counts 239 to 0 within a screen and `$1A` counts the screens, so the camera in lines is
   `$1A * 240 + $FD`; on the ST, `$FD` is `V_CAM` mod 240.
 - **Doors**: the chamber doors come from a table in the fixed bank at `$F001` (via `$7F56`; entries stage,
@@ -130,8 +137,8 @@ damage, a table), read it from the disassembly rather than guessing.
   plays the script on the NES runner and on a test build in Hatari (`make -C atari_st test`: scripted pad,
   log written to a GEMDOS drive) and compares Pit's x, y and the camera every frame, and counts frames that
   took more than one VBL; the arrows are compared too. `--start X,Y` places Pit on both (`pit_fall.txt` from
-  34,100 moves the camera). The walkers, Pit's health, hurt counter and hearts are compared too, and the
-  NES's walkers at the start are copied into the test build. Scripts: pit_walk, pit_climb, pit_more,
+  34,100 moves the camera). The walkers, the flock, Pit's health, hurt counter and hearts are compared too,
+  and the NES's walkers, flock and frame counter at the start are copied into the test build. Scripts: pit_walk, pit_climb, pit_more,
   pit_fall, pit_shoot, pit_enemies, pit_kill and pit_heart (both `--start 110,60`). `--state FILE` starts both
   from a saved NES state in 1-1 (the ST gets its camera, Pit and enemies): `jumper.txt` uses
   `build/w1_jumper.pkl` from `tools/make_jumper_state.py`, with `--frames 174`.
@@ -169,6 +176,7 @@ atari_st/src/main.s      start-up, IKBD, the four scroll buffers, sprites (save 
 atari_st/src/pit.s       Pit's movement, shooting, the arrows and the camera, from the NES code
 atari_st/src/enemies.s   the walking enemies: appearing, walking, falling, hits, hurting Pit, hearts
 atari_st/src/jumper.s    the jumper (type $68) and its probes
+atari_st/src/flock.s     the flock (type $08) the jumper's probes wake
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)
 atari_st/tools/          make_prg.py, make_disk.py, lzpack.py, check_reach.py (from the Zelda port)

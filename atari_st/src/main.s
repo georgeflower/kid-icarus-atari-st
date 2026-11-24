@@ -81,7 +81,7 @@ V_PITDEAD       = 336                   | .w  Pit's health ran out
 V_LASTVBL       = 80                    | .w  VBL count when the frame began
 V_SAVEP         = 338                   | .l  save slots (above the screen buffers): per buffer, SLOTS of them
 V_TESTP         = 342                   | .l  the test build's log (after the save slots)
-SLOTS           = 18                    | 0-1 Pit, 2-3 the arrows, 4-11 the walkers, 12-17 the jumper (drawn in that order)
+SLOTS           = 26                    | 0-1 Pit, 2-3 the arrows, 4-11 the walkers, 12-17 the jumper, 18-25 the flock
 SLOT            = 6+PIT_LINES*16        | .w lines, .l address, the lines (16 bytes each)
 V_STAGE         = 346                   | .w  0-2: stage 1-1 to 1-3
 V_SPAL          = 348                   | the stage (copied from stage_table): .l palette
@@ -95,7 +95,12 @@ V_SLINES        = 372                   | .w  rows * 16
 V_NEXT          = 374                   | .w  1: Pit went through the exit door
 V_SJUMP         = 376                   | .l  the jumper's places per screen (copied with the stage)
 V_JPOSE         = 380                   | .w  the jumper's pose ($20-$27), -1 none
-V_SIZE          = 382
+V_FLK           = 382                   | the flock: 4 x 8 bytes, as $07A0-$07BF
+V_FSPR          = 414                   | its pictures, 4 bytes each as V_ESPR
+V_GSPR          = 430                   | .l  draw_group: pictures
+V_GOBJ          = 434                   | .l  draw_group: objects
+V_GSAVE         = 438                   | .w  draw_group: first save slot
+V_SIZE          = 440
 SAVESIZE        = 4*SLOTS*SLOT
 .ifdef TEST
 TESTSIZE        = TEST_FRAMES*36
@@ -233,6 +238,7 @@ frame:
         bsr     doors
         bsr     camera
         bsr     arrows
+        bsr     flock                           | $91F4
         bsr     walkers
         tst.w   V_NEXT(%a5)                     | through the exit door: the next stage (after 1-3, 1-1 again)
         beq.s   2f
@@ -577,6 +583,13 @@ new_stage:
         move.b  #0xF8,V_ARR+4(%a5)
         clr.w   V_HSHIFT(%a5)
         move.w  #-1,V_JPOSE(%a5)
+        lea     V_FLK(%a5),%a0                  | no flock
+        moveq   #7,%d0
+9:      clr.l   (%a0)+
+        dbra    %d0,9b
+        moveq   #3,%d0
+9:      move.l  #0xFFFF0000,(%a0)+
+        dbra    %d0,9b
         lea     V_EN(%a5),%a0                   | no enemies; health 7, no hearts
         moveq   #7,%d0
 7:      clr.l   (%a0)+
@@ -874,7 +887,8 @@ draw_sprites:
         cmp.w   #2,%d7
         bne.s   1b
         bsr     draw_walkers                    | slots 4-11
-        bra     draw_jumper                     | slots 12-17
+        bsr     draw_jumper                     | slots 12-17
+        bra     draw_flock                      | slots 18-25
 
 draw_pit:
         lea     pit_frames(%pc),%a0             | Pit's head (the top 8 lines, shifted in the air)
@@ -1067,6 +1081,7 @@ clear_hud:                                      | keeps d4-d7
         .include "pit.s"
         .include "enemies.s"
         .include "jumper.s"
+        .include "flock.s"
 .ifdef TEST
         .include "test.s"
 .endif
