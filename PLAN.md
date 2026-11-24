@@ -20,8 +20,10 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   walking, jumping, ducking, aiming up, dropping through platforms, wrapping left-right, with the NES's own
   speeds and collision. Four test scripts match the NES frame by frame, and no frame is over budget.
   The status shows the heart, 000 and a full health bar. Falling off the bottom restarts the stage.
-- Next: shooting (arrows), then the enemies of 1-1 and their colours, hearts and damage; stage 1-1's exit and
-  stages 1-2 and 1-3; ice; the fortress after them.
+- Done (`KID003.ST`): shooting: the arrows up, left and right, with their range and blocks, as on the NES
+  (test script pit_shoot.txt matches).
+- Next: the enemies of 1-1 and their colours, hearts and damage; stage 1-1's exit and stages 1-2 and 1-3;
+  ice; the fortress after them. The sacred bow's longer range comes with the items.
 - The view moves in two-line steps while the NES camera moves one line a frame; if that shows, eight buffers
   do not fit in 512 KB, so the fix would be sync scrolling (to try later).
 - Controls: to be settled with the author.

@@ -45,12 +45,14 @@ test_log:
         move.w  T_FRAME(%a4),%d0
         cmp.w   #TEST_FRAMES,%d0
         bcc.s   9f
-        lsl.w   #3,%d0
-        add.w   %d0,%a0
+        mulu    #16,%d0
+        add.l   %d0,%a0
         move.w  V_PX(%a5),(%a0)+
         move.w  V_PY(%a5),(%a0)+
         move.w  V_CAM(%a5),(%a0)+
-        move.w  V_VBL(%a5),(%a0)+               | (instead of the pose: frames that took too long)
+        move.w  V_VBL(%a5),(%a0)+               | frames that took too long
+        move.l  V_ARR(%a5),(%a0)+               | the arrows: y, flags, range, x
+        move.l  V_ARR+4(%a5),(%a0)+
         addq.w  #1,T_FRAME(%a4)
         moveq   #0,%d0
         rts
@@ -69,7 +71,7 @@ test_write:
         lea     test_vars(%pc),%a4
         move.w  T_FRAME(%a4),%d0
         ext.l   %d0
-        lsl.l   #3,%d0
+        lsl.l   #4,%d0
         move.l  %d0,-(%sp)
         move.w  %d7,-(%sp)
         move.w  #0x40,-(%sp)                    | Fwrite
@@ -86,5 +88,5 @@ test_name:
 
         .data
 test_vars:      .space  16
-test_buf:       .space  TEST_FRAMES*8
+test_buf:       .space  TEST_FRAMES*16
         .text

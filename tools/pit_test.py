@@ -58,7 +58,8 @@ def run_nes(rom, steps, frames, start=None):
             fd = nes.ram[0xFD] | (nes.ram[0x1A] << 8)
             if cam0 is None:
                 cam0 = fd
-            out.append((nes.ram[0x723], nes.ram[0x720], fd))
+            arr = tuple(nes.ram[0x738 + i] for i in range(8))
+            out.append((nes.ram[0x723], nes.ram[0x720], fd, arr))
     return fc0, out[:frames]
 
 
@@ -91,7 +92,7 @@ def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
     if not os.path.exists(log):
         raise SystemExit("the ST test wrote no log (did it run? is --tos right?)")
     d = open(log, "rb").read()
-    return [struct.unpack(">4H", d[i:i + 8]) for i in range(0, len(d), 8)]
+    return [struct.unpack(">4H8B", d[i:i + 16]) for i in range(0, len(d), 16)]
 
 
 def main():
@@ -113,16 +114,20 @@ def main():
     cam_st0 = st[0][2]
     bad = 0
     for i, (a, b) in enumerate(zip(nes, st)):
-        nx, ny, nfd = a
-        sx, sy, scam, pose = b
+        nx, ny, nfd, narr = a
+        sx, sy, scam, vbl = b[:4]
+        sarr = b[4:]
         # camera: NES FD/$1A count down as the ST's world line does
         dn = (cam_nes0 - nfd) if nfd <= cam_nes0 else None
         ds = cam_st0 - scam
-        same = nx == sx and ny == sy and (dn is None or dn == ds)
+        def arrows(arr):     # (y, x) of each arrow in flight
+            return [(arr[k], arr[k + 3]) if arr[k + 1] & 0x80 else None for k in (0, 4)]
+        same = nx == sx and ny == sy and (dn is None or dn == ds) and arrows(narr) == arrows(sarr)
         if not same:
             bad += 1
             if bad <= 15:
-                print("frame %4d  NES x %3d y %3d cam -%d   ST x %3d y %3d cam -%d" % (i, nx, ny, dn or 0, sx, sy, ds))
+                print("frame %4d  NES x %3d y %3d cam -%d %s   ST x %3d y %3d cam -%d %s"
+                      % (i, nx, ny, dn or 0, arrows(narr), sx, sy, ds, arrows(sarr)))
     vbl = [b[3] for b in st]
     slow = sum(1 for i in range(1, len(vbl)) if (vbl[i] - vbl[i - 1]) & 0xFFFF > 1)
     print("%d frames compared, %d differ; %d frames took more than one VBL" % (min(len(nes), len(st)), bad, slow))

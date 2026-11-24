@@ -54,16 +54,20 @@ V_SAMP          = 38                    | 7 bytes: map samples $04D3-$04D9 (D3 a
 V_PEND          = 46                    | .w  buffer with lines still to draw (-1 none)
 V_PENDW         = 48                    | .w  first of the two pending world lines
 V_SCR           = 50                    | 8 bytes: where Pit's right half goes when it is off the edge
-V_SAVEN         = 58                    | 4 .w: lines saved under Pit, per buffer
-V_SAVEA         = 66                    | 4 .l: address of the first saved line, per buffer
+V_AW            = 58                    | .w  arrow_wait ($1F), low byte
+V_ARR           = 60                    | 2 arrows of 4 bytes, as $0738/$073C: y, flags, range, x
+V_HSHIFT        = 68                    | .w  Pit's head shift in the air ($D027): -2, 0, +2
+V_WIN           = 70                    | .l  window of the buffer being drawn
 V_HUDA          = 82                    | 4 .l: where the status is drawn, per buffer (0 none)
 V_OLDVEC        = 98                    | .l VBL, .l ACIA
 V_OLDBASE       = 106                   | .l  screen address before
 V_OLDRES        = 110                   | .w  resolution and sync before
 V_OLDPAL        = 112                   | 16 .w
 V_KEYS          = 144                  | 128 bytes: key down
-V_SAVE          = 272                  | 4 * 25 * 16 bytes under Pit
-V_SIZE          = V_SAVE+4*PIT_LINES*16
+V_SAVE          = 272                   | per buffer, SLOTS save slots: what the sprites covered
+SLOTS           = 4                     | 0, 1 the arrows, 2 Pit's head, 3 his body (drawn in that order)
+SLOT            = 6+PIT_LINES*16        | .w lines, .l address, the lines (16 bytes each)
+V_SIZE          = V_SAVE+4*SLOTS*SLOT
 
         .section .text.boot,"ax"
         .globl  _start
@@ -172,8 +176,8 @@ start:
         move.w  #TEST_PX0,V_PX(%a5)
         move.w  #TEST_PY0,V_PY(%a5)
         move.w  V_K(%a5),%d0
-        bsr     restore_pit
-        bsr     draw_pit
+        bsr     restore_sprites
+        bsr     draw_sprites
 .endif
         move.w  #TEST_FC0,V_FC(%a5)
         bsr     test_init
@@ -189,6 +193,7 @@ frame:
 .endif
         bsr     pit_update
         bsr     camera
+        bsr     arrows
         cmp.w   #0xE8,V_PY(%a5)                 | fell off the bottom: start again
         bcs.s   1f
         bsr     new_stage
@@ -354,8 +359,17 @@ new_stage:
         clr.w   V_ST(%a5)
         move.w  #7,V_POSE(%a5)
         move.w  #-1,V_PEND(%a5)
-        clr.l   V_SAVEN(%a5)
-        clr.l   V_SAVEN+4(%a5)
+        lea     V_SAVE(%a5),%a0                 | no saved sprites
+        moveq   #4*SLOTS-1,%d0
+6:      clr.w   (%a0)
+        lea     SLOT(%a0),%a0
+        dbra    %d0,6b
+        clr.w   V_AW(%a5)
+        clr.l   V_ARR(%a5)
+        clr.l   V_ARR+4(%a5)
+        move.b  #0xF8,V_ARR(%a5)
+        move.b  #0xF8,V_ARR+4(%a5)
+        clr.w   V_HSHIFT(%a5)
         lea     V_HUDA(%a5),%a0
         clr.l   (%a0)+
         clr.l   (%a0)+
@@ -394,7 +408,7 @@ new_stage:
         bsr     draw_hud
         move.l  (%sp)+,%a0
         bsr     set_base
-        bsr     draw_pit
+        bsr     draw_sprites
         rts
 
 | a0 = start of the window showing world line d0 (even) in buffer d1
@@ -481,7 +495,7 @@ tidy_old:
         cmp.w   V_K(%a5),%d7
         beq.s   9f
         move.w  %d7,%d0
-        bsr     restore_pit
+        bsr     restore_sprites
         move.w  %d7,%d0
         lsl.w   #2,%d0
         lea     V_HUDA(%a5),%a0
@@ -537,93 +551,151 @@ show:
         bsr     draw_hud
         move.l  (%sp)+,%a0
         bsr     set_base
-        bra     draw_pit
-5:      move.w  V_K(%a5),%d0                    | same buffer: Pit moves on the screen being shown
-        bsr     restore_pit
-        bra     draw_pit
+        bra     draw_sprites
+5:      move.w  V_K(%a5),%d0                    | same buffer: the sprites move on the screen being shown
+        bsr     restore_sprites
+        bra     draw_sprites
 
-| ---- Pit on the screen -------------------------------------------------------------------------
-| Put back the lines saved under Pit in buffer d0.
-restore_pit:
-        move.w  %d0,%d1
-        add.w   %d1,%d1
-        lea     V_SAVEN(%a5),%a0
-        move.w  0(%a0,%d1.w),%d2
-        beq.s   9f
-        clr.w   0(%a0,%d1.w)
-        add.w   %d1,%d1
-        move.l  V_SAVEA(%a5,%d1.w),%a1
-        mulu    #PIT_LINES*16,%d0
-        lea     V_SAVE(%a5),%a0
-        add.w   %d0,%a0
+| ---- sprites: the arrows and Pit ------------------------------------------------------------------
+| Put back what the sprites covered in buffer d0, last drawn first.
+restore_sprites:
+        mulu    #SLOTS*SLOT,%d0
+        lea     V_SAVE+SLOTS*SLOT(%a5),%a2
+        add.w   %d0,%a2
+        moveq   #SLOTS-1,%d3
+1:      lea     -SLOT(%a2),%a2
+        move.w  (%a2),%d2
+        beq.s   3f
+        clr.w   (%a2)
+        move.l  2(%a2),%a1
+        lea     6(%a2),%a0
         subq.w  #1,%d2
-1:      move.l  (%a0)+,(%a1)+
+2:      move.l  (%a0)+,(%a1)+
         move.l  (%a0)+,(%a1)+
         move.l  (%a0)+,(%a1)+
         move.l  (%a0)+,(%a1)+
         lea     LINE-16(%a1),%a1
-        dbra    %d2,1b
-9:      rts
+        dbra    %d2,2b
+3:      dbra    %d3,1b
+        rts
 
-| Draw Pit in buffer V_K at its window, saving what is under him.
-draw_pit:
+| Draw the arrows and Pit into buffer V_K at its window.
+draw_sprites:
         move.w  V_K(%a5),%d1
         move.w  V_DISP(%a5),%d0
-        bsr     window                          | a0 = window
-        move.w  V_PY(%a5),%d3                   | first ST line: y - 16 - VIEW_TOP + (cam + VIEW_TOP - disp)
-        sub.w   #16+VIEW_TOP,%d3
+        bsr     window
+        move.l  %a0,V_WIN(%a5)
+        moveq   #0,%d7                          | arrows: slots 0 and 1
+1:      move.w  %d7,%d0
+        lsl.w   #2,%d0
+        lea     V_ARR(%a5,%d0.w),%a2
+        move.b  1(%a2),%d0                      | flags: bit 7 flying
+        bpl.s   3f
+        and.w   #0x0E,%d0
+        moveq   #0,%d1                          | up
+        cmp.w   #4,%d0
+        bne.s   2f
+        moveq   #1,%d1                          | right
+2:      cmp.w   #0x0C,%d0
+        bne.s   4f
+        moveq   #2,%d1                          | left
+4:      mulu    #80,%d1
+        lea     arrow_gfx(%pc),%a0
+        add.w   %d1,%a0
+        moveq   #0,%d3                          | ST line: y + 1 - VIEW_TOP + lag
+        move.b  (%a2),%d3
+        addq.w  #1,%d3
+        bsr     nes_row
+        moveq   #0,%d0
+        move.b  3(%a2),%d0
+        moveq   #8,%d6
+        move.w  %d7,%d1
+        movem.l %d7,-(%sp)
+        bsr     draw_sprite
+        movem.l (%sp)+,%d7
+3:      addq.w  #1,%d7
+        cmp.w   #2,%d7
+        bne.s   1b
+        lea     pit_frames(%pc),%a0             | Pit's head (the top 8 lines, shifted in the air)
+        move.w  V_POSE(%a5),%d0
+        mulu    #PIT_LINES*10,%d0
+        add.w   %d0,%a0
+        move.w  V_PY(%a5),%d3
+        sub.w   #16,%d3
+        bsr     nes_row
+        move.w  V_PX(%a5),%d0
+        subq.w  #4,%d0
+        add.w   V_HSHIFT(%a5),%d0
+        and.w   #0xFF,%d0
+        moveq   #8,%d6
+        moveq   #2,%d1
+        move.l  %a0,-(%sp)
+        move.w  %d3,-(%sp)
+        bsr     draw_sprite
+        move.w  (%sp)+,%d3
+        move.l  (%sp)+,%a0
+        lea     80(%a0),%a0                     | his body
+        addq.w  #8,%d3
+        move.w  V_PX(%a5),%d0
+        subq.w  #4,%d0
+        and.w   #0xFF,%d0
+        moveq   #PIT_LINES-8,%d6
+        moveq   #3,%d1
+        bra     draw_sprite
+
+| d3 = NES screen line -> ST line in the window (the view starts at NES line 32; lag of the display)
+nes_row:
+        sub.w   #VIEW_TOP,%d3
         add.w   V_CAM(%a5),%d3
         add.w   #VIEW_TOP,%d3
         sub.w   V_DISP(%a5),%d3
-        moveq   #0,%d4                          | first line of the picture to draw
-        moveq   #PIT_LINES,%d6                  | lines
-        tst.w   %d3
+        rts
+
+| Draw a 16-pixel-wide masked picture: a0 = lines of (mask, 4 planes), d6 = lines, d3 = first ST line
+| (may be off the screen), d0 = x in the playfield (0-255), d1 = save slot. Saves what it covers.
+draw_sprite:
+        move.w  %d1,%d2                         | the save slot of buffer V_K
+        move.w  V_K(%a5),%d1
+        mulu    #SLOTS,%d1
+        add.w   %d2,%d1
+        mulu    #SLOT,%d1
+        lea     V_SAVE(%a5),%a3
+        add.w   %d1,%a3
+        clr.w   (%a3)
+        tst.w   %d3                             | clip to lines 0-199
         bpl.s   1f
-        sub.w   %d3,%d4
         add.w   %d3,%d6
+        neg.w   %d3
+        mulu    #10,%d3
+        add.w   %d3,%a0
         moveq   #0,%d3
-1:      move.w  %d3,%d0
-        add.w   %d6,%d0
-        sub.w   #200,%d0
+1:      move.w  %d3,%d1
+        add.w   %d6,%d1
+        sub.w   #200,%d1
         ble.s   2f
-        sub.w   %d0,%d6
+        sub.w   %d1,%d6
 2:      tst.w   %d6
         ble     9f
-        move.w  V_PX(%a5),%d0                   | x: (x - 4) & 255
-        subq.w  #4,%d0
-        and.w   #0xFF,%d0
         move.w  %d0,%d5
         and.w   #15,%d5                         | shift
         lsr.w   #4,%d0
         move.w  %d0,%d7                         | group 0-15
         lsl.w   #3,%d0
         mulu    #LINE,%d3
-        add.l   %d3,%a0
-        lea     PF(%a0,%d0.w),%a1               | first line, first group
-        move.w  V_K(%a5),%d0                    | save what is under him
-        move.w  %d0,%d1
-        add.w   %d1,%d1
-        move.w  %d6,V_SAVEN(%a5,%d1.w)
-        add.w   %d1,%d1
-        move.l  %a1,V_SAVEA(%a5,%d1.w)
-        mulu    #PIT_LINES*16,%d0
-        lea     V_SAVE(%a5),%a2
-        add.w   %d0,%a2
-        move.l  %a1,%a3
+        move.l  V_WIN(%a5),%a1
+        add.l   %d3,%a1
+        lea     PF(%a1,%d0.w),%a1               | first line, first group
+        move.w  %d6,(%a3)+                      | save what is under it
+        move.l  %a1,(%a3)+
+        move.l  %a1,%a2
         move.w  %d6,%d0
         subq.w  #1,%d0
-3:      move.l  (%a3)+,(%a2)+
-        move.l  (%a3)+,(%a2)+
-        move.l  (%a3)+,(%a2)+
-        move.l  (%a3)+,(%a2)+
-        lea     LINE-16(%a3),%a3
+3:      move.l  (%a2)+,(%a3)+
+        move.l  (%a2)+,(%a3)+
+        move.l  (%a2)+,(%a3)+
+        move.l  (%a2)+,(%a3)+
+        lea     LINE-16(%a2),%a2
         dbra    %d0,3b
-        lea     pit_frames(%pc),%a0             | the pose
-        move.w  V_POSE(%a5),%d0
-        mulu    #PIT_LINES*10,%d0
-        add.w   %d0,%a0
-        mulu    #10,%d4
-        add.w   %d4,%a0
         lea     8(%a1),%a2                      | second group, or a scratch place at the right edge
         move.w  #LINE-8,%a4
         cmp.w   #15,%d7

@@ -21,7 +21,9 @@ HELD_R  = 0
 HELD_L  = 1
 HELD_D  = 2
 HELD_U  = 3
+HELD_B  = 6
 HELD_A  = 7
+AW      = V_AW+1                        | arrow_wait, $1F
 
 | d0 = map number at Pit + (d2.b, d3.b), 8-bit sums as on the NES
 sample:
@@ -61,7 +63,15 @@ sample_points:                                  | (dy, dx) for $04D3-$04D9
 | ---- one frame of Pit ---------------------------------------------------------------------------
 pit_update:
         bsr     take_samples
-        move.b  STATE(%a5),%d0
+        clr.w   V_HSHIFT(%a5)
+        tst.b   AW(%a5)                         | $CF80: B starts a shot (16 frames), or count down
+        beq.s   1f
+        subq.b  #1,AW(%a5)
+        bra.s   2f
+1:      btst    #HELD_B,V_NEW+1(%a5)
+        beq.s   2f
+        move.b  #0x10,AW(%a5)
+2:      move.b  STATE(%a5),%d0
         bmi.s   air
         btst    #6,%d0
         bne.s   drop
@@ -93,6 +103,11 @@ air:                                            | $CFFC
         bmi.s   2f
         addq.b  #1,%d0
 2:      bsr     pose_select
+        moveq   #2,%d0                          | $D027: the head two pixels ahead
+        tst.b   XS(%a5)
+        bpl.s   3f
+        moveq   #-2,%d0
+3:      move.w  %d0,V_HSHIFT(%a5)
         bra.s   d013
 drop:                                           | $D01C
         bsr     d271
@@ -102,20 +117,96 @@ d013:
         bsr     d044
         bra     d2d6
 
-| $D318: the pose, unless down (duck) or up (aiming up) is held
+| $D318: the pose, unless down (duck, no shot) or up (aiming up) is held; while shooting the pose + $10,
+| and on the first frame of a shot the arrow leaves ($D3C4)
 pose_select:
         and.w   #0xFF,%d0
         move.w  V_HELD(%a5),%d1
         btst    #HELD_D,%d1
         beq.s   1f
         move.w  #POSE_DUCK,V_POSE(%a5)
+        clr.b   AW(%a5)
         rts
 1:      btst    #HELD_U,%d1
         beq.s   2f
         and.w   #1,%d0
         or.w    #0x0C,%d0
-2:      move.w  %d0,V_POSE(%a5)
+2:      move.b  AW(%a5),%d1
+        beq.s   4f
+        cmp.b   #0x10,%d1
+        bne.s   3f
+        bsr     shoot
+3:      or.w    #0x10,%d0
+4:      move.w  %d0,V_POSE(%a5)
         rts
+
+| $D3C4/$D44A: an arrow from a free slot, up for the aiming poses, else to the side Pit faces. Keeps d0.
+shoot:
+        lea     V_ARR(%a5),%a0
+        tst.b   1(%a0)
+        bpl.s   1f
+        addq.w  #4,%a0
+        tst.b   1(%a0)
+        bmi.s   9f
+1:      move.b  PX(%a5),%d2
+        move.w  %d0,%d1
+        and.w   #0x0F,%d1
+        cmp.w   #0x0E,%d1
+        bcc.s   2f
+        cmp.w   #0x0C,%d1
+        bcc.s   4f
+2:      btst    #0,%d1
+        beq.s   3f
+        move.b  #0x84,1(%a0)                    | right, from x + 4
+        addq.b  #4,%d2
+        bra.s   5f
+3:      move.b  #0x8C,1(%a0)                    | left
+        bra.s   5f
+4:      move.b  #0x80,1(%a0)                    | up
+5:      move.b  %d2,3(%a0)
+        move.b  PY(%a5),%d2
+        subq.b  #8,%d2
+        move.b  %d2,(%a0)
+        move.b  #0x10,2(%a0)                    | range: 16 frames ($7F with the sacred bow, later)
+9:      rts
+
+| $D698/$D6A3: each arrow: gone past the edge, out of range or into a block; else it moves 3 pixels
+arrows:
+        lea     V_ARR(%a5),%a2
+        bsr.s   arrow
+        addq.w  #4,%a2
+arrow:
+        move.b  1(%a2),%d0
+        bpl.s   9f
+        cmp.b   #0xFC,3(%a2)
+        bcc.s   8f
+        cmp.b   #0xF0,(%a2)
+        bcc.s   8f
+        subq.b  #1,2(%a2)
+        bmi.s   8f
+        move.b  (%a2),%d0                       | $E06D: the block at (y + 6, x + 4)
+        sub.b   PY(%a5),%d0
+        addq.b  #6,%d0
+        move.b  %d0,%d2
+        move.b  3(%a2),%d3
+        sub.b   PX(%a5),%d3
+        addq.b  #4,%d3
+        bsr     sample
+        cmp.b   #0x40,%d0
+        bcc.s   8f
+        move.b  1(%a2),%d0                      | $D6E3: move
+        and.w   #0x0E,%d0
+        lea     arrow_steps(%pc),%a0
+        move.b  0(%a0,%d0.w),%d1
+        add.b   %d1,(%a2)
+        move.b  1(%a0,%d0.w),%d1
+        add.b   %d1,3(%a2)
+9:      rts
+8:      clr.b   1(%a2)
+        move.b  #0xF8,(%a2)
+        rts
+arrow_steps:                                    | $D709: (dy, dx) by direction
+        .byte   -3,0, -3,3, 0,3, 3,3, 3,0, 3,-3, 0,-3, -3,-3
 
 | $D21D: drop through, jump, or start falling
 d21d:

@@ -8,10 +8,12 @@ What it writes (all made from the ROM, so only into the build directory):
   stage_coll     the same rows with the NES metatile numbers, which the collision rules test
                  (< $40 empty, $40-$4F a platform Pit can jump through, $50 and up solid)
   pit_frames     Pit's poses, 25 lines of (mask, 4 planes) words, 16 pixels wide; origin (x-4, y-16)
+  arrow_gfx      the arrow pointing up, right and left: 8 lines of (mask, 4 planes), 8 pixels on the left
   hud_digits     the status display's digits 0-9 and the heart, 8 lines of (mask, 4 planes) each
 
 Pit's poses are built by the game's own routine ($C4CD, and $C6C5 for ducking) run in py65, so their
-layout comes from the ROM. Jump and fall poses get the +-2 pixel head shift that $D027 applies.
+layout comes from the ROM. Walking poses 2 and 3 get the nudge $D333 gives them (top four sprites one line
+down and one pixel back). The +-2 pixel head shift in the air ($D027) is done when drawing.
 
     tools/make_w1.py ext/KidIcarus.nes atari_st/build/generated
 """
@@ -24,8 +26,9 @@ from world1 import World1  # noqa: E402
 import nesrun  # noqa: E402
 
 STAGE = 0                       # 1-1
-POSES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F]
-DUCK = 16                       # pose number of the duck picture in pit_frames
+POSES = list(range(0x20))      # $10-$1F: the same poses while shooting
+DUCK = 0x20                     # pose number of the duck picture in pit_frames
+ARROWS = [(0x4C, 0x00), (0x3C, 0x40), (0x3C, 0x00)]   # up, right, left ($D748: tile, attributes)
 HUD_PAL = 1                     # sprite palette of the hearts counter
 HUD_TILES = [0x60 + i for i in range(10)] + [0x80]
 
@@ -138,10 +141,11 @@ def main():
     frames = []
     for pose in POSES + [DUCK]:
         img = [[None] * 16 for _ in range(25)]
-        shift = 0
-        if pose in (8, 9, 0x0A, 0x0B, 0x0E, 0x0F):
-            shift = 2 if pose & 1 else -2       # $D027: +2 when xspeed >= 0 (odd poses face right)
-        for i, (dy, t, a, dx) in enumerate(poses[pose]):
+        sprites = list(poses[pose])
+        if pose in (2, 3):                      # $D33C/$D350
+            sprites = [(dy + 1, t, a, dx + (1 if pose == 3 else -1)) if i < 4 else (dy, t, a, dx)
+                       for i, (dy, t, a, dx) in enumerate(sprites)]
+        for i, (dy, t, a, dx) in reversed(list(enumerate(sprites))):   # the first sprite is on top
             tp = w1.tile_pixels(t, 0)
             for yy in range(8):
                 for xx in range(8):
@@ -150,7 +154,7 @@ def main():
                     c = tp[sy][sx]
                     if not c:
                         continue
-                    X = dx + 4 + xx + (shift if dy <= -17 else 0)
+                    X = dx + 4 + xx
                     Y = dy + 1 + 16 + yy                # sprites show one line below their y
                     if 0 <= X < 16 and 0 <= Y < 25:
                         img[Y][X] = pal.index(sprite_pal[c])
@@ -160,6 +164,18 @@ def main():
             mask, planes = planar16(px, [c is not None for c in img[Y]])
             lines.append([mask] + planes)
         frames.append(lines)
+
+    arrows = []
+    for t, a in ARROWS:
+        tp = w1.tile_pixels(t, 0)
+        lines = []
+        for yy in range(8):
+            row = tp[7 - yy] if a & 0x80 else tp[yy]
+            row = row[::-1] if a & 0x40 else row
+            px = [pal.index(sprite_pal[c]) if c else 0 for c in row] + [0] * 8
+            mask, planes = planar16(px, [c != 0 for c in row] + [False] * 8)
+            lines.append([mask] + planes)
+        arrows.append(lines)
 
     # status display: digits and the heart (8 x 8, left-aligned in 16)
     hud_pal = nes_pal[16 + HUD_PAL * 4:20 + HUD_PAL * 4]
@@ -187,7 +203,7 @@ def main():
     L = ["| World 1 data made by tools/make_w1.py from the ROM. Never committed.",
          "        .section .rodata",
          "        .even",
-         "        .globl st_palette, mt_gfx, stage_gfx, stage_coll, pit_frames, hud_gfx",
+         "        .globl st_palette, mt_gfx, stage_gfx, stage_coll, pit_frames, arrow_gfx, hud_gfx",
          "STAGE_ROWS = %d" % len(rows),
          "STAGE_CAM0 = %d" % cam0,
          "PIT_X0 = 0x22",
@@ -203,6 +219,10 @@ def main():
             L.append("        .word " + ",".join("0x%04X" % p for p in planes))
     L.append("pit_frames:                     | 25 lines of mask, plane 0-3")
     for lines in frames:
+        for ln in lines:
+            L.append("        .word " + ",".join("0x%04X" % v for v in ln))
+    L.append("arrow_gfx:                      | up, right, left: 8 lines of mask, plane 0-3")
+    for lines in arrows:
         for ln in lines:
             L.append("        .word " + ",".join("0x%04X" % v for v in ln))
     L.append("hud_gfx:                        | 8 lines of mask, plane 0-3")

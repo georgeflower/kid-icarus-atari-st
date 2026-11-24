@@ -66,6 +66,13 @@ damage, a table), read it from the disassembly rather than guessing.
   then `$CFE1` (ground, air, dropping); poses by `$C4CD`/`$C6C5`. Pad bytes: `$16` held, `$18` pressed
   (bit 0 right, 1 left, 2 down, 3 up, 6 B, 7 A); the NES uses the pad one frame after reading it.
   Holding up (aiming) stops walking; down ducks on solid ground and drops through a platform.
+- **Arrows**: B starts a shot when `arrow_wait` (`$1F`) is 0 and sets it to 16 (`$CF80`); it counts down
+  a frame at a time and the pose gets `+$10` meanwhile. On the first frame the arrow leaves from a free slot
+  (`$0738`, `$073C`: y, flags, range, x; `$D3C4`/`$D44A`): flags `$80` up (aiming poses), `$84` right from
+  x+4, `$8C` left, at y-8, range 16 frames. Each frame after Pit and the camera (`$D6A3`): gone at x >= `$FC`,
+  y >= `$F0`, out of range, or when the block at (y+6, x+4) is `$40` or more; else 3 pixels a frame
+  (`$D709`). Ducking cancels a shot. Walking poses 2 and 3 nudge the top four sprites (`$D333`); in the air
+  the head row moves 2 pixels ahead (`$D027`).
 - **Camera** (bank 2 `$9411`): while Pit is above line 128 the camera moves up one line a frame and Pit down
   one, until the stage's top. It never moves down. `$FD`/`$1A` count the camera down.
 - Worlds 1 and 3 scroll up; World 2 scrolls sideways; fortresses are flip-screen mazes; the sky world
@@ -89,12 +96,13 @@ damage, a table), read it from the disassembly rather than guessing.
   covered in the buffer shown before is put back after the next VBL. Details in `atari_st/src/main.s`.
 - The ST shows NES lines 32-231. Colours: World 1's background, Pit and the status use 15 of the 16; the
   enemies will need their colours mapped or the palette changed down the screen.
-- **Controls (for now)**: joystick or cursor keys; fire or Space = A (jump), Alt = B (shoot, not yet); Esc
-  leaves. To be settled with the author.
+- **Controls (for now)**: joystick or cursor keys; fire or Space = A (jump), Alt = B (shoot); Esc leaves.
+  To be settled with the author.
 - **Test against the NES**: `tools/pit_test.py ext/KidIcarus.nes tools/scripts/pit_walk.txt --tos <etos512k.img>`
   plays the script on the NES runner and on a test build in Hatari (`make -C atari_st test`: scripted pad,
   log written to a GEMDOS drive) and compares Pit's x, y and the camera every frame, and counts frames that
-  took more than one VBL. `--start X,Y` places Pit on both (`pit_fall.txt` from 34,100 moves the camera).
+  took more than one VBL; the arrows are compared too. `--start X,Y` places Pit on both (`pit_fall.txt` from
+  34,100 moves the camera). Scripts: pit_walk, pit_climb, pit_more, pit_fall, pit_shoot.
 - Emulator: Hatari 2.4 or later with EmuTOS 512k (never committed; the nes2st repo has a copy). A headless
   check: `SDL_VIDEODRIVER=dummy hatari --tos etos512k.img --machine st --memsize 0 --disk-a KID001.ST
   --auto 'A:\ICARUS.PRG' --fast-forward true --sound off --avirecord --avi-file out.avi --run-vbls 1500`,
@@ -116,8 +124,9 @@ tools/disasm.py          ROM + code/data logs + notes -> ca65 source in build/di
 disassembly/notes/*.cfg  our names and notes (format at the top of tools/disasm.py)
 atari_st/Makefile        build: as -> ld -> check_reach -> objcopy -> PRG; `make disk` for the .st
 atari_st/link.ld         one flat section (from the Zelda port)
-atari_st/src/main.s      start-up, IKBD, the four scroll buffers, drawing Pit and the status, the frame loop
-atari_st/src/pit.s       Pit's movement and the camera, line by line from the NES code
+atari_st/src/main.s      start-up, IKBD, the four scroll buffers, sprites (save slots per buffer), the status,
+                         the frame loop
+atari_st/src/pit.s       Pit's movement, shooting, the arrows and the camera, from the NES code
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)
 atari_st/tools/          make_prg.py, make_disk.py, lzpack.py, check_reach.py (from the Zelda port)
