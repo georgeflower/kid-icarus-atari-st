@@ -23,10 +23,17 @@ SOURCES := $(wildcard $(SRC_DIR)/*.s)
 # Disk images that are sent are KIDnnn.ST, one up each time: the counter lives in build/build_number.
 DISK := $(BUILD_DIR)/ICARUS.ST
 
-.PHONY: all disk clean check
+.PHONY: all disk clean check test
 all: $(PRG)
 
-$(OBJ): $(SOURCES)
+ROM ?= ../ext/KidIcarus.nes
+GENERATED := $(BUILD_DIR)/generated/w1.s
+
+$(GENERATED): ../tools/make_w1.py ../tools/world1.py ../tools/nesrun.py $(ROM)
+	@mkdir -p $(BUILD_DIR)/generated
+	$(PYTHON) ../tools/make_w1.py $(ROM) $(BUILD_DIR)/generated
+
+$(OBJ): $(SOURCES) $(GENERATED)
 	@mkdir -p $(BUILD_DIR)/generated
 	$(AS) $(ASFLAGS) -al=$(LISTING) -o $@ $(SRC_DIR)/main.s
 
@@ -48,3 +55,11 @@ check: $(PRG)
 
 clean:
 	rm -rf $(BUILD_DIR)
+
+# Test build: Pit driven by a script, compared with the NES (tools/pit_test.py runs this).
+test: $(GENERATED)
+	@mkdir -p $(BUILD_DIR)/test
+	$(AS) $(ASFLAGS) -I $(BUILD_DIR)/test --defsym TEST=1 -al=$(BUILD_DIR)/test/t.lst -o $(BUILD_DIR)/test/t.o $(SRC_DIR)/main.s
+	$(LD) $(LDFLAGS) -o $(BUILD_DIR)/test/t.elf $(BUILD_DIR)/test/t.o
+	$(OBJCOPY) -O binary $(BUILD_DIR)/test/t.elf $(BUILD_DIR)/test/t.bin
+	$(PYTHON) $(TOOLS_DIR)/make_prg.py $(BUILD_DIR)/test/t.bin $(BUILD_DIR)/test/TEST.PRG

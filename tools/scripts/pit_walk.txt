@@ -1,0 +1,15 @@
+# Pit test: walk right, stop, walk left, jump, jump while moving, duck.
+60 RIGHT
+30 -
+60 LEFT
+20 -
+1 A
+40 -
+1 A
+30 A
+20 -
+40 RIGHT+A
+30 RIGHT
+40 LEFT+A
+20 DOWN
+30 -

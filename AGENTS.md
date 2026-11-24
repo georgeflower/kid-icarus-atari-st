@@ -56,6 +56,18 @@ damage, a table), read it from the disassembly rather than guessing.
   <https://tasvideos.org/GameResources/NES/KidIcarus> (Pit's movement: X speed `$1C` +1 a frame to 8 on
   the ground, 64 on ice, no subpixels; Y speed `$1D` from -27, +2 a frame, +1 while A is held). The two
   pages disagree on `$19-$1B`; check in the code.
+- **World 1's stage data** (decoded in `tools/world1.py`, which says where each table is): at area setup bank 6
+  copies `$0F00` bytes from `$9940` to WRAM `$7000` (World 3: `$A790`). A stage is a list of screens (bottom
+  first) built from chunks of metatiles; metatiles are four tiles; the CHR RAM comes from banks 0 and 1. The
+  game keeps only two screens of metatiles in RAM (`$0500`/`$05F0`) and builds them as it scrolls.
+- **Map numbers decide collision**: below `$40` empty, `$40-$4F` a platform (stand on it, jump up through
+  it, drop through with down), `$48-$4F` ice, `$50` and up solid, `$70` and up lets Pit walk under it.
+- **Pit** (object `$0720`: y `$0720`, x `$0723`): seven map samples a frame (`$DFF0` into `$04D3-$04D9`),
+  then `$CFE1` (ground, air, dropping); poses by `$C4CD`/`$C6C5`. Pad bytes: `$16` held, `$18` pressed
+  (bit 0 right, 1 left, 2 down, 3 up, 6 B, 7 A); the NES uses the pad one frame after reading it.
+  Holding up (aiming) stops walking; down ducks on solid ground and drops through a platform.
+- **Camera** (bank 2 `$9411`): while Pit is above line 128 the camera moves up one line a frame and Pit down
+  one, until the stage's top. It never moves down. `$FD`/`$1A` count the camera down.
 - Worlds 1 and 3 scroll up; World 2 scrolls sideways; fortresses are flip-screen mazes; the sky world
   ends in a sideways shooter. In the vertical stages the screen wraps left to right.
 
@@ -69,8 +81,20 @@ damage, a table), read it from the disassembly rather than guessing.
   the 32-pixel margins on each side hold the hearts and Pit's health. The play view is 200 lines of the NES's
   240, so the camera has to follow Pit inside a shorter window. Overscan for the full height stays an option
   for later.
-- Vertical scrolling is the cheap direction on the ST (whole lines move, no bit shifts); the screen base
-  only moves in 256-byte steps, so fine scrolling still means copying or redrawing lines.
+- **Scrolling (done for World 1)**: the screen address moves in 256-byte steps (8 lines), so the stage is
+  kept in four buffers of 64,000 bytes, each a ring of 200 lines with a copy of its first 192 lines after the
+  end. Buffer k holds world line w at slot (w - 2k) mod 200, so the view moves in steps of two lines (the NES
+  camera moves one), and a scroll step draws only the two new lines into each buffer. The buffers take
+  256,000 bytes above the program. Pit and the status are drawn into the buffer about to be shown; what they
+  covered in the buffer shown before is put back after the next VBL. Details in `atari_st/src/main.s`.
+- The ST shows NES lines 32-231. Colours: World 1's background, Pit and the status use 15 of the 16; the
+  enemies will need their colours mapped or the palette changed down the screen.
+- **Controls (for now)**: joystick or cursor keys; fire or Space = A (jump), Alt = B (shoot, not yet); Esc
+  leaves. To be settled with the author.
+- **Test against the NES**: `tools/pit_test.py ext/KidIcarus.nes tools/scripts/pit_walk.txt --tos <etos512k.img>`
+  plays the script on the NES runner and on a test build in Hatari (`make -C atari_st test`: scripted pad,
+  log written to a GEMDOS drive) and compares Pit's x, y and the camera every frame, and counts frames that
+  took more than one VBL. `--start X,Y` places Pit on both (`pit_fall.txt` from 34,100 moves the camera).
 - Emulator: Hatari 2.4 or later with EmuTOS 512k (never committed; the nes2st repo has a copy). A headless
   check: `SDL_VIDEODRIVER=dummy hatari --tos etos512k.img --machine st --memsize 0 --disk-a KID001.ST
   --auto 'A:\ICARUS.PRG' --fast-forward true --sound off --avirecord --avi-file out.avi --run-vbls 1500`,
@@ -82,13 +106,19 @@ damage, a table), read it from the disassembly rather than guessing.
 tools/nesrun.py          headless NES runner (py65, MMC1 with CHR RAM, NTSC frame, simple PPU):
                          code/data log, PNG pictures, RAM and WRAM dumps, pokes into RAM or WRAM,
                          `--save`/`--load` states; tools/scripts/*.txt are its input scripts (`fuzz N SEED`)
+tools/world1.py          World 1's stages from the ROM (screens, chunks, metatiles, palettes); --png pictures
+tools/make_w1.py         ROM -> atari_st/build/generated/w1.s: ST palette, blocks, stage map, Pit's poses (built
+                         by the game's own routine in py65), status digits
+tools/pit_test.py        the same pad script on the NES and the ST, compared frame by frame
 tools/disasm.py          ROM + code/data logs + notes -> ca65 source in build/disasm (never committed);
                          `--check` rebuilds the PRG with ca65/ld65 and compares byte for byte. Banks 0-6
                          are segments at $8000, bank 7 the FIXED segment at $C000
 disassembly/notes/*.cfg  our names and notes (format at the top of tools/disasm.py)
 atari_st/Makefile        build: as -> ld -> check_reach -> objcopy -> PRG; `make disk` for the .st
 atari_st/link.ld         one flat section (from the Zelda port)
-atari_st/src/main.s      start-up check: 60 Hz, colour bars, key, back to TOS
+atari_st/src/main.s      start-up, IKBD, the four scroll buffers, drawing Pit and the status, the frame loop
+atari_st/src/pit.s       Pit's movement and the camera, line by line from the NES code
+atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)
 atari_st/tools/          make_prg.py, make_disk.py, lzpack.py, check_reach.py (from the Zelda port)
 PLAN.md                  what is left

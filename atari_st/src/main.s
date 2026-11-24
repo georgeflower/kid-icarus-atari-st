@@ -1,7 +1,69 @@
-| Kid Icarus for the Atari ST - start-up check.
-| Goes to supervisor mode, saves the video state, switches the shifter to 60 Hz (the NTSC game's speed),
-| shows 16 colour bars, waits for a key, puts everything back and returns to TOS.
-| The code is position-independent (PC-relative), so the PRG needs no relocation table.
+| Kid Icarus for the Atari ST - World 1, stage 1-1: the vertical scrolling and Pit's movement.
+|
+| The program runs at 60 Hz, one NES frame per VBL. The NES's 256-pixel-wide picture sits in the middle of
+| the ST's 320; the ST shows 200 of the NES's 240 lines (NES lines 32-231), and the margins hold the status.
+|
+| Scrolling. The STFM has no fine scroll: the screen address moves in steps of 256 bytes, which is 8 lines
+| of 160 bytes. So the stage is kept in four buffers, each a ring of 200 lines (plus a copy of the first
+| 192 lines after the end, so any window of 200 lines is one piece of memory). Buffer k holds world line
+| w at ring slot (w - 2k) mod 200, so every even top line has a buffer where the window starts on a slot
+| that is a multiple of 8. The camera moves at most one line a frame (the NES rule), the display follows
+| in steps of two lines, and only the two new lines are drawn into each buffer.
+|
+| Pit and the status are drawn into the buffer that is about to be shown; what they covered in the buffer
+| shown before is put back after the next VBL, when that buffer is no longer on screen.
+|
+| Everything Pit does follows the NES code (fixed bank $CD31-$D313 and bank 2 $9411): the same seven map
+| samples, speeds, platform and wall rules and the camera rule. Not yet: shooting, ice, enemies, doors.
+|
+| The code is position-independent (PC-relative); a5 points at the variables all the time.
+
+        .include "w1.s"
+.ifdef TEST
+        .include "test_input.s"
+.endif
+
+LINE            = 160
+RING            = 200                   | lines in a ring
+BUFLINES        = 400                   | ring plus the copy of its first 192 lines (and spare)
+BUFSIZE         = BUFLINES*LINE         | 64000 = 250 * 256
+VIEW_TOP        = 32                    | first NES line the ST shows
+PF              = 16                    | byte offset of the playfield in a line (two 16-pixel groups)
+PIT_LINES       = 25
+
+| variables (offsets from a5)
+V_VBL           = 0                     | .w  VBL counter (the VBL handler adds one)
+V_BUF           = 2                     | .l  first buffer (256-byte aligned)
+V_CAM           = 6                     | .w  NES camera: world line at the top of the NES picture
+V_DISP          = 8                     | .w  world line at the top of the ST picture (even)
+V_K             = 10                    | .w  buffer on screen
+V_OLDK          = 12                    | .w  buffer on screen the frame before
+V_PX            = 14                    | .w  Pit x (0-255)
+V_PY            = 16                    | .w  Pit y (0-255, NES screen)
+V_XS            = 18                    | .w  x speed (signed byte in the low byte), $1C
+V_YS            = 20                    | .w  y speed, $1D
+V_ST            = 22                    | .w  $1E: 0 on the ground, $80 in the air, $40 dropping through
+V_POSE          = 24                    | .w  pose drawn
+V_FC            = 26                    | .w  frame counter ($14)
+V_HELD          = 28                    | .w  pad held, NES bits: 0 right, 1 left, 2 down, 3 up, 6 B, 7 A
+V_NEW           = 30                    | .w  pad pressed this frame
+V_JOY           = 32                    | .w  last joystick byte from the IKBD
+V_SKIP          = 34                    | .w  IKBD packet bytes still to skip
+V_JOYNEXT       = 36                    | .w  next IKBD byte is the joystick's
+V_SAMP          = 38                    | 7 bytes: map samples $04D3-$04D9 (D3 at +0 ... D9 at +6)
+V_PEND          = 46                    | .w  buffer with lines still to draw (-1 none)
+V_PENDW         = 48                    | .w  first of the two pending world lines
+V_SCR           = 50                    | 8 bytes: where Pit's right half goes when it is off the edge
+V_SAVEN         = 58                    | 4 .w: lines saved under Pit, per buffer
+V_SAVEA         = 66                    | 4 .l: address of the first saved line, per buffer
+V_HUDA          = 82                    | 4 .l: where the status is drawn, per buffer (0 none)
+V_OLDVEC        = 98                    | .l VBL, .l ACIA
+V_OLDBASE       = 106                   | .l  screen address before
+V_OLDRES        = 110                   | .w  resolution and sync before
+V_OLDPAL        = 112                   | 16 .w
+V_KEYS          = 144                  | 128 bytes: key down
+V_SAVE          = 272                  | 4 * 25 * 16 bytes under Pit
+V_SIZE          = V_SAVE+4*PIT_LINES*16
 
         .section .text.boot,"ax"
         .globl  _start
@@ -9,76 +71,167 @@ _start:
         bra     start
 
         .data
-old_ssp:        .long 0
-old_sync:       .byte 0
         .even
-old_pal:        .space 32
+vars:           .space  V_SIZE
+basepage:       .long   0
+old_ssp:        .long   0
         .section .stack,"aw"
         .space  4096
 
         .text
-| game_start: offset 0 of .text, which tools/check_reach.py measures branch distances from.
         .globl  game_start
 game_start:
 start:
+        move.l  4(%sp),%d0                      | basepage
+        lea     basepage(%pc),%a0
+        move.l  %d0,(%a0)
         clr.l   -(%sp)
         move.w  #0x20,-(%sp)                    | Super
         trap    #1
         addq.l  #6,%sp
         lea     old_ssp(%pc),%a0
         move.l  %d0,(%a0)
+        lea     vars(%pc),%a5
 
-        lea     old_pal(%pc),%a0                | save the palette and the sync mode
-        lea     0xffff8240.w,%a1
-        moveq   #15,%d0
-1:      move.w  (%a1)+,(%a0)+
-        dbra    %d0,1b
-        lea     old_sync(%pc),%a0
-        move.b  0xffff820a.w,(%a0)
-
-        move.w  #37,-(%sp)                      | Vsync: change modes at the start of a frame
-        trap    #14
-        addq.l  #2,%sp
-        bclr    #1,0xffff820a.w                 | bit 1 clear = 60 Hz
-
-        lea     bar_pal(%pc),%a1
-        lea     0xffff8240.w,%a2
-        moveq   #15,%d0
-2:      move.w  (%a1)+,(%a2)+
-        dbra    %d0,2b
-
-        move.w  #3,-(%sp)                       | Logbase
-        trap    #14
-        addq.l  #2,%sp
-        move.l  %d0,%a0
-        move.w  #199,%d7                        | 200 lines of 20 16-pixel groups, colour = group & 15
-3:      moveq   #0,%d6
-4:      move.w  %d6,%d0
-        moveq   #3,%d5
-5:      lsr.w   #1,%d0
-        scs     %d1
-        ext.w   %d1
-        move.w  %d1,(%a0)+
-        dbra    %d5,5b
-        addq.w  #1,%d6
-        cmp.w   #20,%d6
-        blt.s   4b
-        dbra    %d7,3b
-
-        move.w  #7,-(%sp)                       | Crawcin: wait for a key
+| ---- memory: four buffers above the program ----------------------------------------------
+        move.l  basepage(%pc),%a0
+        move.l  8(%a0),%d0                      | p_tbase
+        add.l   12(%a0),%d0                     | + text, data, bss
+        add.l   20(%a0),%d0
+        add.l   28(%a0),%d0
+        add.l   #255,%d0
+        and.l   #0xFFFFFF00,%d0
+        move.l  %d0,V_BUF(%a5)
+        add.l   #4*BUFSIZE,%d0
+        cmp.l   4(%a0),%d0                      | p_hitpa
+        bls.s   1f
+        pea     nomem_text(%pc)
+        move.w  #9,-(%sp)                       | Cconws
+        trap    #1
+        addq.l  #6,%sp
+        move.w  #7,-(%sp)                       | Crawcin
         trap    #1
         addq.l  #2,%sp
+        bra     leave_super
+1:      move.l  V_BUF(%a5),%a0                  | clear the buffers
+        move.w  #4*BUFSIZE/16-1,%d0
+        moveq   #0,%d1
+2:      move.l  %d1,(%a0)+
+        move.l  %d1,(%a0)+
+        move.l  %d1,(%a0)+
+        move.l  %d1,(%a0)+
+        dbra    %d0,2b
 
-        move.w  #37,-(%sp)
+| ---- keyboard: no mouse, joystick events ------------------------------------------------------
+        pea     ikbd_game(%pc)
+        move.w  #1,-(%sp)
+        move.w  #25,-(%sp)                      | Ikbdws: $12 mouse off, $14 joystick events
+        trap    #14
+        addq.l  #8,%sp
+
+| ---- save the machine state, take the VBL and the ACIA ----------------------------------------
+        move.w  #37,-(%sp)                      | Vsync
         trap    #14
         addq.l  #2,%sp
-        move.b  old_sync(%pc),0xffff820a.w
-        lea     old_pal(%pc),%a0
+        move.w  #0x2700,%sr
+        move.l  0x70.w,V_OLDVEC(%a5)
+        move.l  0x118.w,V_OLDVEC+4(%a5)
+        moveq   #0,%d0
+        move.b  0xffff8201.w,%d0
+        lsl.w   #8,%d0
+        move.b  0xffff8203.w,%d0
+        lsl.l   #8,%d0
+        move.l  %d0,V_OLDBASE(%a5)
+        move.b  0xffff8260.w,%d0
+        lsl.w   #8,%d0
+        move.b  0xffff820a.w,%d0
+        move.w  %d0,V_OLDRES(%a5)
+        lea     0xffff8240.w,%a0
+        lea     V_OLDPAL(%a5),%a1
+        moveq   #15,%d0
+3:      move.w  (%a0)+,(%a1)+
+        dbra    %d0,3b
+        lea     vbl_handler(%pc),%a0
+        move.l  %a0,0x70.w
+        lea     acia_handler(%pc),%a0
+        move.l  %a0,0x118.w
+        move.w  #0x2300,%sr
+
+        bsr     wait_vbl
+        clr.b   0xffff8260.w                    | low resolution
+        bclr    #1,0xffff820a.w                 | 60 Hz
+        lea     st_palette(%pc),%a0
         lea     0xffff8240.w,%a1
         moveq   #15,%d0
-6:      move.w  (%a0)+,(%a1)+
-        dbra    %d0,6b
+4:      move.w  (%a0)+,(%a1)+
+        dbra    %d0,4b
 
+        bsr     new_stage
+.ifdef TEST
+.ifdef TEST_PY0
+        move.w  #TEST_PX0,V_PX(%a5)
+        move.w  #TEST_PY0,V_PY(%a5)
+        move.w  V_K(%a5),%d0
+        bsr     restore_pit
+        bsr     draw_pit
+.endif
+        move.w  #TEST_FC0,V_FC(%a5)
+        bsr     test_init
+.endif
+
+| ---- the frame loop -----------------------------------------------------------------------------
+frame:
+        bsr     wait_vbl
+        bsr     tidy_old                        | the buffer shown before: put back what Pit and the status covered
+        bsr     read_pad
+.ifdef TEST
+        bsr     test_pad
+.endif
+        bsr     pit_update
+        bsr     camera
+        cmp.w   #0xE8,V_PY(%a5)                 | fell off the bottom: start again
+        bcs.s   1f
+        bsr     new_stage
+        bra.s   frame
+1:      bsr     show                            | scroll, Pit, status; the new screen address
+        addq.w  #1,V_FC(%a5)
+.ifdef TEST
+        bsr     test_log
+        bne.s   leave
+.endif
+        tst.b   V_KEYS+0x01(%a5)                | Esc
+        beq     frame
+leave:
+
+| ---- back to the desktop -----------------------------------------------------------------------
+        bsr     wait_vbl
+        move.w  #0x2700,%sr
+        move.l  V_OLDVEC(%a5),0x70.w
+        move.l  V_OLDVEC+4(%a5),0x118.w
+        move.w  V_OLDRES(%a5),%d0
+        move.b  %d0,0xffff820a.w
+        lsr.w   #8,%d0
+        move.b  %d0,0xffff8260.w
+        move.l  V_OLDBASE(%a5),%d0
+        lsr.l   #8,%d0
+        move.b  %d0,0xffff8203.w
+        lsr.w   #8,%d0
+        move.b  %d0,0xffff8201.w
+        lea     V_OLDPAL(%a5),%a0
+        lea     0xffff8240.w,%a1
+        moveq   #15,%d0
+5:      move.w  (%a0)+,(%a1)+
+        dbra    %d0,5b
+        move.w  #0x2300,%sr
+        pea     ikbd_desk(%pc)
+        move.w  #0,-(%sp)
+        move.w  #25,-(%sp)                      | Ikbdws: $08 mouse back on
+        trap    #14
+        addq.l  #8,%sp
+.ifdef TEST
+        bsr     test_write
+.endif
+leave_super:
         move.l  old_ssp(%pc),-(%sp)
         move.w  #0x20,-(%sp)
         trap    #1
@@ -86,9 +239,516 @@ start:
         clr.w   -(%sp)                          | Pterm0
         trap    #1
 
-bar_pal:
-        .word   0x000,0x700,0x070,0x007,0x770,0x707,0x077,0x777
-        .word   0x300,0x030,0x003,0x330,0x303,0x033,0x333,0x555
+| ---- interrupts ---------------------------------------------------------------------------------
+vbl_handler:
+        move.l  %a0,-(%sp)
+        lea     vars(%pc),%a0
+        addq.w  #1,V_VBL(%a0)
+        move.l  (%sp)+,%a0
+        rte
+
+| The keyboard ACIA: key presses and releases, joystick packets ($FF, then the stick); other IKBD
+| packets are skipped.
+acia_handler:
+        movem.l %d0/%a0-%a1,-(%sp)
+        lea     vars(%pc),%a0
+1:      btst    #0,0xfffffc00.w
+        beq.s   9f
+        moveq   #0,%d0
+        move.b  0xfffffc02.w,%d0
+        tst.w   V_JOYNEXT(%a0)
+        beq.s   2f
+        clr.w   V_JOYNEXT(%a0)
+        move.w  %d0,V_JOY(%a0)
+        bra.s   1b
+2:      tst.w   V_SKIP(%a0)
+        beq.s   3f
+        subq.w  #1,V_SKIP(%a0)
+        bra.s   1b
+3:      cmp.w   #0xF6,%d0
+        bcs.s   6f
+        cmp.w   #0xFF,%d0                       | joystick 1
+        bne.s   4f
+        move.w  #1,V_JOYNEXT(%a0)
+        bra.s   1b
+4:      subi.w  #0xF6,%d0                       | $F6-$FE: bytes that follow
+        move.b  ikbd_len(%pc,%d0.w),%d0
+        move.w  %d0,V_SKIP(%a0)
+        bra.s   1b
+6:      lea     V_KEYS(%a0),%a1
+        bclr    #7,%d0                          | Z set: a press
+        seq     0(%a1,%d0.w)
+        bra.s   1b
+9:      bclr    #6,0xfffffa11.w                 | end of the MFP's ACIA interrupt
+        movem.l (%sp)+,%d0/%a0-%a1
+        rte
+ikbd_len:
+        .byte   7,5,2,2,2,2,6,2,1
+ikbd_game:
+        .byte   0x12,0x14
+ikbd_desk:
+        .byte   0x08,0
+nomem_text:
+        .asciz  "Not enough memory (needs about 260 KB free).\r\n"
+        .even
+
+wait_vbl:
+        move.w  V_VBL(%a5),%d0
+1:      cmp.w   V_VBL(%a5),%d0
+        beq.s   1b
+        rts
+
+| ---- input --------------------------------------------------------------------------------------
+| NES pad bits from the joystick (fire = A, jump) and the keys (cursor keys, Space = A, Alt = B).
+read_pad:
+        moveq   #0,%d0
+        move.w  V_JOY(%a5),%d1
+        btst    #3,%d1
+        beq.s   1f
+        bset    #0,%d0                          | right
+1:      btst    #2,%d1
+        beq.s   2f
+        bset    #1,%d0                          | left
+2:      btst    #1,%d1
+        beq.s   3f
+        bset    #2,%d0                          | down
+3:      btst    #0,%d1
+        beq.s   4f
+        bset    #3,%d0                          | up
+4:      btst    #7,%d1
+        beq.s   5f
+        bset    #7,%d0                          | fire: A
+5:      lea     V_KEYS(%a5),%a0
+        tst.b   0x4D(%a0)
+        beq.s   6f
+        bset    #0,%d0
+6:      tst.b   0x4B(%a0)
+        beq.s   7f
+        bset    #1,%d0
+7:      tst.b   0x50(%a0)
+        beq.s   8f
+        bset    #2,%d0
+8:      tst.b   0x48(%a0)
+        beq.s   9f
+        bset    #3,%d0
+9:      tst.b   0x39(%a0)
+        beq.s   10f
+        bset    #7,%d0
+10:     tst.b   0x38(%a0)
+        beq.s   11f
+        bset    #6,%d0
+11:     move.w  V_HELD(%a5),%d1
+        move.w  %d0,V_HELD(%a5)
+        not.w   %d1
+        and.w   %d0,%d1
+        move.w  %d1,V_NEW(%a5)
+        rts
+
+| ---- the stage ----------------------------------------------------------------------------------
+new_stage:
+        move.w  #STAGE_CAM0,V_CAM(%a5)
+        move.w  #PIT_X0,V_PX(%a5)
+        move.w  #PIT_Y0,V_PY(%a5)
+        clr.w   V_XS(%a5)
+        clr.w   V_YS(%a5)
+        clr.w   V_ST(%a5)
+        move.w  #7,V_POSE(%a5)
+        move.w  #-1,V_PEND(%a5)
+        clr.l   V_SAVEN(%a5)
+        clr.l   V_SAVEN+4(%a5)
+        lea     V_HUDA(%a5),%a0
+        clr.l   (%a0)+
+        clr.l   (%a0)+
+        clr.l   (%a0)+
+        clr.l   (%a0)+
+        move.l  V_BUF(%a5),%a0                  | clear the buffers (margins too)
+        move.w  #4*BUFSIZE/16-1,%d0
+        moveq   #0,%d1
+3:      move.l  %d1,(%a0)+
+        move.l  %d1,(%a0)+
+        move.l  %d1,(%a0)+
+        move.l  %d1,(%a0)+
+        dbra    %d0,3b
+        move.w  V_CAM(%a5),%d0
+        add.w   #VIEW_TOP,%d0
+        and.w   #0xFFFE,%d0
+        move.w  %d0,V_DISP(%a5)
+        moveq   #3,%d7                          | every buffer: the 200 lines of the window
+1:      move.w  V_DISP(%a5),%d6
+        move.w  #RING-1,%d5
+2:      move.w  %d6,%d0
+        move.w  %d7,%d1
+        bsr     render_line
+        addq.w  #1,%d6
+        dbra    %d5,2b
+        dbra    %d7,1b
+        move.w  V_DISP(%a5),%d0
+        and.w   #7,%d0
+        lsr.w   #1,%d0
+        move.w  %d0,V_K(%a5)
+        move.w  %d0,V_OLDK(%a5)
+        move.w  %d0,%d1
+        move.w  V_DISP(%a5),%d0
+        bsr     window
+        move.l  %a0,-(%sp)
+        bsr     draw_hud
+        move.l  (%sp)+,%a0
+        bsr     set_base
+        bsr     draw_pit
+        rts
+
+| a0 = start of the window showing world line d0 (even) in buffer d1
+window:
+        move.l  V_BUF(%a5),%a0
+        move.w  %d1,%d2
+        mulu    #BUFSIZE/2,%d2
+        add.l   %d2,%a0
+        add.l   %d2,%a0
+        sub.w   %d1,%d0
+        sub.w   %d1,%d0                         | w - 2k
+        ext.l   %d0
+        divu    #RING,%d0
+        swap    %d0
+        mulu    #LINE,%d0
+        add.l   %d0,%a0
+        rts
+
+set_base:
+        move.l  %a0,%d0
+        lsr.l   #8,%d0
+        move.b  %d0,0xffff8203.w
+        lsr.w   #8,%d0
+        move.b  %d0,0xffff8201.w
+        rts
+
+| Draw world line d0 into buffer d1 (and into the copy after the ring). Keeps d5-d7.
+render_line:
+        move.l  V_BUF(%a5),%a1
+        move.w  %d1,%d2
+        mulu    #BUFSIZE/2,%d2
+        add.l   %d2,%a1
+        add.l   %d2,%a1
+        move.w  %d0,%d3
+        sub.w   %d1,%d3
+        sub.w   %d1,%d3
+        ext.l   %d3
+        divu    #RING,%d3
+        swap    %d3                             | ring slot
+        move.w  %d3,%d4
+        mulu    #LINE,%d4
+        lea     PF(%a1,%d4.l),%a1
+        move.l  #RING*LINE,%d2                  | the copy, for slots below 192
+        cmp.w   #192,%d3
+        bcs.s   1f
+        moveq   #0,%d2
+1:      cmp.w   #STAGE_ROWS*16,%d0
+        bcc.s   8f
+        move.w  %d0,%d3
+        lsr.w   #4,%d3
+        lsl.w   #4,%d3
+        lea     stage_gfx(%pc),%a2
+        add.w   %d3,%a2
+        and.w   #15,%d0
+        lsl.w   #3,%d0
+        lea     mt_gfx(%pc),%a3
+        add.w   %d0,%a3
+        lea     0(%a1,%d2.l),%a4
+        moveq   #15,%d3
+2:      moveq   #0,%d4
+        move.b  (%a2)+,%d4
+        lsl.w   #7,%d4
+        move.l  0(%a3,%d4.w),%d0
+        move.l  4(%a3,%d4.w),%d1
+        move.l  %d0,(%a1)+
+        move.l  %d1,(%a1)+
+        tst.l   %d2
+        beq.s   3f
+        move.l  %d0,(%a4)+
+        move.l  %d1,(%a4)+
+3:      dbra    %d3,2b
+        rts
+8:      moveq   #31,%d3                         | outside the stage: black
+        moveq   #0,%d0
+9:      move.l  %d0,(%a1)+
+        dbra    %d3,9b
+        rts
+
+| ---- each frame: what the screen needs ---------------------------------------------------------
+| The buffer shown last frame is not on screen any more: put back the background under Pit, clear the
+| status there and draw the lines it missed.
+tidy_old:
+        move.w  V_OLDK(%a5),%d7
+        cmp.w   V_K(%a5),%d7
+        beq.s   9f
+        move.w  %d7,%d0
+        bsr     restore_pit
+        move.w  %d7,%d0
+        lsl.w   #2,%d0
+        lea     V_HUDA(%a5),%a0
+        move.l  0(%a0,%d0.w),%d1
+        beq.s   1f
+        clr.l   0(%a0,%d0.w)
+        move.l  %d1,%a0
+        bsr     clear_hud
+1:      cmp.w   V_PEND(%a5),%d7
+        bne.s   2f
+        move.w  V_PENDW(%a5),%d0
+        move.w  %d7,%d1
+        bsr     render_line
+        move.w  V_PENDW(%a5),%d0
+        addq.w  #1,%d0
+        move.w  %d7,%d1
+        bsr     render_line
+        move.w  #-1,%d0
+        move.w  %d0,V_PEND(%a5)
+2:      move.w  V_K(%a5),V_OLDK(%a5)
+9:      rts
+
+| Scroll when the camera has moved two lines, then draw Pit (and the status) for the next frame and
+| set the screen address, which the shifter takes at the next VBL.
+show:
+        move.w  V_CAM(%a5),%d0
+        add.w   #VIEW_TOP,%d0
+        and.w   #0xFFFE,%d0
+        cmp.w   V_DISP(%a5),%d0
+        beq.s   5f
+        move.w  %d0,V_DISP(%a5)                 | two new lines at the top: into the buffers not on screen,
+        moveq   #3,%d7                          | the one on screen later
+1:      cmp.w   V_K(%a5),%d7
+        beq.s   2f
+        move.w  V_DISP(%a5),%d0
+        move.w  %d7,%d1
+        bsr     render_line
+        move.w  V_DISP(%a5),%d0
+        addq.w  #1,%d0
+        move.w  %d7,%d1
+        bsr     render_line
+2:      dbra    %d7,1b
+        move.w  V_K(%a5),V_PEND(%a5)
+        move.w  V_DISP(%a5),V_PENDW(%a5)
+        move.w  V_DISP(%a5),%d0
+        and.w   #7,%d0
+        lsr.w   #1,%d0
+        move.w  %d0,V_K(%a5)                    | the next buffer
+        move.w  %d0,%d1
+        move.w  V_DISP(%a5),%d0
+        bsr     window
+        move.l  %a0,-(%sp)
+        bsr     draw_hud
+        move.l  (%sp)+,%a0
+        bsr     set_base
+        bra     draw_pit
+5:      move.w  V_K(%a5),%d0                    | same buffer: Pit moves on the screen being shown
+        bsr     restore_pit
+        bra     draw_pit
+
+| ---- Pit on the screen -------------------------------------------------------------------------
+| Put back the lines saved under Pit in buffer d0.
+restore_pit:
+        move.w  %d0,%d1
+        add.w   %d1,%d1
+        lea     V_SAVEN(%a5),%a0
+        move.w  0(%a0,%d1.w),%d2
+        beq.s   9f
+        clr.w   0(%a0,%d1.w)
+        add.w   %d1,%d1
+        move.l  V_SAVEA(%a5,%d1.w),%a1
+        mulu    #PIT_LINES*16,%d0
+        lea     V_SAVE(%a5),%a0
+        add.w   %d0,%a0
+        subq.w  #1,%d2
+1:      move.l  (%a0)+,(%a1)+
+        move.l  (%a0)+,(%a1)+
+        move.l  (%a0)+,(%a1)+
+        move.l  (%a0)+,(%a1)+
+        lea     LINE-16(%a1),%a1
+        dbra    %d2,1b
+9:      rts
+
+| Draw Pit in buffer V_K at its window, saving what is under him.
+draw_pit:
+        move.w  V_K(%a5),%d1
+        move.w  V_DISP(%a5),%d0
+        bsr     window                          | a0 = window
+        move.w  V_PY(%a5),%d3                   | first ST line: y - 16 - VIEW_TOP + (cam + VIEW_TOP - disp)
+        sub.w   #16+VIEW_TOP,%d3
+        add.w   V_CAM(%a5),%d3
+        add.w   #VIEW_TOP,%d3
+        sub.w   V_DISP(%a5),%d3
+        moveq   #0,%d4                          | first line of the picture to draw
+        moveq   #PIT_LINES,%d6                  | lines
+        tst.w   %d3
+        bpl.s   1f
+        sub.w   %d3,%d4
+        add.w   %d3,%d6
+        moveq   #0,%d3
+1:      move.w  %d3,%d0
+        add.w   %d6,%d0
+        sub.w   #200,%d0
+        ble.s   2f
+        sub.w   %d0,%d6
+2:      tst.w   %d6
+        ble     9f
+        move.w  V_PX(%a5),%d0                   | x: (x - 4) & 255
+        subq.w  #4,%d0
+        and.w   #0xFF,%d0
+        move.w  %d0,%d5
+        and.w   #15,%d5                         | shift
+        lsr.w   #4,%d0
+        move.w  %d0,%d7                         | group 0-15
+        lsl.w   #3,%d0
+        mulu    #LINE,%d3
+        add.l   %d3,%a0
+        lea     PF(%a0,%d0.w),%a1               | first line, first group
+        move.w  V_K(%a5),%d0                    | save what is under him
+        move.w  %d0,%d1
+        add.w   %d1,%d1
+        move.w  %d6,V_SAVEN(%a5,%d1.w)
+        add.w   %d1,%d1
+        move.l  %a1,V_SAVEA(%a5,%d1.w)
+        mulu    #PIT_LINES*16,%d0
+        lea     V_SAVE(%a5),%a2
+        add.w   %d0,%a2
+        move.l  %a1,%a3
+        move.w  %d6,%d0
+        subq.w  #1,%d0
+3:      move.l  (%a3)+,(%a2)+
+        move.l  (%a3)+,(%a2)+
+        move.l  (%a3)+,(%a2)+
+        move.l  (%a3)+,(%a2)+
+        lea     LINE-16(%a3),%a3
+        dbra    %d0,3b
+        lea     pit_frames(%pc),%a0             | the pose
+        move.w  V_POSE(%a5),%d0
+        mulu    #PIT_LINES*10,%d0
+        add.w   %d0,%a0
+        mulu    #10,%d4
+        add.w   %d4,%a0
+        lea     8(%a1),%a2                      | second group, or a scratch place at the right edge
+        move.w  #LINE-8,%a4
+        cmp.w   #15,%d7
+        bne.s   4f
+        lea     V_SCR(%a5),%a2
+        move.w  #-8,%a4
+4:      subq.w  #1,%d6
+5:      moveq   #0,%d0                          | mask: 1 = keep the background
+        move.w  (%a0)+,%d0
+        swap    %d0
+        lsr.l   %d5,%d0
+        not.l   %d0
+        move.w  %d0,%d4
+        swap    %d0
+        moveq   #3,%d7
+6:      moveq   #0,%d1
+        move.w  (%a0)+,%d1
+        swap    %d1
+        lsr.l   %d5,%d1
+        move.w  %d1,%d2                         | right word
+        swap    %d1                             | left word
+        move.w  (%a1),%d3
+        and.w   %d0,%d3
+        or.w    %d1,%d3
+        move.w  %d3,(%a1)+
+        move.w  (%a2),%d3
+        and.w   %d4,%d3
+        or.w    %d2,%d3
+        move.w  %d3,(%a2)+
+        dbra    %d7,6b
+        lea     LINE-8(%a1),%a1
+        add.w   %a4,%a2
+        dbra    %d6,5b
+9:      rts
+
+| ---- the status display, left margin ----------------------------------------------------------
+| The heart and the hearts counter (000 for now) on lines 8-15, the health bar on lines 20-23.
+HUD_TOP = 8
+draw_hud:
+        lea     HUD_TOP*LINE(%a0),%a0
+        move.w  V_K(%a5),%d0
+        lsl.w   #2,%d0
+        lea     V_HUDA(%a5),%a1
+        move.l  %a0,0(%a1,%d0.w)
+        lea     hud_gfx(%pc),%a1                | 11 characters of 8 lines * 10 bytes
+        lea     HUD_HEART*80(%a1),%a2           | heart
+        move.l  %a1,%a3                         | 0
+        moveq   #7,%d7
+1:      move.w  2(%a2),%d0                      | group 0: heart | 0
+        move.w  2(%a3),%d1
+        lsr.w   #8,%d1
+        or.w    %d1,%d0
+        move.w  %d0,(%a0)
+        move.w  4(%a2),%d0
+        move.w  4(%a3),%d1
+        lsr.w   #8,%d1
+        or.w    %d1,%d0
+        move.w  %d0,2(%a0)
+        move.w  6(%a2),%d0
+        move.w  6(%a3),%d1
+        lsr.w   #8,%d1
+        or.w    %d1,%d0
+        move.w  %d0,4(%a0)
+        move.w  8(%a2),%d0
+        move.w  8(%a3),%d1
+        lsr.w   #8,%d1
+        or.w    %d1,%d0
+        move.w  %d0,6(%a0)
+        move.w  2(%a3),%d0                      | group 1: 0 | 0
+        move.w  %d0,%d1
+        lsr.w   #8,%d1
+        or.w    %d1,%d0
+        move.w  %d0,8(%a0)
+        move.w  4(%a3),%d0
+        move.w  %d0,%d1
+        lsr.w   #8,%d1
+        or.w    %d1,%d0
+        move.w  %d0,10(%a0)
+        move.w  6(%a3),%d0
+        move.w  %d0,%d1
+        lsr.w   #8,%d1
+        or.w    %d1,%d0
+        move.w  %d0,12(%a0)
+        move.w  8(%a3),%d0
+        move.w  %d0,%d1
+        lsr.w   #8,%d1
+        or.w    %d1,%d0
+        move.w  %d0,14(%a0)
+        lea     10(%a2),%a2
+        lea     10(%a3),%a3
+        lea     LINE(%a0),%a0
+        dbra    %d7,1b
+        lea     (20-HUD_TOP-8)*LINE(%a0),%a0    | health bar: four lines, 28 pixels
+        moveq   #3,%d7
+2:      moveq   #3,%d3                          | planes
+        moveq   #HUD_BAR_COLOUR,%d2
+        move.l  %a0,%a1
+3:      moveq   #0,%d0
+        moveq   #0,%d1
+        lsr.w   #1,%d2
+        bcc.s   4f
+        move.w  #0xFFFF,%d0
+        move.w  #0xFFF0,%d1
+4:      move.w  %d0,(%a1)+
+        move.w  %d1,6(%a1)
+        dbra    %d3,3b
+        lea     LINE(%a0),%a0
+        dbra    %d7,2b
+        rts
+
+clear_hud:                                      | keeps d4-d7
+        moveq   #0,%d0
+        moveq   #15,%d3
+1:      move.l  %d0,(%a0)
+        move.l  %d0,4(%a0)
+        move.l  %d0,8(%a0)
+        move.l  %d0,12(%a0)
+        lea     LINE(%a0),%a0
+        dbra    %d3,1b
+        rts
+
+        .include "pit.s"
+.ifdef TEST
+        .include "test.s"
+.endif
 
 | The read-only tables are reached through a6 = table_anchor (the `ltab` macro, as in the Zelda port);
 | tools/check_reach.py checks every ltab symbol after the link.

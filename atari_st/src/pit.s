@@ -1,0 +1,388 @@
+| Pit's movement, as the NES does it (fixed bank: samples $DFF0, movement $CFE1 and what it calls;
+| bank 2 $9411: the camera). NES labels are in the comments. Bytes keep the NES's 8-bit wrap-around:
+| x wraps from one side of the screen to the other, as in the vertical stages.
+|
+| Map numbers: below $40 empty, $40-$4F a platform (stand on it, jump up through it, drop through it with
+| down), $50 and up solid. $70 and up in a head sample lets Pit walk under it.
+
+PX      = V_PX+1                        | the low bytes of the word variables
+PY      = V_PY+1
+XS      = V_XS+1
+YS      = V_YS+1
+STATE   = V_ST+1
+S3      = V_SAMP                        | $04D3: (y+8, x+8)  under the feet
+S4      = V_SAMP+1                      | $04D4: (y+8, x)
+S5      = V_SAMP+2                      | $04D5: (y, x+10)   right of the body
+S6      = V_SAMP+3                      | $04D6: (y, x-2)    left of the body
+S7      = V_SAMP+4                      | $04D7: (y-16, x+7) head, right
+S8      = V_SAMP+5                      | $04D8: (y-16, x+1) head, left
+S9      = V_SAMP+6                      | $04D9: (y-16, x+4) head, middle
+HELD_R  = 0
+HELD_L  = 1
+HELD_D  = 2
+HELD_U  = 3
+HELD_A  = 7
+
+| d0 = map number at Pit + (d2.b, d3.b), 8-bit sums as on the NES
+sample:
+        moveq   #0,%d0
+        move.b  PY(%a5),%d0
+        add.b   %d2,%d0
+        add.w   V_CAM(%a5),%d0
+        lsr.w   #4,%d0
+        cmp.w   #STAGE_ROWS,%d0
+        bcc.s   9f
+        lsl.w   #4,%d0
+        moveq   #0,%d1
+        move.b  PX(%a5),%d1
+        add.b   %d3,%d1
+        lsr.b   #4,%d1
+        add.w   %d1,%d0
+        lea     stage_coll(%pc),%a0
+        move.b  0(%a0,%d0.w),%d0
+        rts
+9:      moveq   #0,%d0                          | below the stage: nothing to stand on
+        rts
+
+take_samples:                                   | $DFF0
+        lea     sample_points(%pc),%a2
+        lea     V_SAMP(%a5),%a3
+        moveq   #6,%d4
+1:      move.b  (%a2)+,%d2
+        move.b  (%a2)+,%d3
+        bsr     sample
+        move.b  %d0,(%a3)+
+        dbra    %d4,1b
+        rts
+sample_points:                                  | (dy, dx) for $04D3-$04D9
+        .byte   8,8, 8,0, 0,10, 0,-2, -16,7, -16,1, -16,4
+        .even
+
+| ---- one frame of Pit ---------------------------------------------------------------------------
+pit_update:
+        bsr     take_samples
+        move.b  STATE(%a5),%d0
+        bmi.s   air
+        btst    #6,%d0
+        bne.s   drop
+| on the ground ($CFED)
+        bsr     d21d
+        bsr     d13e
+        tst.w   %d0
+        bne.s   9f                              | standing still: done
+        move.w  V_FC(%a5),%d0                   | $D302: walking poses 0 2 4 2, +1 facing right
+        lsr.w   #2,%d0
+        and.w   #3,%d0
+        move.b  walk_poses(%pc,%d0.w),%d0
+        tst.b   XS(%a5)
+        bmi.s   1f
+        addq.b  #1,%d0
+1:      bsr     pose_select
+        bra     d1a1
+9:      rts
+walk_poses:
+        .byte   0,2,4,2
+
+air:                                            | $CFFC
+        bsr     d271
+        moveq   #8,%d0
+        tst.b   YS(%a5)
+        bmi.s   1f
+        moveq   #0x0E,%d0
+1:      tst.b   XS(%a5)
+        bmi.s   2f
+        addq.b  #1,%d0
+2:      bsr     pose_select
+        bra.s   d013
+drop:                                           | $D01C
+        bsr     d271
+        move.w  #POSE_DUCK,V_POSE(%a5)
+d013:
+        bsr     d193
+        bsr     d044
+        bra     d2d6
+
+| $D318: the pose, unless down (duck) or up (aiming up) is held
+pose_select:
+        and.w   #0xFF,%d0
+        move.w  V_HELD(%a5),%d1
+        btst    #HELD_D,%d1
+        beq.s   1f
+        move.w  #POSE_DUCK,V_POSE(%a5)
+        rts
+1:      btst    #HELD_U,%d1
+        beq.s   2f
+        and.w   #1,%d0
+        or.w    #0x0C,%d0
+2:      move.w  %d0,V_POSE(%a5)
+        rts
+
+| $D21D: drop through, jump, or start falling
+d21d:
+        move.w  V_HELD(%a5),%d1
+        btst    #HELD_D,%d1
+        bne.s   5f
+        btst    #HELD_U,%d1
+        bne.s   9f
+        cmp.b   #0x40,S3(%a5)
+        bcc.s   1f
+        cmp.b   #0x40,S4(%a5)
+        bcs.s   4f
+1:      btst    #HELD_A,V_NEW+1(%a5)            | standing: jump?
+        beq.s   9f
+        move.b  #0xE5,YS(%a5)
+        move.b  #0x80,STATE(%a5)
+        rts
+4:      clr.b   YS(%a5)                         | nothing under him: fall
+        move.b  #0x80,STATE(%a5)
+        rts
+5:      cmp.b   #0x50,S3(%a5)                   | $D251: down on a platform: drop through
+        bcc.s   9f
+        cmp.b   #0x50,S4(%a5)
+        bcc.s   9f
+        addq.b  #4,PY(%a5)
+        clr.b   YS(%a5)
+        move.b  #0x40,STATE(%a5)
+9:      rts
+
+| $D13E (no ice yet): speed on the ground. d0 = 1 when Pit stands still (the NES leaves early then).
+d13e:
+        move.b  XS(%a5),%d0                     | $D125: keep the speed within -8..8
+        bmi.s   1f
+        cmp.b   #8,%d0
+        bcs.s   2f
+        move.b  #8,XS(%a5)
+        bra.s   2f
+1:      cmp.b   #0xF8,%d0
+        bcc.s   2f
+        move.b  #0xF8,XS(%a5)
+2:      move.w  V_HELD(%a5),%d1
+        btst    #HELD_R,%d1
+        beq.s   3f
+        bsr     d17d
+        moveq   #0,%d0
+        rts
+3:      btst    #HELD_L,%d1
+        beq.s   4f
+        bsr     d188
+        moveq   #0,%d0
+        rts
+4:      move.b  XS(%a5),%d0
+        beq.s   still_right
+        cmp.b   #0xFF,%d0
+        beq.s   still_left
+        cmp.b   #2,%d0
+        bcs.s   5f
+        cmp.b   #0xFE,%d0
+        bcc.s   6f
+        tst.b   %d0
+        bmi.s   7f
+        subq.b  #1,XS(%a5)                      | slowing down
+        moveq   #0,%d0
+        rts
+7:      addq.b  #1,XS(%a5)
+        moveq   #0,%d0
+        rts
+5:      subq.b  #1,XS(%a5)
+        bra.s   still_right
+6:      addq.b  #1,XS(%a5)
+still_left:
+        moveq   #6,%d0
+        bra.s   still
+still_right:
+        moveq   #7,%d0
+still:  bsr     pose_select                     | $D0E7, then $D19C: the wall push on even frames
+        btst    #0,V_FC+1(%a5)
+        bne.s   1f
+        bsr     d1a1
+1:      moveq   #1,%d0
+        rts
+
+d17d:                                           | speed up to the right
+        move.b  XS(%a5),%d0
+        bmi.s   1f
+        cmp.b   #8,%d0
+        bcc.s   2f
+1:      addq.b  #1,XS(%a5)
+2:      rts
+d188:                                           | speed up to the left
+        move.b  XS(%a5),%d0
+        bpl.s   1f
+        cmp.b   #0xF8,%d0
+        bcs.s   2f
+1:      subq.b  #1,XS(%a5)
+2:      rts
+d193:                                           | in the air: steer, no slowing down
+        move.w  V_HELD(%a5),%d1
+        btst    #HELD_R,%d1
+        bne.s   d17d
+        btst    #HELD_L,%d1
+        bne.s   d188
+        rts
+
+| $D1A1: walls push Pit out, then walk one pixel (not while aiming up, not when stopped)
+d1a1:
+        cmp.b   #0x50,S5(%a5)                   | $D090
+        bcs.s   1f
+        subq.b  #1,PX(%a5)
+        bra.s   2f
+1:      cmp.b   #0x50,S6(%a5)
+        bcs.s   2f
+        addq.b  #1,PX(%a5)
+2:      btst    #HELD_U,V_HELD+1(%a5)           | aiming up: stand still
+        bne.s   9f
+        move.b  XS(%a5),%d0
+        beq.s   9f
+        cmp.b   #0xFF,%d0
+        beq.s   9f
+        tst.b   %d0
+        bmi.s   d1f1
+        bra.s   d1bd
+9:      rts
+
+d1bd:                                           | one pixel right, if nothing is in the way
+        cmp.b   #0x50,S5(%a5)
+        bcc.s   9f
+        move.b  S7(%a5),%d0
+        cmp.b   #0x70,%d0
+        bcc.s   1f
+        cmp.b   #0x50,%d0
+        bcs.s   1f
+        btst    #HELD_D,V_HELD+1(%a5)           | a low ceiling: only when ducking
+        beq.s   9f
+1:      addq.b  #1,PX(%a5)
+9:      rts
+d1f1:                                           | one pixel left
+        cmp.b   #0x50,S6(%a5)
+        bcc.s   9f
+        move.b  S8(%a5),%d0
+        cmp.b   #0x70,%d0
+        bcc.s   1f
+        cmp.b   #0x50,%d0
+        bcs.s   1f
+        btst    #HELD_D,V_HELD+1(%a5)
+        beq.s   9f
+1:      subq.b  #1,PX(%a5)
+9:      rts
+
+| $D044: in the air, walls stop Pit; then move by the speed (every other frame below 8)
+d044:
+        move.b  XS(%a5),%d0
+        bpl.s   3f
+        cmp.b   #0x50,S6(%a5)
+        bcs.s   1f
+        move.b  #0xFF,XS(%a5)
+        addq.b  #1,PX(%a5)
+        rts
+1:      cmp.b   #0x50,S5(%a5)
+        bcs.s   5f
+        move.b  #0xFF,XS(%a5)
+        subq.b  #1,PX(%a5)
+        rts
+3:      cmp.b   #0x50,S5(%a5)
+        bcs.s   4f
+        clr.b   XS(%a5)
+        subq.b  #1,PX(%a5)
+        rts
+4:      cmp.b   #0x50,S6(%a5)
+        bcs.s   5f
+        clr.b   XS(%a5)
+        addq.b  #1,PX(%a5)
+        rts
+5:      cmp.b   #0xFE,%d0
+        bcc.s   9f
+        cmp.b   #2,%d0
+        bcs.s   9f
+        cmp.b   #0xF8,%d0
+        bcs.s   6f
+        btst    #0,V_FC+1(%a5)
+        bne.s   9f
+        bra     d1f1
+6:      cmp.b   #8,%d0
+        bcc.s   7f
+        btst    #0,V_FC+1(%a5)
+        bne.s   9f
+        bra     d1bd
+7:      tst.b   %d0
+        bmi     d1f1
+        bra     d1bd
+9:      rts
+
+| $D271: the y speed in the air: gravity, bumping the head, landing
+d271:
+        move.b  YS(%a5),%d0
+        bpl.s   5f
+        cmp.b   #0x0C,PY(%a5)                   | rising
+        bcs.s   2f
+        move.b  S9(%a5),%d1
+        cmp.b   #0x70,%d1
+        bcs.s   3f
+        moveq   #0,%d0                          | $D292: under a $70+ block only at some heights
+        move.b  PY(%a5),%d0
+        addq.w  #8,%d0
+        add.w   V_CAM(%a5),%d0
+        and.w   #0x0C,%d0
+        beq.s   2f
+        bra.s   4f
+3:      cmp.b   #0x50,%d1
+        bcc.s   2f
+4:      btst    #HELD_A,V_HELD+1(%a5)           | A held: rise longer
+        bne.s   1f
+        addq.b  #1,YS(%a5)
+1:      addq.b  #1,YS(%a5)
+        rts
+2:      clr.b   YS(%a5)
+        rts
+5:      move.b  S3(%a5),%d1                     | falling
+        cmp.b   #0xFF,%d1
+        beq.s   8f
+        cmp.b   #0x40,%d1
+        bcc.s   6f
+        cmp.b   #0x40,S4(%a5)
+        bcs.s   7f
+6:      moveq   #0,%d1                          | $D2BF: land only when the feet line up with the block
+        move.b  PY(%a5),%d1
+        add.w   V_CAM(%a5),%d1
+        and.w   #0x0C,%d1
+        cmp.w   #8,%d1
+        beq.s   8f
+7:      cmp.b   #0x60,%d0
+        bcc.s   9f
+        addq.b  #1,YS(%a5)
+9:      rts
+8:      clr.b   STATE(%a5)
+        clr.b   YS(%a5)
+        rts
+
+| $D2D6: move by the y speed: up 1-3 pixels, down 0-3
+d2d6:
+        move.b  YS(%a5),%d0
+        bpl.s   4f
+        cmp.b   #0xF8,%d0
+        bcc.s   3f
+        cmp.b   #0xF0,%d0
+        bcc.s   2f
+        subq.b  #1,PY(%a5)
+2:      subq.b  #1,PY(%a5)
+3:      subq.b  #1,PY(%a5)
+        rts
+4:      cmp.b   #8,%d0
+        bcs.s   9f
+        cmp.b   #0x10,%d0
+        bcs.s   7f
+        cmp.b   #0x18,%d0
+        bcs.s   6f
+        addq.b  #1,PY(%a5)
+6:      addq.b  #1,PY(%a5)
+7:      addq.b  #1,PY(%a5)
+9:      rts
+
+| Bank 2 $9411: above line 128 the camera moves up a line and Pit down a line, until the stage's top.
+camera:
+        tst.w   V_CAM(%a5)
+        beq.s   9f
+        cmp.b   #0x80,PY(%a5)
+        bcc.s   9f
+        addq.b  #1,PY(%a5)
+        subq.w  #1,V_CAM(%a5)
+9:      rts

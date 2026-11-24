@@ -16,14 +16,15 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 
 ## 2. World 1 by hand
 
-- Screen (decided): the 256-pixel playfield centred, hearts and health in the side margins, 200 lines
-  of view with the camera following Pit. Overscan for the full 240 lines: maybe later, as an option.
-- Vertical scrolling at 60 Hz within the frame budget; the left-right wrap.
-- Pit: walking, jumping, ducking, shooting, the speeds and timings from the disassembly.
-- Then World 1's enemies, doors, hearts, the three stages, and the first fortress.
-- Controls: to be decided with the author (joystick fire = shoot, up = jump, as on the NES, or a key).
-- Check against the NES runner frame by frame with the same input.
-- First playable image: the next `KID###.ST` after the start-up check (`KID001.ST`).
+- Done (`KID002.ST`): stage 1-1 from the ROM, the four-buffer scroll at 60 Hz with the NES camera rule, Pit
+  walking, jumping, ducking, aiming up, dropping through platforms, wrapping left-right, with the NES's own
+  speeds and collision. Four test scripts match the NES frame by frame, and no frame is over budget.
+  The status shows the heart, 000 and a full health bar. Falling off the bottom restarts the stage.
+- Next: shooting (arrows), then the enemies of 1-1 and their colours, hearts and damage; stage 1-1's exit and
+  stages 1-2 and 1-3; ice; the fortress after them.
+- The view moves in two-line steps while the NES camera moves one line a frame; if that shows, eight buffers
+  do not fit in 512 KB, so the fix would be sync scrolling (to try later).
+- Controls: to be settled with the author.
 
 ## 3. Later
 

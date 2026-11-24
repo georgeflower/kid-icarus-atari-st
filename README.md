@@ -7,8 +7,10 @@ You need your own ROM: put it in `ext/KidIcarus.nes`. Nothing from the ROM is in
 
 ## Status
 
-Set-up: the build, the disk image, a start-up check, and the tools to study the NES game. What is left is
-in [PLAN.md](PLAN.md).
+Stage 1-1: the scrolling and Pit's movement (no enemies yet). What is left is in [PLAN.md](PLAN.md).
+
+Controls: joystick or cursor keys; fire or Space jumps; down ducks or drops through a platform; up aims;
+Esc leaves. Needs about 260 KB free.
 
 ## Build (Linux, or Windows through WSL)
 
@@ -17,6 +19,14 @@ sudo apt install binutils-m68k-linux-gnu cc65 python3 python3-pil
 pip install py65
 make -C atari_st          # atari_st/build/ICARUS.PRG
 make -C atari_st disk     # atari_st/build/ICARUS.ST, a 720 KB disk for a Gotek or Hatari
+```
+
+The build reads the ROM from `ext/KidIcarus.nes` (`make -C atari_st ROM=...` for another path).
+
+## Check Pit against the NES
+
+```
+python3 tools/pit_test.py ext/KidIcarus.nes tools/scripts/pit_walk.txt --tos etos512k.img
 ```
 
 ## Study the NES game

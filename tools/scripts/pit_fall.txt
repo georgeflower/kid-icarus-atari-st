@@ -1,0 +1,9 @@
+# Pit test from (34, 100): he falls while the camera moves up, lands, walks and jumps.
+60 -
+40 RIGHT
+1 -
+30 A+RIGHT
+60 LEFT
+1 -
+30 A+LEFT
+60 -

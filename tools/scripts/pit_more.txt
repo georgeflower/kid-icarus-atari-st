@@ -1,0 +1,18 @@
+# Pit test: aim up while walking, duck while sliding, long jumps both ways, short hops.
+50 RIGHT
+10 RIGHT+UP
+30 -
+1 A
+15 RIGHT
+1 A+RIGHT
+30 A+RIGHT
+60 LEFT
+1 -
+1 A+LEFT
+10 A+LEFT
+40 LEFT
+10 DOWN
+1 -
+1 A
+3 A
+40 -
