@@ -126,7 +126,8 @@ damage, a table), read it from the disassembly rather than guessing.
   palette cycling); the ST blinks them every 2 frames instead (no memory for recoloured pictures).
 - **The health bar** (`$EDAC`): `health_bars` (`$AA`) extra containers + 1 cells of 8 health each (5 at
   most), at (24, 24); health above the cells is cut back; full cells are tile `$80`, the last one `$80` +
-  (7 - health & 7), empty ones `$87`. The ST has no containers yet: one cell under the heart.
+  (7 - health & 7), empty ones `$87`. On the ST the cells sit under the heart, four a row and the fifth
+  below. New containers come empty: health is not filled up (seen after the corridor).
 - **Death** (seen on the NES from 1-2, no bottles): about 78 frames after Pit falls out (or his health ends)
   bank 4 shows the "SACRED WORDS" screen with a password of 24 characters (name table rows 20 and 22);
   START there continues from the same stage's start with health 7 and the hearts kept.

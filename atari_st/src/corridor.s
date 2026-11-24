@@ -96,6 +96,8 @@ c_frame:
         moveq   #0,%d0                          | the containers into health_bars, and walk on
         move.b  V_C67(%a5),%d0
         move.w  %d0,V_BARS(%a5)
+        move.l  V_WIN(%a5),%a0                  | (the new cells on the status)
+        bsr     draw_hud
         addq.b  #1,V_CS(%a5)
         bra.s   7f
 6:      tst.b   V_C62(%a5)                      | $921F: skill and the containers, once
@@ -247,7 +249,7 @@ corr_numbers:
         lea     V_SCORE(%a5),%a0
         moveq   #8,%d5
 1:      bsr     get3
-        lea     pw_line,%a2
+        lea     pw_line(%pc),%a2
         lea     tally_chunks(%pc),%a1
         moveq   #6,%d4
         moveq   #0x12,%d6                       | blank until the first digit
@@ -270,9 +272,29 @@ corr_numbers:
 7:      move.b  %d1,(%a2)+
         dbra    %d4,2b
         move.b  #0xFF,(%a2)
+        move.w  %d5,%d0                         | clear the 7 places first (the font only sets its bits)
+        lsl.w   #3,%d0
+        sub.w   #VIEW_TOP,%d0
+        mulu    #LINE,%d0
+        move.l  V_WIN(%a5),%a0
+        lea     PF+8*8+1(%a0,%d0.l),%a0         | column 17: group 8, right half
+        moveq   #7,%d2
+8:      moveq   #0,%d1
+        move.b  %d1,(%a0)                       | columns 17, 18-19, 20-21, 22-23
+        move.b  %d1,2(%a0)
+        move.b  %d1,4(%a0)
+        move.b  %d1,6(%a0)
+        move.l  %d1,7(%a0)
+        move.l  %d1,11(%a0)
+        move.l  %d1,15(%a0)
+        move.l  %d1,19(%a0)
+        move.l  %d1,23(%a0)
+        move.l  %d1,27(%a0)
+        lea     LINE(%a0),%a0
+        dbra    %d2,8b
         move.w  %d5,%d0
         moveq   #17,%d1
-        lea     pw_line,%a2
+        lea     pw_line(%pc),%a2
         bra     pw_text
 
 total_text:

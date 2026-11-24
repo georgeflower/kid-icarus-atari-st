@@ -48,7 +48,7 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Done: the menu (START, CONTINUE) before the game.
 - Done: score and skill as on the NES (kills, hearts, arrows, hurts), compared in every test.
 - Done: the score corridor between stages: Pit walks through, the tally counts the score into the total,
-  skill into its total, and the health containers follow (stored; the bar still shows one cell). Pit's
+  skill into its total, and the health containers follow (the health bar shows one cell per container). Pit's
   path and the numbers match the NES frame by frame. Missing there: the 80-frame status picture when a
   container is gained, sounds.
 - Next: the title picture; where the NES takes a password in (not on the menu: to find), the

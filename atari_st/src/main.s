@@ -1297,27 +1297,78 @@ draw_hud:
         lea     HUD_HEART*80(%a1),%a2           | group 0: heart | hundreds
         mulu    #80,%d5
         lea     0(%a1,%d5.w),%a3
-        bsr.s   hud_pair
+        bsr     hud_pair
         lea     8(%a0),%a0                      | group 1: tens | ones
         mulu    #80,%d6
         lea     0(%a1,%d6.w),%a2
         mulu    #80,%d7
         lea     0(%a1,%d7.w),%a3
-        bsr.s   hud_pair
-        lea     (8*LINE-8)(%a0),%a0             | the health bar under the heart ($EDAC): with no extra
-        moveq   #0,%d0                          | containers yet one cell of 8, health above 7 kept at 7;
-        move.b  V_HEALTH+1(%a5),%d0             | the cell's tile is $80 full to $87 empty
-        move.w  %d0,V_HUDHP(%a5)
-        cmp.b   #7,%d0
-        bls.s   1f
-        moveq   #7,%d0
-1:      not.b   %d0
-        and.w   #7,%d0
-        add.w   #HUD_BOX,%d0
+        bsr     hud_pair
+        lea     (8*LINE-8)(%a0),%a0             | the health bar under the heart ($EDAC): health_bars + 1
+        move.w  V_BARS(%a5),%d6                 | cells of 8 (5 at most), health above them cut back; full
+        cmp.w   #4,%d6                          | cells $80, the one health ends in $80 + (7 - health & 7),
+        bls.s   1f                              | the rest $87. Four cells a row, the fifth below.
+        moveq   #4,%d6
+1:      moveq   #0,%d0
+        move.b  V_HEALTH+1(%a5),%d0
+        move.w  %d6,%d1
+        addq.w  #1,%d1
+        lsl.w   #3,%d1
+        cmp.w   %d1,%d0
+        bcs.s   2f
+        move.w  %d1,%d0
+        subq.w  #1,%d0
+        move.b  %d0,V_HEALTH+1(%a5)
+2:      move.w  %d0,V_HUDHP(%a5)
+        lea     hud_cells(%pc),%a2                  | the cells' tile numbers, then pairs of pictures
+        moveq   #0,%d1
+3:      move.w  %d1,%d2
+        lsl.w   #3,%d2
+        moveq   #HUD_BOX+7,%d3                  | empty
+        cmp.w   %d6,%d1
+        bls.s   4f
+        moveq   #-1,%d3                         | no cell
+        bra.s   5f
+4:      move.w  %d0,%d4
+        sub.w   %d2,%d4
+        bcs.s   5f
+        moveq   #HUD_BOX,%d3                    | full
+        cmp.w   #8,%d4
+        bcc.s   5f
+        not.w   %d4
+        and.w   #7,%d4
+        moveq   #HUD_BOX,%d3
+        add.w   %d4,%d3
+5:      move.b  %d3,(%a2)+
+        addq.w  #1,%d1
+        cmp.w   #6,%d1
+        bne.s   3b
+        lea     hud_cells(%pc),%a4                  | cells 0-1, 2-3 on one row, 4 on the next
+        bsr.s   cell_pair
+        lea     8(%a0),%a0
+        bsr.s   cell_pair
+        lea     (8*LINE-8)(%a0),%a0
+cell_pair:
+        moveq   #0,%d0
+        move.b  (%a4)+,%d0
+        lea     hud_blank(%pc),%a2
+        bmi.s   1f
         mulu    #80,%d0
         lea     0(%a1,%d0.w),%a2
+1:      moveq   #0,%d0
+        move.b  (%a4)+,%d0
         lea     hud_blank(%pc),%a3
-        bra     hud_pair
+        bmi.s   2f
+        mulu    #80,%d0
+        lea     0(%a1,%d0.w),%a3
+2:      move.l  %a4,-(%sp)
+        bsr.s   hud_pair
+        move.l  (%sp)+,%a4
+        rts
+
+        .data
+hud_cells:      .space  6
+        .text
 
 | Two 8-pixel characters into one 16-pixel group: a2 left, a3 right (8 lines of mask + 4 planes); a0 kept
 hud_pair:
@@ -1343,7 +1394,7 @@ hud_blank:
 
 clear_hud:                                      | keeps d4-d7
         moveq   #0,%d0
-        moveq   #15,%d3
+        moveq   #23,%d3
 1:      move.l  %d0,(%a0)
         move.l  %d0,4(%a0)
         move.l  %d0,8(%a0)
