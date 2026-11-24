@@ -87,9 +87,18 @@ damage, a table), read it from the disassembly rather than guessing.
   A table per stage (`$7D6F`, per screen: a line in the high nibble against `$FD`, x in the low) places it
   waiting at the top; it starts when `$FD & 15` is 4 with ground under it. It walks, leaps off edges, and two
   probes (type `$70`, the halves of slot 3) fly sideways from it: one that reaches Pit sends it running at
-  him and wakes the flock (`$91F7`). Arrows hit it a little lower than the snakes (`$D979`). `jumper.txt`
-  is compared to frame 174: then a group of type `$40` in `$0760-$079F` (16 bytes each, bank 2 `$862A`,
-  not done yet) hurts Pit.
+  him and wakes the flock (`$91F7`). Arrows hit it a little lower than the snakes (`$D979`).
+- **The second group** (bank 2 `$862A`, after the walkers; on the ST in `group2.s`): four slots of 16 bytes
+  at `$0760-$079F` (a walker's 8 bytes, then hit points and flash timer). When all are free they get the
+  type of the screen at the camera's top from `$7CD0` (13 skipped; counter `$41`, `$DCD5`). Done: type
+  `$40`, the flyer (`$84FB`): waits until the frame counter equals its slot address, starts at (8, `$50`),
+  flies across between lines `$30`-`$60` turning at x `$D8`/`$28`, dives over Pit as the flock, has
+  hit points (`$7E20`) and flashes after a hit; 16 x 16, poses `$56`/`$57`. Not done: types `$28`
+  (`$8A24`), `$50` (`$8718`), `$78` (`$8B98`), the second jumper in slot `$60` (`$8686`, `$7D05`) and
+  the stage's fixed objects (`$8B2B`, `$7B60`).
+- **Touching Pit always pushes him left** (`$DA41`): the `cpx #$F0` before `$DB71` leaves carry clear for
+  every enemy slot, so Pit goes 4 left (or to x 8 near the edge) and the enemy 4 right, whichever side
+  it is on.
 - **The flock (type `$08`)** (bank 2 `$9219`, run before the walkers; on the ST in `flock.s`): four flyers in
   `$07A0-$07BF`, slots as the walkers'. Each waits for its frame (slot address * 2 = the frame counter),
   starts at (8, `$80`) with target `$44`, flies across turning at x `$D8`/`$28` and up or down 48 lines
@@ -137,16 +146,18 @@ damage, a table), read it from the disassembly rather than guessing.
   plays the script on the NES runner and on a test build in Hatari (`make -C atari_st test`: scripted pad,
   log written to a GEMDOS drive) and compares Pit's x, y and the camera every frame, and counts frames that
   took more than one VBL; the arrows are compared too. `--start X,Y` places Pit on both (`pit_fall.txt` from
-  34,100 moves the camera). The walkers, the flock, Pit's health, hurt counter and hearts are compared too,
-  and the NES's walkers, flock and frame counter at the start are copied into the test build. Scripts: pit_walk, pit_climb, pit_more,
+  34,100 moves the camera). The walkers, the flock, the second group, Pit's health, hurt counter and hearts
+  are compared too, and the NES's enemies and frame counter at the start are copied into the test build. Scripts: pit_walk, pit_climb, pit_more,
   pit_fall, pit_shoot, pit_enemies, pit_kill and pit_heart (both `--start 110,60`). `--state FILE` starts both
   from a saved NES state in 1-1 (the ST gets its camera, Pit and enemies): `jumper.txt` uses
-  `build/w1_jumper.pkl` from `tools/make_jumper_state.py`, with `--frames 174`.
+  `build/w1_jumper.pkl` from `tools/make_jumper_state.py` (the jumper and four flyers).
 - **Stages**: `tools/make_w1.py` writes all three World 1 stages and a `stage_table` of offsets (the PRG
   has no relocations); `new_stage` in `main.s` copies one into the `V_S...` pointers. ST colours 0-7 are
   fixed for the sprites, 8-15 are the stage's background. `make START_STAGE=1` (or 2) begins in 1-2 (1-3);
   `make START_EXIT=1` begins at 1-1's top beside the exit, to check it. The test build needs Hatari with
-  1 MB (`pit_test.py` asks for it) because of its log; the game itself fits the 512 KB machine.
+  1 MB (`pit_test.py` asks for it) because of its log; the game itself fits the 512 KB machine, but only
+  just: program, 256,000 bytes of buffers and 34 sprite save slots per buffer (about 55 KB) come to
+  about 400 KB of the 406 KB free. Save-slot addresses pass 32 KB, so they are added as longs.
 - Emulator: Hatari 2.4 or later with EmuTOS 512k (never committed; the nes2st repo has a copy). A headless
   check: `SDL_VIDEODRIVER=dummy hatari --tos etos512k.img --machine st --memsize 0 --disk-a KID001.ST
   --auto 'A:\ICARUS.PRG' --fast-forward true --sound off --avirecord --avi-file out.avi --run-vbls 1500`,
@@ -177,6 +188,7 @@ atari_st/src/pit.s       Pit's movement, shooting, the arrows and the camera, fr
 atari_st/src/enemies.s   the walking enemies: appearing, walking, falling, hits, hurting Pit, hearts
 atari_st/src/jumper.s    the jumper (type $68) and its probes
 atari_st/src/flock.s     the flock (type $08) the jumper's probes wake
+atari_st/src/group2.s    the second enemy group: the flyer (type $40)
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)
 atari_st/tools/          make_prg.py, make_disk.py, lzpack.py, check_reach.py (from the Zelda port)

@@ -35,7 +35,12 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   matches the NES frame by frame up to where the objects it wakes take part.
 - Written, not yet checked against the NES: the flock (type `$08`) the jumper's probes wake; a test that
   puts Pit level with the jumper is needed.
-- Next: the type `$40` group (`$0760-$079F`, bank 2 `$862A`); the jumper's flash; its larger puff and heart
+- Done: the second group's frame and its flyer (type `$40`); the jumper test now matches to its end.
+  Found on the way: touching Pit pushes him left whichever side the enemy is on, as on the NES.
+- Memory is nearly full (about 400 KB of 406 KB): the sprite save slots are sized for Pit (25 lines) and
+  could be made smaller for 8- and 16-line sprites before more enemies come in.
+- Next: the second group's other types (`$28`, `$50`, `$78`), its second jumper and fixed objects; the
+  jumper's and flyer's flash; its larger puff and heart
   pictures (`$DD9D`; for now the snake's); the other types (`$18`, two slots, bank 2 `$9051`; the flying ones
   in 1-2; the bonus object `$8434`), the health bar's real look, the score corridor, the chamber doors.
 - Later: the NES's death (a fall, the game over and the password screen), score and skill points, bottles,

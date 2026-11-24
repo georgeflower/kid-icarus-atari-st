@@ -81,7 +81,7 @@ V_PITDEAD       = 336                   | .w  Pit's health ran out
 V_LASTVBL       = 80                    | .w  VBL count when the frame began
 V_SAVEP         = 338                   | .l  save slots (above the screen buffers): per buffer, SLOTS of them
 V_TESTP         = 342                   | .l  the test build's log (after the save slots)
-SLOTS           = 26                    | 0-1 Pit, 2-3 the arrows, 4-11 the walkers, 12-17 the jumper, 18-25 the flock
+SLOTS           = 34                    | 0-1 Pit, 2-3 arrows, 4-11 walkers, 12-17 jumper, 18-25 flock, 26-33 second group
 SLOT            = 6+PIT_LINES*16        | .w lines, .l address, the lines (16 bytes each)
 V_STAGE         = 346                   | .w  0-2: stage 1-1 to 1-3
 V_SPAL          = 348                   | the stage (copied from stage_table): .l palette
@@ -100,10 +100,15 @@ V_FSPR          = 414                   | its pictures, 4 bytes each as V_ESPR
 V_GSPR          = 430                   | .l  draw_group: pictures
 V_GOBJ          = 434                   | .l  draw_group: objects
 V_GSAVE         = 438                   | .w  draw_group: first save slot
-V_SIZE          = 440
+V_STYPE2        = 440                   | .l  the second group's type per screen ($7CD0)
+V_G2            = 444                   | the second group: 4 x 16 bytes, as $0760-$079F
+V_G2PIC         = 508                   | its pictures: 4 x 4 bytes as V_ESPR ($FE: a 16 x 16 picture, pose next)
+V_TYPECNT2      = 524                   | .w  its type counter ($41, $DCD5)
+V_GSTEP         = 526                   | .w  draw_group: bytes from one object to the next
+V_SIZE          = 528
 SAVESIZE        = 4*SLOTS*SLOT
 .ifdef TEST
-TESTSIZE        = TEST_FRAMES*36
+TESTSIZE        = TEST_FRAMES*68                | as REC in test.s
 .else
 TESTSIZE        = 0
 .endif
@@ -240,6 +245,7 @@ frame:
         bsr     arrows
         bsr     flock                           | $91F4
         bsr     walkers
+        bsr     group2                          | $862A
         tst.w   V_NEXT(%a5)                     | through the exit door: the next stage (after 1-3, 1-1 again)
         beq.s   2f
         move.w  V_STAGE(%a5),%d0
@@ -530,7 +536,7 @@ draw_text:
 new_stage:
         lea     stage_table(%pc),%a0            | the stage's tables and its colours
         move.w  V_STAGE(%a5),%d0
-        mulu    #28,%d0
+        mulu    #32,%d0
         add.w   %d0,%a0
         lea     V_SPAL(%a5),%a1
         lea     stage_table(%pc),%a2            | offsets -> addresses
@@ -542,6 +548,9 @@ new_stage:
         move.l  (%a0)+,%d1                      | the jumper's places
         add.l   %a2,%d1
         move.l  %d1,V_SJUMP(%a5)
+        move.l  (%a0)+,%d1                      | the second group's types
+        add.l   %a2,%d1
+        move.l  %d1,V_STYPE2(%a5)
         move.l  (%a0)+,(%a1)+                   | rows, cam0
         move.w  V_SROWS(%a5),%d0
         lsl.w   #4,%d0
@@ -572,7 +581,7 @@ new_stage:
         move.w  #7,V_POSE(%a5)
         move.w  #-1,V_PEND(%a5)
         move.l  V_SAVEP(%a5),%a0                | no saved sprites
-        moveq   #4*SLOTS-1,%d0
+        move.w  #4*SLOTS-1,%d0
 6:      clr.w   (%a0)
         lea     SLOT(%a0),%a0
         dbra    %d0,6b
@@ -583,6 +592,15 @@ new_stage:
         move.b  #0xF8,V_ARR+4(%a5)
         clr.w   V_HSHIFT(%a5)
         move.w  #-1,V_JPOSE(%a5)
+        lea     V_G2(%a5),%a0                   | no second group
+        moveq   #15,%d0
+9:      clr.l   (%a0)+
+        dbra    %d0,9b
+        moveq   #3,%d0
+9:      move.l  #0xFFFF0000,(%a0)+
+        dbra    %d0,9b
+        clr.w   V_TYPECNT2(%a5)
+        move.w  #8,V_GSTEP(%a5)
         lea     V_FLK(%a5),%a0                  | no flock
         moveq   #7,%d0
 9:      clr.l   (%a0)+
@@ -829,7 +847,7 @@ restore_sprites:
         mulu    #SLOTS*SLOT,%d0
         move.l  V_SAVEP(%a5),%a2
         lea     SLOTS*SLOT(%a2),%a2
-        add.w   %d0,%a2
+        add.l   %d0,%a2                         | (over 32 KB: a long add)
         moveq   #SLOTS-1,%d3
 1:      lea     -SLOT(%a2),%a2
         move.w  (%a2),%d2
@@ -888,7 +906,8 @@ draw_sprites:
         bne.s   1b
         bsr     draw_walkers                    | slots 4-11
         bsr     draw_jumper                     | slots 12-17
-        bra     draw_flock                      | slots 18-25
+        bsr     draw_flock                      | slots 18-25
+        bra     draw_group2                     | slots 26-33
 
 draw_pit:
         lea     pit_frames(%pc),%a0             | Pit's head (the top 8 lines, shifted in the air)
@@ -938,7 +957,7 @@ draw_sprite:
         add.w   %d2,%d1
         mulu    #SLOT,%d1
         move.l  V_SAVEP(%a5),%a3
-        add.w   %d1,%a3
+        add.l   %d1,%a3                         | (over 32 KB: a long add)
         clr.w   (%a3)
         tst.w   %d3                             | clip to lines 0-199
         bpl.s   1f
@@ -1082,6 +1101,7 @@ clear_hud:                                      | keeps d4-d7
         .include "enemies.s"
         .include "jumper.s"
         .include "flock.s"
+        .include "group2.s"
 .ifdef TEST
         .include "test.s"
 .endif

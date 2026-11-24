@@ -215,12 +215,16 @@ dying:
         not.b   %d0
 4:      cmp.b   #8,%d0
         bcc.s   5f
-        moveq   #1,%d1                          | $DF49: a small heart, one ($7E30 by type:
-        move.b  E_FL(%a2),%d0                   | the jumper's is worth more)
-        and.b   #0xF8,%d0
-        cmp.b   #0x68,%d0
-        bne.s   6f
-        moveq   #JUMP_HEARTS,%d1
+        moveq   #1,%d1                          | $DF49: a small heart, one; $DD9D's types: $7E30
+        moveq   #0,%d0
+        move.b  E_FL(%a2),%d0
+        lsr.b   #3,%d0
+        cmp.b   #2,%d0                          | the snakes ($DEEA) and the flock: one
+        beq.s   6f
+        cmp.b   #1,%d0
+        beq.s   6f
+        lea     enemy_hearts(%pc),%a0
+        move.b  0(%a0,%d0.w),%d1
 6:      bsr     remove
         add.w   V_HEARTS(%a5),%d1
         cmp.w   #999,%d1
@@ -254,7 +258,7 @@ arrow_hit:
 8:      moveq   #1,%d0
         rts
 
-| $DA41: touching Pit hurts him (unless he is still flashing): both are pushed 4 pixels apart, the enemy
+| $DA41: touching Pit hurts him (unless he is still flashing): Pit is pushed 4 pixels left, the enemy right; it
 | stops, Pit flashes for 127 frames and loses the type's damage ($7E40)
 touch_pit:
         tst.b   INV(%a5)
@@ -272,18 +276,12 @@ touch_pit:
         bcc     9f
         move.b  PX(%a5),%d0
         sub.b   E_X(%a2),%d0
-        scc     %d2                             | Pit right of it (no borrow)
         bcc.s   3f
         not.b   %d0
 3:      cmp.b   #8,%d0
         bcc     9f
-        tst.b   %d2                             | $DB71
-        beq.s   4f
-        addq.b  #4,PX(%a5)
-        subq.b  #4,E_X(%a2)
-        bra.s   6f
-4:      cmp.b   #0x0C,PX(%a5)
-        bcc.s   5f
+        cmp.b   #0x0C,PX(%a5)                   | $DB86: for every enemy slot (below $F0) the NES's
+        bcc.s   5f                              | `cpx` leaves carry clear, so Pit always goes left
         move.b  #8,PX(%a5)
         bra.s   6f
 5:      subq.b  #4,PX(%a5)
@@ -408,13 +406,13 @@ draw_group:
         move.l  V_GSPR(%a5),%a2
         add.w   %d0,%a2
         move.w  %d7,%d0
-        lsl.w   #3,%d0
+        mulu    V_GSTEP(%a5),%d0
         move.l  V_GOBJ(%a5),%a4
         add.w   %d0,%a4
         moveq   #0,%d0                          | the top picture
         move.b  (%a2),%d0
-        cmp.b   #0xFF,%d0
-        beq.s   2f
+        cmp.b   #0xFE,%d0                       | none, or drawn otherwise
+        bcc.s   3f
         moveq   #0,%d3
         move.b  E_Y(%a4),%d3
         subq.w  #7,%d3                          | (y - 8) + 1

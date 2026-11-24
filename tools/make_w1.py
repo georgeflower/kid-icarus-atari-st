@@ -145,6 +145,24 @@ def sprite8(w1, t, attr, p4, pal):
     return lines
 
 
+SPR16 = [((0xD0, 0xD1, 0xD2, 0xD3), 3, 0x00),             # the flyer (type $40), poses $56, $57
+         ((0xD0, 0xD1, 0xD2, 0xD3), 3, 0x40)]
+
+
+def sprite16(w1, tiles, attr, p4, pal):
+    """Four 8 x 8 tiles (top left, top right, bottom left, bottom right) as one 16 x 16 picture."""
+    tl = [w1.tile_pixels(t, 0) for t in tiles]
+    if attr & 0x40:
+        tl = [[r[::-1] for r in tl[i]] for i in (1, 0, 3, 2)]
+    lines = []
+    for yy in range(16):
+        row = tl[(yy // 8) * 2][yy % 8] + tl[(yy // 8) * 2 + 1][yy % 8]
+        px = [pal.index(p4[c]) if c else 0 for c in row]
+        mask, planes = planar16(px, [c != 0 for c in row])
+        lines.append([mask] + planes)
+    return lines
+
+
 def words(L, label, pictures, comment=""):
     L.append(label + ":" + ("          | " + comment if comment else ""))
     for lines in pictures:
@@ -196,6 +214,7 @@ def main():
             lines.append([mask] + planes)
         frames.append(lines)
     arrows = [sprite8(w1, t, a, sprite_pal, base) for t, a in ARROWS]
+    spr16 = [sprite16(w1, t, a, nes_pal[16 + sp * 4:20 + sp * 4], base) for t, sp, a in SPR16]
     spr8 = [sprite8(w1, e[0], e[2] if len(e) > 2 else 0, nes_pal[16 + e[1] * 4:20 + e[1] * 4], base) for e in SPR8]
     hud = [sprite8(w1, t, 0, hud_pal, base) for t in HUD_TILES]
     font = []                                    # background tiles $00-$2F: 0-9, signs, A-Z ($16-$2F)
@@ -219,19 +238,22 @@ def main():
          "FONT_COLOUR = %d" % base.index(0x30),
          "EXIT_DOOR = 0x29",
          "FLOCK_PIC = %d" % FLOCK_PIC,
+         "FLYER_HP = %d" % w1.b(0x7E20 + 8),            # type $40: hit points
          "JUMP_HP = %d" % w1.b(0x7E20 + 13),            # type $68: hit points, hearts it leaves
-         "JUMP_HEARTS = %d" % w1.b(0x7E30 + 13),
-         "stage_table:                    | per stage, offsets from here: palette, blocks, map, collision, enemy types, jumper places; rows, cam0",
-         "        .long   s1_pal-stage_table, s1_mt-stage_table, s1_gfx-stage_table, s1_coll-stage_table, s1_types-stage_table, s1_jump-stage_table",
+         "stage_table:                    | per stage, offsets from here: palette, blocks, map, collision, enemy types, jumper places, second group's types; rows, cam0",
+         "        .long   s1_pal-stage_table, s1_mt-stage_table, s1_gfx-stage_table, s1_coll-stage_table, s1_types-stage_table, s1_jump-stage_table, s1_types2-stage_table",
          "        .word   S1_ROWS, S1_CAM0",
-         "        .long   s2_pal-stage_table, s2_mt-stage_table, s2_gfx-stage_table, s2_coll-stage_table, s2_types-stage_table, s2_jump-stage_table",
+         "        .long   s2_pal-stage_table, s2_mt-stage_table, s2_gfx-stage_table, s2_coll-stage_table, s2_types-stage_table, s2_jump-stage_table, s2_types2-stage_table",
          "        .word   S2_ROWS, S2_CAM0",
-         "        .long   s3_pal-stage_table, s3_mt-stage_table, s3_gfx-stage_table, s3_coll-stage_table, s3_types-stage_table, s3_jump-stage_table",
+         "        .long   s3_pal-stage_table, s3_mt-stage_table, s3_gfx-stage_table, s3_coll-stage_table, s3_types-stage_table, s3_jump-stage_table, s3_types2-stage_table",
          "        .word   S3_ROWS, S3_CAM0"]
+    L.append("enemy_hearts:                   | hearts left by type, $7E30")
+    L.append("        .byte " + ",".join("%d" % w1.b(0x7E30 + i) for i in range(16)))
     L.append("enemy_damage:                   | damage by type, $7E40")      # small tables first (in reach)
     L.append("        .byte " + ",".join("%d" % w1.b(0x7E40 + i) for i in range(16)))
     L.append("        .even")
     words(L, "spr8_gfx", spr8, "8 x 8 sprites (list in tools/make_w1.py)")
+    words(L, "spr16_gfx", spr16, "16 x 16 sprites (list in tools/make_w1.py)")
     words(L, "arrow_gfx", arrows, "up, right, left")
     words(L, "hud_gfx", hud, "digits, heart, health box")
     L.append("font_gfx:                       | 8 bytes a character, 1 = ink")
@@ -269,6 +291,10 @@ def main():
         L.append("s%d_types:                      | enemy type per screen (from the bottom), $7D3A" % n)
         tp = w1.w(0x7D3A + 2 * stage)
         L.append("        .byte " + ",".join("%d" % w1.b(tp + i) for i in range(len(w1.screens(stage)) + 4)))
+        L.append("        .even")
+        L.append("s%d_types2:                     | the second group's type per screen, $7CD0" % n)
+        t2 = w1.w(0x7CD0 + 2 * stage)
+        L.append("        .byte " + ",".join("%d" % w1.b(t2 + i) for i in range(len(w1.screens(stage)) + 4)))
         L.append("        .even")
         L.append("s%d_jump:                       | per screen: line (high nibble), x (low), $7D6F" % n)
         jp = w1.w(0x7D6F + 2 * stage)

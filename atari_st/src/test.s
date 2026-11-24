@@ -29,7 +29,7 @@ test_pad:
         clr.w   V_NEW(%a5)
         rts
 
-REC     = 52                            | bytes logged a frame
+REC     = 68                            | bytes logged a frame
 
 | the NES's enemies, counter, health, hurt counter and hearts at the start (from tools/pit_test.py)
 test_init:
@@ -47,6 +47,10 @@ test_init:
 2:      move.b  (%a0)+,(%a1)+
         dbra    %d0,2b
         move.b  (%a0)+,V_FC(%a5)                | the frame counter's high byte ($15)
+        lea     V_G2(%a5),%a1                   | the second group
+        moveq   #63,%d0
+3:      move.b  (%a0)+,(%a1)+
+        dbra    %d0,3b
         lea     test_vars(%pc),%a4
         lea     test_input(%pc),%a0
         move.l  %a0,T_PTR(%a4)
@@ -83,6 +87,11 @@ test_log:
 2:      move.l  (%a1),(%a0)+
         addq.w  #8,%a1
         dbra    %d1,2b
+        lea     V_G2(%a5),%a1                   | the second group: y, flags, target, x
+        moveq   #3,%d1
+3:      move.l  (%a1),(%a0)+
+        lea     16(%a1),%a1
+        dbra    %d1,3b
         addq.w  #1,T_FRAME(%a4)
         moveq   #0,%d0
         rts
