@@ -58,10 +58,11 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   game starts on a 512 KB machine again.
 - Done: the treasure chamber: the eight pots, paying 5 hearts an arrow to break one, the puffs, hearts,
   hammers, the last pot's item (bottle, feather, barrel, card), the god who ends it; checked against the
-  NES frame by frame. The items are counted but not used yet, and not shown anywhere.
+  NES frame by frame. A bottle gives health 7 when it runs out (`$DAA1`); feathers and hammers are counted
+  but not used yet, and nothing shows the items.
 - Memory: the sprite save slots now take two areas instead of four (21 KB saved).
 - Next: the other chambers (shops, black market, the training god, the enemies' room, `$24`, `$27`);
-  using the items (bottles when health runs out, feathers when falling, hammers); an inventory screen;
+  using the feathers (when falling) and hammers; an inventory screen;
   the title picture; where the NES takes a password in (not on the menu: to find), the
   chamber doors (shops, treasure rooms: their own screens and logic), items in the record.
 - Speed: crowded screens (the flock diving with four hoppers or platforms) lose one frame in three or four.

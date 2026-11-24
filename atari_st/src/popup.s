@@ -196,10 +196,7 @@ shot_touch:
         sub.b   %d0,HEALTH(%a5)
         bcc.s   4f
         clr.b   HEALTH(%a5)
-4:      tst.b   HEALTH(%a5)
-        bne.s   9f
-        move.w  #1,V_PITDEAD(%a5)
-9:      rts
+4:      bra     health_out
 
 | Draw the shot (save slot 37): 8 x 8 from y - 3
 draw_shot:

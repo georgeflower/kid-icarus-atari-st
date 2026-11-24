@@ -128,6 +128,8 @@ damage, a table), read it from the disassembly rather than guessing.
   most), at (24, 24); health above the cells is cut back; full cells are tile `$80`, the last one `$80` +
   (7 - health & 7), empty ones `$87`. On the ST the cells sit under the heart, four a row and the fifth
   below. New containers come empty: health is not filled up (seen after the corridor).
+- **Bottles** (`$DAA1`): when health reaches 0 with a bottle (`$0151 & $3F`), one is used and health is 7
+  again; without one Pit dies. On the ST `health_out` in `enemies.s`.
 - **Death** (seen on the NES from 1-2, no bottles): about 78 frames after Pit falls out (or his health ends)
   bank 4 shows the "SACRED WORDS" screen with a password of 24 characters (name table rows 20 and 22);
   START there continues from the same stage's start with health 7 and the hearts kept.

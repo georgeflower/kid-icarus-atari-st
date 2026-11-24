@@ -366,9 +366,19 @@ touch_pit:
         sub.b   %d0,HEALTH(%a5)
         bcc.s   7f
         clr.b   HEALTH(%a5)
-7:      tst.b   HEALTH(%a5)                     | $DAA1: none left (no bottles yet): Pit dies
-        bne     9f
-        move.w  #1,V_PITDEAD(%a5)
+7:      bra     health_out
+
+| $DAA1: no health left: a bottle (the water of life) gives 7 again; without one Pit dies
+health_out:
+        tst.b   HEALTH(%a5)
+        bne.s   9f
+        moveq   #0x3F,%d0
+        and.b   V_ITEMS(%a5),%d0
+        beq.s   1f
+        subq.b  #1,V_ITEMS(%a5)
+        move.b  #7,HEALTH(%a5)
+        rts
+1:      move.w  #1,V_PITDEAD(%a5)
 9:      rts
 
 | $9017: off the ground (not lined up with a block row, or nothing under it): fall, drifting towards Pit;
