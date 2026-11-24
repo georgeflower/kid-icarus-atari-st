@@ -29,6 +29,16 @@ test_pad:
         clr.w   V_NEW(%a5)
         rts
 
+| the NES's random byte $26 each frame (test_rng in test_input.s)
+test_random:
+        lea     test_vars(%pc),%a4
+        move.w  T_FRAME(%a4),%d0
+        cmp.w   #TEST_FRAMES,%d0
+        bcc.s   9f
+        lea     test_rng(%pc),%a0
+        move.b  0(%a0,%d0.w),V_RNG+1(%a5)
+9:      rts
+
 REC     = 68                            | bytes logged a frame
 
 | the NES's enemies, counter, health, hurt counter and hearts at the start (from tools/pit_test.py)
@@ -51,6 +61,10 @@ test_init:
         moveq   #63,%d0
 3:      move.b  (%a0)+,(%a1)+
         dbra    %d0,3b
+        move.b  (%a0)+,V_SHOT(%a5)              | the shot
+        move.b  (%a0)+,V_SHOT+1(%a5)
+        move.b  (%a0)+,V_SHOT+2(%a5)
+        move.b  (%a0)+,V_SHOT+3(%a5)
         lea     test_vars(%pc),%a4
         lea     test_input(%pc),%a0
         move.l  %a0,T_PTR(%a4)

@@ -39,8 +39,9 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Done: the second group's frame and its flyer (type `$40`); the jumper test now matches to its end.
   Found on the way: touching Pit pushes him left whichever side the enemy is on, as on the NES.
 - Memory: about 380 KB of 406 KB with the save slots sized for the largest sprite piece (17 lines).
-- Next: the second group's other types (`$28`, `$50`, `$78`), its second jumper and fixed objects; the
-  jumper's and flyer's flash; its larger puff and heart
+- Done: the second group's crawler (`$28`), hopper (`$50`), moving platform (`$78`, with Pit riding it) and
+  second jumper; the pop-up (`$18`) and its shot; the random byte. Each has a test against the NES.
+- Next: the jumper's and flyer's flash; its larger puff and heart
   pictures (`$DD9D`; for now the snake's); the other types (`$18`, two slots, bank 2 `$9051`; the flying ones
   in 1-2; the bonus object `$8434`), the health bar's real look, the score corridor, the chamber doors.
 - Later: the NES's death (a fall, the game over and the password screen), score and skill points, bottles,

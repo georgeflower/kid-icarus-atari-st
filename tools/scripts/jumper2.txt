@@ -1,0 +1,6 @@
+# The second group's jumper (type $68 in $0760): from build/w1_jumper2.pkl (tools/make_jumper2_state.py).
+300 -
+60 B
+60 LEFT
+60 B
+120 -

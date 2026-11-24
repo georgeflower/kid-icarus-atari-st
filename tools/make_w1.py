@@ -32,7 +32,8 @@ HUD_PAL = 1                     # sprite palette of the hearts counter
 HUD_TILES = [0x60 + i for i in range(10)] + [0x27, 0x80]   # digits, the heart, the health box
 SPR8 = [(0x8C, 2), (0x8D, 2), (0x8A, 2), (0x8B, 2),        # the walker (Shemum): bottom, top
         (0x4A, 2), (0x5A, 2), (0x4B, 2),                    # an enemy's end ($DEEA)
-        (0x27, 1), (0x5F, 1)]                               # the heart it leaves
+        (0x27, 1), (0x5F, 1),                               # the heart it leaves
+        (0xA9, 1)]                                          # 9: the pop-up's shot ($91D9)
 JUMPER = [0x70 + i for i in range(8)] + [0xB0 + i for i in range(8)]   # type $68 (poses $20-$27), palette 2
 
 
@@ -144,6 +145,8 @@ def sprite8(w1, t, attr, p4, pal):
 
 SPR16 = [((0xD0, 0xD1, 0xD2, 0xD3), 3, 0x00),             # the flyer (type $40), poses $56, $57
          ((0xD0, 0xD1, 0xD2, 0xD3), 3, 0x40)]
+for _t in (0xC0, 0xC4, 0xC8):                               # the crawler (type $28), poses $50-$55: 2-7
+    SPR16 += [((_t, _t + 1, _t + 2, _t + 3), 3, 0x00), ((_t, _t + 1, _t + 2, _t + 3), 3, 0x40)]
 
 
 def sprite16(w1, tiles, attr, p4, pal):
@@ -247,6 +250,15 @@ def main():
     jrows = [compose(w1, parts, 8, p2, base) for parts in JUMPER_ROWS]
     flockp = [compose(w1, parts, 16, p2, base) for parts in FLOCK_PICS]
     spr16 = [sprite16(w1, t, a, nes_pal[16 + sp * 4:20 + sp * 4], base) for t, sp, a in SPR16]
+    p3 = nes_pal[16 + 3 * 4:20 + 3 * 4]
+    for t in (0xD4, 0xD6):                      # the hopper (type $50), poses $14, $15 ($C667): 8, 9
+        spr16.append(compose(w1, [(t, 0, 0, 0), (t, 0x40, 8, 0), (t + 1, 0, 0, 8), (t + 1, 0x40, 8, 8)], 16, p3, base))
+    for parts in ([(0xE8, 0, 0, 8), (0xE8, 0x40, 8, 8)],                       # the pop-up (type $18), poses
+                  [(0xE9, 0, 0, 8), (0xEA, 0, 8, 8)],                           # 9, $0A, $0B, $0C, $0D: 10-14
+                  [(0xEA, 0x40, 0, 8), (0xE9, 0x40, 8, 8)],
+                  [(0xEB, 0, 0, 0), (0xEC, 0, 8, 0), (0xED, 0, 0, 8), (0xEE, 0, 8, 8)],
+                  [(0xEC, 0x40, 0, 0), (0xEB, 0x40, 8, 0), (0xEE, 0x40, 0, 8), (0xED, 0x40, 8, 8)]):
+        spr16.append(compose(w1, parts, 16, p3, base))
     spr8 = [sprite8(w1, e[0], e[2] if len(e) > 2 else 0, nes_pal[16 + e[1] * 4:20 + e[1] * 4], base) for e in SPR8]
     hud = [sprite8(w1, t, 0, hud_pal, base) for t in HUD_TILES]
     font = []                                    # background tiles $00-$2F: 0-9, signs, A-Z ($16-$2F)
@@ -270,14 +282,18 @@ def main():
          "FONT_COLOUR = %d" % base.index(0x30),
          "EXIT_DOOR = 0x29",
          "FLYER_HP = %d" % w1.b(0x7E20 + 8),            # type $40: hit points
+         "CRAWL_HP = %d" % w1.b(0x7E20 + 5),            # type $28: hit points
+         "HOP_HP = %d" % w1.b(0x7E20 + 10),             # type $50: hit points
          "JUMP_HP = %d" % w1.b(0x7E20 + 13),            # type $68: hit points, hearts it leaves
-         "stage_table:                    | per stage, offsets from here: palette, blocks, map, collision, enemy types, jumper places, second group's types; rows, cam0",
-         "        .long   s1_pal-stage_table, s1_mt-stage_table, s1_gfx-stage_table, s1_coll-stage_table, s1_types-stage_table, s1_jump-stage_table, s1_types2-stage_table",
+         "stage_table:                    | per stage, offsets from here: palette, blocks, map, collision, enemy types, jumper places, second group's types and jumper places; rows, cam0",
+         "        .long   s1_pal-stage_table, s1_mt-stage_table, s1_gfx-stage_table, s1_coll-stage_table, s1_types-stage_table, s1_jump-stage_table, s1_types2-stage_table, s1_jump2-stage_table",
          "        .word   S1_ROWS, S1_CAM0",
-         "        .long   s2_pal-stage_table, s2_mt-stage_table, s2_gfx-stage_table, s2_coll-stage_table, s2_types-stage_table, s2_jump-stage_table, s2_types2-stage_table",
+         "        .long   s2_pal-stage_table, s2_mt-stage_table, s2_gfx-stage_table, s2_coll-stage_table, s2_types-stage_table, s2_jump-stage_table, s2_types2-stage_table, s2_jump2-stage_table",
          "        .word   S2_ROWS, S2_CAM0",
-         "        .long   s3_pal-stage_table, s3_mt-stage_table, s3_gfx-stage_table, s3_coll-stage_table, s3_types-stage_table, s3_jump-stage_table, s3_types2-stage_table",
+         "        .long   s3_pal-stage_table, s3_mt-stage_table, s3_gfx-stage_table, s3_coll-stage_table, s3_types-stage_table, s3_jump-stage_table, s3_types2-stage_table, s3_jump2-stage_table",
          "        .word   S3_ROWS, S3_CAM0"]
+    L.append("fixed_objects:                  | $7B60: per second-group slot 8 x (stage, screen, line, -), $FF ends")
+    L.append("        .byte " + ",".join("%d" % w1.b(0x7B60 + i) for i in range(128)))
     L.append("enemy_hearts:                   | hearts left by type, $7E30")
     L.append("        .byte " + ",".join("%d" % w1.b(0x7E30 + i) for i in range(16)))
     L.append("enemy_damage:                   | damage by type, $7E40")      # small tables first (in reach)
@@ -287,6 +303,8 @@ def main():
     words(L, "spr16_gfx", spr16, "16 x 16 sprites (list in tools/make_w1.py)")
     words(L, "jumper_gfx", jrows, "the jumper: pose $20-$27, three rows of 16 x 8 each")
     words(L, "flock_gfx", flockp, "the flock: 16 x 16, facing left, right")
+    words(L, "plat_gfx", [compose(w1, [(0x9A, 0, 0, 0), (0x9A, 0, 8, 0)], 8, nes_pal[20:24], base)],
+          "the moving platform (type $78, pose $1B): half of it, 16 x 8")
     words(L, "arrow_gfx", arrows, "up, right, left")
     words(L, "hud_gfx", hud, "digits, heart, health box")
     L.append("font_gfx:                       | 8 bytes a character, 1 = ink")
@@ -328,6 +346,10 @@ def main():
         L.append("s%d_types2:                     | the second group's type per screen, $7CD0" % n)
         t2 = w1.w(0x7CD0 + 2 * stage)
         L.append("        .byte " + ",".join("%d" % w1.b(t2 + i) for i in range(len(w1.screens(stage)) + 4)))
+        L.append("        .even")
+        L.append("s%d_jump2:                      | the second group's jumper per screen, $7D05" % n)
+        j2 = w1.w(0x7D05 + 2 * stage)
+        L.append("        .byte " + ",".join("%d" % w1.b(j2 + i) for i in range(len(w1.screens(stage)) + 4)))
         L.append("        .even")
         L.append("s%d_jump:                       | per screen: line (high nibble), x (low), $7D6F" % n)
         jp = w1.w(0x7D6F + 2 * stage)

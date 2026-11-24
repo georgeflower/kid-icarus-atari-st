@@ -1,0 +1,4 @@
+# The moving platform (type $78) in 1-2: from build/w1_platform.pkl (tools/make_platform_state.py), Pit on it.
+200 -
+30 RIGHT
+100 -

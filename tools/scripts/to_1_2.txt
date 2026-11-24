@@ -1,0 +1,12 @@
+# Start at stage 1-2 through CONTINUE (area 2, stage 1 poked into the save slot on the menu).
+300 -
+5 START
+60 -
+poke 6028 02
+poke 6029 01
+poke 602D 02
+poke 602E 01
+5 DOWN
+10 -
+5 START
+400 -

@@ -276,6 +276,21 @@ class Nes:
         c.p |= c.INTERRUPT
         self.reads = []
         c.pc = c.WordAt(0xFFFA)
+        self.nmi_sp = c.sp                      # the NMI's RTI is the one run with this stack pointer
+
+    def finish_nmi(self, limit=100000):
+        """Run on until the frame's NMI handler (the game's logic) has returned: a frame can end in the middle
+        of it when the game has much to do, and RAM is only a whole frame's state after it."""
+        c = self.cpu
+        sp = getattr(self, "nmi_sp", None)
+        for _ in range(limit):
+            if sp is None or c.sp > sp:
+                return
+            if self[c.pc] == 0x40 and c.sp == sp:                # RTI
+                self.step()
+                self.nmi_sp = None
+                return
+            self.step()
 
     def step(self):
         c = self.cpu

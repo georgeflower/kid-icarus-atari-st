@@ -45,24 +45,33 @@ def nes_state(rom, path=None):
 
 
 def run_nes(rom, steps, frames, start=None, state=None):
-    global CAM_SHIFT
-    if state:                                   # how far up 1-1 the state's camera is, in lines
-        n0 = nes_state(rom)
+    global CAM_SHIFT, STAGE
+    if state:                                   # how far up its stage the state's camera is, in lines
         n1 = nes_state(rom, state)
+        STAGE = n1.ram[0x130]
+        n0 = nes_state(rom, os.path.join(ROOT, "build", "w1_%d.pkl" % (STAGE + 1)))
         CAM_SHIFT = (n0.ram[0x1A] * 240 + n0.ram[0xFD]) - (n1.ram[0x1A] * 240 + n1.ram[0xFD])
     nes = nes_state(rom, state)
+    nes.finish_nmi()                            # a whole frame's state, not one cut in the middle of its logic
     if start:
         nes.ram[0x723], nes.ram[0x720] = start
     fc0 = nes.ram[0x14]
     global START_STATE
     START_STATE = (list(nes.ram[0x7C0:0x7E0]) + [nes.ram[0x40], nes.ram[0xA6], nes.ram[0x728], nes.ram[0x14A]]
-                   + list(nes.ram[0x7A0:0x7C0]) + [nes.ram[0x15]] + list(nes.ram[0x760:0x7A0]))
+                   + list(nes.ram[0x7A0:0x7C0]) + [nes.ram[0x15]] + list(nes.ram[0x760:0x7A0]) + list(nes.ram[0x7F0:0x7F4]))
     out = []
     cam0 = None
+    global LAGS
+    LAGS = 0
+    last_fc = nes.ram[0x14]
     for n, b in steps:
         nes.pad = nesrun.parse_buttons(b)
         for _ in range(n):
             nes.frame()
+            if nes.ram[0x14] == last_fc:        # a lag frame: the NES did not finish its logic in time
+                LAGS += 1
+                continue
+            last_fc = nes.ram[0x14]
             fd = nes.ram[0xFD] + nes.ram[0x1A] * 240     # $FD counts 239-0 in each screen, $1A the screens
             if cam0 is None:
                 cam0 = fd
@@ -72,10 +81,14 @@ def run_nes(rom, steps, frames, start=None, state=None):
             flk = tuple(nes.ram[0x7A0 + 8 * k + i] for k in range(4) for i in range(4))
             g2 = tuple(nes.ram[0x760 + 16 * k + i] for k in range(4) for i in range(4))
             out.append((nes.ram[0x723], nes.ram[0x720], fd, arr, en, extra, flk, g2))
+            RNG.append(nes.ram[0x26])
     return fc0, out[:frames]
 
 
 CAM_SHIFT = None
+LAGS = 0
+STAGE = 0
+RNG = []                                        # the NES's $26 each frame, for the test build
 
 
 def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
@@ -83,11 +96,12 @@ def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
     os.makedirs(build, exist_ok=True)
     L = ["TEST_FRAMES = %d" % frames, "TEST_FC0 = %d" % fc0,
          "test_start:", "        .byte " + ",".join("%d" % v for v in START_STATE), "        .even",
+         "test_rng:", "        .byte " + ",".join("%d" % v for v in (RNG[:frames] or [0])), "        .even",
          "test_input:", "        .word 1,0"]
     if start:
         L = ["TEST_PX0 = %d" % start[0], "TEST_PY0 = %d" % start[1]] + L
     if CAM_SHIFT is not None:
-        L = ["TEST_CAM = S1_CAM0 - %d" % CAM_SHIFT] + L
+        L = ["TEST_CAM = S%d_CAM0 - %d" % (STAGE + 1, CAM_SHIFT)] + L
     for n, b in steps:
         v = 0
         if b != "-":
@@ -96,7 +110,8 @@ def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
         L.append("        .word %d,%d" % (n, v))
     L.append("        .word 0")
     open(os.path.join(build, "test_input.s"), "w").write("\n".join(L) + "\n")
-    subprocess.run(["make", "-s", "-C", os.path.join(ROOT, "atari_st"), "test"], check=True)
+    subprocess.run(["make", "-s", "-C", os.path.join(ROOT, "atari_st"), "test"]
+                   + (["START_STAGE=%d" % STAGE] if STAGE else []), check=True)
     hd = tempfile.mkdtemp()
     import shutil
     shutil.copy(os.path.join(build, "TEST.PRG"), os.path.join(hd, "TEST.PRG"))
@@ -122,8 +137,9 @@ def main():
     ap.add_argument("--frames", type=int, default=0)
     ap.add_argument("--start", help="Pit's x,y at the start (decimal), on both machines")
     ap.add_argument("--avi", help="also record the ST run to this AVI file")
-    ap.add_argument("--state", help="start the NES from this saved state (in 1-1) instead of 1-1's start; "
-                    "the ST gets its camera, Pit and enemies")
+    ap.add_argument("--state", help="start the NES from this saved state (in World 1) instead of 1-1's start; "
+                    "the ST gets its stage, camera, Pit and enemies (build/w1_N.pkl must hold stage 1-N's start: "
+                    "tools/scripts/to_1_1.txt, to_1_2.txt)")
     args = ap.parse_args()
     steps = parse(args.script)
     total = sum(n for n, _ in steps)
@@ -166,6 +182,8 @@ def main():
     late = [i for i in range(1, len(vbl)) if (vbl[i] - vbl[i - 1]) & 0xFFFF > 1]
     if late:
         print("frames that took more than a VBL:", " ".join(str(i) for i in late[:40]) + (" ..." if len(late) > 40 else ""))
+    if LAGS:
+        print("the NES lagged %d frames (left out of the comparison)" % LAGS)
     print("%d frames compared, %d differ; %d frames were lost (took more than a VBL)" % (min(len(nes), len(st)), bad, slow))
     sys.exit(1 if bad else 0)
 

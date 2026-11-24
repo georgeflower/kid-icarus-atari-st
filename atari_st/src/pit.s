@@ -65,6 +65,7 @@ sample_points:                                  | (dy, dx) for $04D3-$04D9
 | ---- one frame of Pit ---------------------------------------------------------------------------
 pit_update:
         bsr     take_samples
+        bsr     on_platform                     | $E0E3
         clr.w   V_HSHIFT(%a5)
         tst.b   AW(%a5)                         | $CF80: B starts a shot (16 frames), or count down
         beq.s   1f

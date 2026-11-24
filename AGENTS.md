@@ -93,9 +93,21 @@ damage, a table), read it from the disassembly rather than guessing.
   type of the screen at the camera's top from `$7CD0` (13 skipped; counter `$41`, `$DCD5`). Done: type
   `$40`, the flyer (`$84FB`): waits until the frame counter equals its slot address, starts at (8, `$50`),
   flies across between lines `$30`-`$60` turning at x `$D8`/`$28`, dives over Pit as the flock, has
-  hit points (`$7E20`) and flashes after a hit; 16 x 16, poses `$56`/`$57`. Not done: types `$28`
-  (`$8A24`), `$50` (`$8718`), `$78` (`$8B98`), the second jumper in slot `$60` (`$8686`, `$7D05`) and
-  the stage's fixed objects (`$8B2B`, `$7B60`).
+  hit points (`$7E20`) and flashes after a hit; 16 x 16, poses `$56`/`$57`. Also done: `$28`, the
+  crawler (`$8A24`: walks, ducks when Pit shoots at its height, appears at x `$50`/`$B0` by the random
+  byte); `$50`, the hopper (`$8718`: from the bottom, hops at Pit with its own timer `$0706`); `$78`, the
+  moving platform (`$8B98`, placed by `$8B2B` from `$7B60`: per slot 8 entries of stage, screen, camera
+  line; Pit standing 12 lines above it gets solid ground and is carried by its speeds, `$E0E3`/`$DAE9`);
+  a second jumper in slot `$60` (`$8686` from `$7D05`, run by `$8C0A`; its step timing is offset by the
+  slot address, `$8D3B`; its probes are slot `$70`'s second half).
+- **The pop-up (type `$18`)** (bank 2 `$9051`, walker slots 0 and 2, after the snakes): comes up beside Pit
+  (his line, his x plus -$20/0/$10/$20 by the random byte, plus $10 for slot 2) when he is on the ground; its
+  timer `$0706` runs 0-$7F: open to arrows and touch only at `$40-$5F`, and then spits one shot (`$07F0`,
+  type `$70`, `$9175`) that passes through Pit, hurting him and pushing him right (`cpx #$F0` sets carry
+  there). One arrow ends it.
+- **The random byte `$26`** (`$EB59`, once a frame before the objects): two `ror`s through carry, then + `$23`.
+  The carry going in depends on the code before; the ST takes it as clear, and the test build takes the NES's
+  values frame by frame (`test_rng`).
 - **Touching Pit always pushes him left** (`$DA41`): the `cpx #$F0` before `$DB71` leaves carry clear for
   every enemy slot, so Pit goes 4 left (or to x 8 near the edge) and the enemy 4 right, whichever side
   it is on.
@@ -157,15 +169,20 @@ damage, a table), read it from the disassembly rather than guessing.
   34,100 moves the camera). The walkers, the flock, the second group, Pit's health, hurt counter and hearts
   are compared too, and the NES's enemies and frame counter at the start are copied into the test build. Scripts: pit_walk, pit_climb, pit_more,
   pit_fall, pit_shoot, pit_enemies, pit_kill and pit_heart (both `--start 110,60`). `--state FILE` starts both
-  from a saved NES state in 1-1 (the ST gets its camera, Pit and enemies): `jumper.txt` uses
-  `build/w1_jumper.pkl` from `tools/make_jumper_state.py` (the jumper and four flyers).
+  from a saved NES state in World 1 (the ST gets its stage, camera, Pit, enemies and the NES's random byte
+  each frame; `build/w1_2.pkl` from `tools/scripts/to_1_2.txt` must hold 1-2's start). States come from
+  `tools/make_*_state.py` (drag the camera up with Pit held high, then settle): jumper, flock (`--frames
+  540`), jumper2, crawler, hopper (1-2, `--frames 100`: Pit then falls, and the NES's death is not done),
+  platform (1-2, `--frames 190`). The NES's state is taken after its frame's logic has finished
+  (`finish_nmi`), and NES lag frames (the frame counter did not move) are left out of the comparison; with
+  lag the script's input reaches the two at different frames, so crowded tests stop early.
 - **Stages**: `tools/make_w1.py` writes all three World 1 stages and a `stage_table` of offsets (the PRG
   has no relocations); `new_stage` in `main.s` copies one into the `V_S...` pointers. ST colours 0-7 are
   fixed for the sprites, 8-15 are the stage's background. `make START_STAGE=1` (or 2) begins in 1-2 (1-3);
   `make START_EXIT=1` begins at 1-1's top beside the exit, to check it. The test build needs Hatari with
   1 MB (`pit_test.py` asks for it) because of its log; the game itself fits the 512 KB machine, but only
-  just: program, 256,000 bytes of buffers and 34 sprite save slots per buffer (each sized for the largest
-  piece, Pit's 17-line body: about 38 KB) come to about 380 KB of the 406 KB free (EmuTOS 512k leaves less:
+  just: program, 256,000 bytes of buffers and 38 sprite save slots per buffer (each sized for the largest
+  piece, Pit's 17-line body: about 42 KB) come to about 390 KB of the 406 KB free (EmuTOS 512k leaves less:
   at 55 KB of slots the program refused to start there). Save-slot addresses pass 32 KB, so they are added as longs.
 - Emulator: Hatari 2.4 or later with EmuTOS 512k (never committed; the nes2st repo has a copy). A headless
   check: `SDL_VIDEODRIVER=dummy hatari --tos etos512k.img --machine st --memsize 0 --disk-a KID001.ST
@@ -184,7 +201,7 @@ tools/world1.py          World 1's stages from the ROM (screens, chunks, metatil
 tools/make_w1.py         ROM -> atari_st/build/generated/w1.s: ST palette, blocks, stage map, Pit's poses (built
                          by the game's own routine in py65), status digits
 tools/pit_test.py        the same pad script on the NES and the ST, compared frame by frame
-tools/make_jumper_state.py  the NES state for the jumper test
+tools/make_*_state.py    NES states for the enemy tests (jumper, flock, jumper2, crawler, hopper, platform)
 tools/disasm.py          ROM + code/data logs + notes -> ca65 source in build/disasm (never committed);
                          `--check` rebuilds the PRG with ca65/ld65 and compares byte for byte. Banks 0-6
                          are segments at $8000, bank 7 the FIXED segment at $C000
@@ -197,7 +214,8 @@ atari_st/src/pit.s       Pit's movement, shooting, the arrows and the camera, fr
 atari_st/src/enemies.s   the walking enemies: appearing, walking, falling, hits, hurting Pit, hearts
 atari_st/src/jumper.s    the jumper (type $68) and its probes
 atari_st/src/flock.s     the flock (type $08) the jumper's probes wake
-atari_st/src/group2.s    the second enemy group: the flyer (type $40)
+atari_st/src/group2.s    the second enemy group: flyer ($40), crawler ($28), hopper ($50), platform ($78), placing
+atari_st/src/popup.s     the pop-up (type $18) and its shot
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)
 atari_st/tools/          make_prg.py, make_disk.py, lzpack.py, check_reach.py (from the Zelda port)

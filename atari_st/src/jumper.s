@@ -7,8 +7,6 @@
 J_T     = 6                             | $0706: the leap's timer
 J_HP    = 7                             | $0707: hit points
 J_FL    = 8                             | $0708: flash timer after a hit
-PR1     = 24                            | the probes, 4 bytes each: y, flags, direction, x
-PR2     = 28
 
 | $8F09: the stage's table gives this screen a line (high nibble, against the camera's $FD) and an x
 | (low nibble); within four lines of it slot 0 becomes the jumper, waiting.
@@ -34,6 +32,28 @@ place68:
         clr.b   16+E_FL(%a2)
 9:      rts
 
+| $8686: the second group's slot 0 becomes a jumper the same way, from $7D05 (nothing else is cleared)
+place68_2:
+        lea     V_G2(%a5),%a2
+        move.b  E_FL(%a2),%d0
+        and.b   #0xF8,%d0
+        cmp.b   #0x68,%d0
+        beq.s   9f
+        bsr     screen_no
+        move.l  V_SJUMP2(%a5),%a0
+        move.b  0(%a0,%d0.w),%d1
+        beq.s   9f
+        bsr     cam_fd
+        move.b  %d1,%d2
+        and.b   #0xF0,%d2
+        sub.b   %d0,%d2
+        cmp.b   #0xFC,%d2
+        bcs.s   9f
+        lsl.b   #4,%d1
+        move.b  %d1,E_X(%a2)
+        move.b  #0x68,E_FL(%a2)
+9:      rts
+
 | $04D1: the screen at the camera's top, counted from the stage's bottom -> d0.w
 screen_no:
         move.w  V_SLINES(%a5),%d0
@@ -51,10 +71,25 @@ cam_fd:
         swap    %d0
         rts
 
-| $8C28: run the jumper and its probes
+| $8C28: run the jumper in walker slot 0 and its probes (slot 3); $8C0A: the one in the second group's
+| slot 0, its probes in slot 1's second half. Both use the same code through V_JSLOT, V_JPRB, V_JPP.
 jumper:
-        lea     V_EN(%a5),%a2
-        move.w  #0xFFFF,V_JPOSE(%a5)            | nothing to draw unless set below
+        lea     V_EN(%a5),%a0
+        lea     V_EN+24(%a5),%a1
+        lea     V_JPOSE(%a5),%a2
+        move.w  #0xC0,V_JADDR(%a5)
+        bra.s   run_jumper
+jumper2:
+        lea     V_G2(%a5),%a0
+        lea     V_G2+24(%a5),%a1
+        lea     V_JPOSE2(%a5),%a2
+        move.w  #0x60,V_JADDR(%a5)
+run_jumper:
+        move.l  %a0,V_JSLOT(%a5)
+        move.l  %a1,V_JPRB(%a5)
+        move.l  %a2,V_JPP(%a5)
+        move.w  #0xFFFF,(%a2)                   | nothing to draw unless set below
+        move.l  %a0,%a2
         move.b  E_FL(%a2),%d0
         move.b  %d0,%d1
         and.b   #0xF8,%d1
@@ -70,9 +105,10 @@ jumper:
         bra.s   3f
 2:      bsr     j_hit
 3:      bsr     probes_new                      | $8DEE
-        lea     V_EN+PR1(%a5),%a2
+        move.l  V_JPRB(%a5),%a2
         bsr     probe
-        lea     V_EN+PR2(%a5),%a2
+        move.l  V_JPRB(%a5),%a2
+        addq.w  #4,%a2
         bra     probe
 9:      rts
 
@@ -249,10 +285,10 @@ left:   move.b  #0x0D,E_TG(%a2)                 | $894E
         clr.b   E_VX(%a2)
         rts
 
-| $8D3B: for 32 frames of every 256 it takes a step (speed 4 the way it faces)
+| $8D3B: for 32 frames of every 256 (offset by the slot's address) it takes a step (speed 4 the way it faces)
 j_turn:
         move.b  FC(%a5),%d0
-        add.b   #0xC0,%d0
+        add.b   V_JADDR+1(%a5),%d0              | + the slot's NES address ($C0 or $60)
         cmp.b   #0x20,%d0
         bcc.s   9f
         move.b  #0xFC,E_VX(%a2)
@@ -280,8 +316,9 @@ j_pose:
 2:      tst.b   E_VX(%a2)
         bmi.s   3f
         addq.b  #1,%d1
-3:      move.b  %d1,V_JPOSE+1(%a5)
-        clr.b   V_JPOSE(%a5)
+3:      move.l  V_JPP(%a5),%a0
+        move.b  %d1,1(%a0)
+        clr.b   (%a0)
         rts
 
 | $D979 for the arrow at a0: Z set when it hits (|arrow y + 6 - y| < 14, |dx| < 8)
@@ -309,14 +346,15 @@ arrow_hit6:
 | $8DEE: while the jumper walks, the probes that are not out leave from it (y - 18 and y - 2), the way
 | it moves; when it does anything else the first probe goes
 probes_new:
-        lea     V_EN(%a5),%a2
-        lea     V_EN+PR1(%a5),%a1
+        move.l  V_JSLOT(%a5),%a2
+        move.l  V_JPRB(%a5),%a1
         cmp.b   #0x69,E_FL(%a2)
         bne.s   p_remove1
         move.b  E_Y(%a2),%d0
         sub.b   #0x12,%d0
         bsr.s   1f
-        lea     V_EN+PR2(%a5),%a1
+        move.l  V_JPRB(%a5),%a1
+        addq.w  #4,%a1
         move.b  E_Y(%a2),%d0
         subq.b  #2,%d0
 1:      move.b  1(%a1),%d1
@@ -356,13 +394,13 @@ probe:
         bne.s   8f
         bsr     near_pit                        | $DB27
         bne.s   2f
-        lea     V_EN(%a5),%a0
+        move.l  V_JSLOT(%a5),%a0
         move.b  E_FL(%a0),%d0
         and.b   #7,%d0
         cmp.b   #1,%d0
         bne.s   8f
         bsr     wake_flock                      | $8CDC: $91F7, then at Pit
-        lea     V_EN(%a5),%a0
+        move.l  V_JSLOT(%a5),%a0
         move.b  #0x0A,E_TG(%a0)
         move.b  E_X(%a0),%d0
         cmp.b   PX(%a5),%d0
@@ -405,35 +443,44 @@ near_pit:
 8:      moveq   #1,%d0
         rts
 
-| Draw the jumper (save slots 12-14): three rows of 16 x 8 from (y - 17, x - 4)
+| Draw the jumpers (save slots 12-14 and 34-36): three rows of 16 x 8 from (y - 17, x - 4)
 draw_jumper:
+        lea     V_EN(%a5),%a3
         move.w  V_JPOSE(%a5),%d4
+        moveq   #12,%d7
+        bsr.s   1f
+        lea     V_G2(%a5),%a3
+        move.w  V_JPOSE2(%a5),%d4
+        moveq   #34,%d7
+1:      tst.w   %d4
         bmi.s   9f
+        move.w  %d7,V_JSAVE(%a5)
         sub.w   #0x20,%d4
         mulu    #3*80,%d4
         lea     jumper_gfx(%pc),%a4
         add.w   %d4,%a4
-        moveq   #12,%d7
-1:      move.l  %a4,%a0
+2:      move.l  %a4,%a0
         moveq   #0,%d3
-        move.b  V_EN+E_Y(%a5),%d3
+        move.b  E_Y(%a3),%d3
         move.w  %d7,%d1
-        sub.w   #12,%d1
+        sub.w   V_JSAVE(%a5),%d1
         lsl.w   #3,%d1
         add.w   %d1,%d3
         sub.w   #16,%d3
         bsr     nes_row
         moveq   #0,%d0
-        move.b  V_EN+E_X(%a5),%d0
+        move.b  E_X(%a3),%d0
         subq.b  #4,%d0
         moveq   #8,%d6
         move.w  %d7,%d1
-        movem.l %d7/%a4,-(%sp)
+        movem.l %d7/%a3-%a4,-(%sp)
         bsr     draw_sprite
-        movem.l (%sp)+,%d7/%a4
+        movem.l (%sp)+,%d7/%a3-%a4
         lea     80(%a4),%a4
         addq.w  #1,%d7
-        cmp.w   #15,%d7
-        bne.s   1b
+        move.w  V_JSAVE(%a5),%d0
+        addq.w  #3,%d0
+        cmp.w   %d0,%d7
+        bne.s   2b
 9:      rts
         .even

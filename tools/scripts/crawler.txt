@@ -1,0 +1,9 @@
+# The crawler (type $28): from build/w1_crawler.pkl (tools/make_crawler_state.py), one out and three to come;
+# Pit waits, then shoots both ways.
+300 -
+60 B
+40 LEFT
+60 B
+40 RIGHT
+100 B
+100 -

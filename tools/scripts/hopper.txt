@@ -1,0 +1,6 @@
+# The hopper (type $50) in 1-2: from build/w1_hopper.pkl (tools/make_hopper_state.py).
+300 -
+60 B
+40 RIGHT
+60 B
+140 -

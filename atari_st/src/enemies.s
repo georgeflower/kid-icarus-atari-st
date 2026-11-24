@@ -35,7 +35,7 @@ walkers:
         move.l  V_STYPES(%a5),%a0
         move.b  0(%a0,%d0.w),%d0
         lsl.b   #3,%d0
-        cmp.b   #0x18,%d0                       | two-slot type (not done yet): slots 0 and 2
+        cmp.b   #0x18,%d0                       | the pop-up: slots 0 and 2
         bne.s   1f
         move.b  %d0,E_FL(%a2)
         move.b  %d0,16+E_FL(%a2)
@@ -74,6 +74,7 @@ walkers:
         addq.w  #1,%d7
         cmp.w   #4,%d7
         bne.s   6b
+        bsr     popups                          | $9051
         bra     jumper                          | $8C28
 
 | $E08B: samples at (y-7, x+8) and (y-7, x), and the blocks under them
@@ -181,6 +182,7 @@ dying:
         bsr     esamples
         move.w  V_SCROLLED(%a5),%d0
         add.b   %d0,E_Y(%a2)
+dying_noscroll:                                 | (for callers that have taken the samples and scrolled)
         cmp.b   #0xF8,E_Y(%a2)                  | $DF56
         bcc.s   remove
         cmp.b   #0xF8,E_X(%a2)
@@ -392,6 +394,12 @@ pos_step:
 | Draw the walkers (slots 4-11, two pictures each): bottom at (y, x), top at (y-8, top x). They are drawn
 | after Pit, so where they overlap him they cover him (on the NES Pit is in front).
 draw_walkers:
+        lea     V_ESPR(%a5),%a2                 | the pop-ups: 16 x 16 pictures
+        lea     V_EN(%a5),%a4
+        lea     spr16_gfx(%pc),%a1
+        moveq   #4,%d4
+        moveq   #8,%d5
+        bsr     draw_big
         lea     V_ESPR(%a5),%a0
         lea     V_EN(%a5),%a1
         moveq   #4,%d0
@@ -411,7 +419,7 @@ draw_group:
         add.w   %d0,%a4
         moveq   #0,%d0                          | the top picture
         move.b  (%a2),%d0
-        cmp.b   #0xFE,%d0                       | none, or drawn otherwise
+        cmp.b   #0xFD,%d0                       | none, or drawn otherwise ($FD, $FE)
         bcc.s   3f
         moveq   #0,%d3
         move.b  E_Y(%a4),%d3
