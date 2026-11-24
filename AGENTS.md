@@ -129,8 +129,16 @@ damage, a table), read it from the disassembly rather than guessing.
   (7 - health & 7), empty ones `$87`. The ST has no containers yet: one cell under the heart.
 - **Death** (seen on the NES from 1-2, no bottles): about 78 frames after Pit falls out (or his health ends)
   bank 4 shows the "SACRED WORDS" screen with a password of 24 characters (name table rows 20 and 22);
-  START there continues from the same stage's start with health 7 and the hearts kept. The ST restarts the
-  stage at once; the password screen needs bank 4's encoder (not traced yet).
+  START there continues from the same stage's start with health 7 and the hearts kept.
+- **The password** (fixed bank `$C8A1`): `save_slot` (`$C38A`) keeps the 27 bytes from `$0157` (weapons
+  and items, containers `$0170`, health `$0171`: 26 zeros and `$0F` in a new game) at `$600D`, the area at
+  `$6028`, the stage at `$6029`. `$C9A0` packs `$600D-$602A` into 17 bytes at `$6061` (with
+  (`$26` + `$14`) & `$0E` as a random nibble), `$C975` adds them up (low byte last, high nibble into
+  `$606A`), `$C8C6` spreads the 18 bytes into 24 characters of 6 bits (`$6031`, two zero bits after every
+  six, by rotating the whole row through carry), shown through the table at `$CA88` on name table rows 20
+  and 22 from columns 9 and 17. On the ST in `password.s`; checked against the NES's own routine on 20
+  random records (in py65) and the ST's against that (`--defsym PWTEST=1`, a check build that writes one
+  password to `C:\PW.BIN`; `PWSCREEN=1` opens the screen at once).
 - **Doors**: the chamber doors come from a table in the fixed bank at `$F001` (via `$7F56`; entries stage,
   screen, position, door); the game writes `$50` at the position and the door number (`$20-$2F`) one row
   below. Pit goes in when a side sample (`$04D5`/`$04D6`) is `$2x` (`$CD5C`). The stage exit is door `$29`,
@@ -227,6 +235,7 @@ atari_st/src/jumper.s    the jumper (type $68) and its probes
 atari_st/src/flock.s     the flock (type $08) the jumper's probes wake
 atari_st/src/group2.s    the second enemy group: flyer ($40), crawler ($28), hopper ($50), platform ($78), placing
 atari_st/src/popup.s     the pop-up (type $18) and its shot
+atari_st/src/password.s  the "SACRED WORDS" screen and its password
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)
 atari_st/tools/          make_prg.py, make_disk.py, lzpack.py, check_reach.py (from the Zelda port)

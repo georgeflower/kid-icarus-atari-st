@@ -231,6 +231,35 @@ start:
 .endif
         clr.w   V_HEARTS(%a5)
         bsr     new_stage
+.ifdef PWSCREEN
+        bsr     password_screen                 | check build: the death screen at once
+.endif
+.ifdef PWTEST
+        move.w  #PWTEST_STAGE,V_STAGE(%a5)      | check build: one password to C:\PW.BIN, then leave
+        move.w  #PWTEST_RNG,V_RNG(%a5)
+        move.w  #PWTEST_FC,V_FC(%a5)
+        bsr     make_password
+        clr.w   -(%sp)
+        pea     pwtest_name(%pc)
+        move.w  #0x3C,-(%sp)
+        trap    #1
+        addq.l  #8,%sp
+        move.w  %d0,%d7
+        pea     pw_buf(%pc)
+        move.l  #72,-(%sp)
+        move.w  %d7,-(%sp)
+        move.w  #0x40,-(%sp)
+        trap    #1
+        lea     12(%sp),%sp
+        move.w  %d7,-(%sp)
+        move.w  #0x3E,-(%sp)
+        trap    #1
+        addq.l  #4,%sp
+        bra     leave
+pwtest_name:
+        .asciz  "C:\\PW.BIN"
+        .even
+.endif
 .ifdef TEST
 .ifdef TEST_PY0
         move.w  #TEST_PX0,V_PX(%a5)
@@ -269,10 +298,17 @@ frame:
         moveq   #0,%d0
 3:      move.w  %d0,V_STAGE(%a5)
         bra.s   0f
-2:      tst.w   V_PITDEAD(%a5)                  | no health left: start again (no game over yet)
-        bne.s   0f
-        cmp.w   #0xE8,V_PY(%a5)                 | fell off the bottom: start again
+2:      tst.w   V_PITDEAD(%a5)                  | no health left, or fallen off the bottom: the
+        bne.s   4f                              | password screen, then the stage again
+        cmp.w   #0xE8,V_PY(%a5)
         bcs.s   1f
+4:
+.ifndef TEST
+        moveq   #60,%d7                         | a second's pause, then "SACRED WORDS"
+5:      bsr     wait_vbl
+        dbra    %d7,5b
+        bsr     password_screen
+.endif
 0:      bsr     new_stage
         bra     frame
 1:      bsr     show                            | scroll, Pit, status; the new screen address
@@ -531,6 +567,7 @@ pause_text:
 | Text in the game's font, white: a0 = first 16-pixel group (even column), a2 = characters ending in $FF
 draw_text:
         moveq   #0,%d3                          | 0 = left half of the group, 1 = right
+draw_text_d3:
 1:      moveq   #0,%d0
         move.b  (%a2)+,%d0
         cmp.b   #0xFF,%d0
@@ -1232,6 +1269,7 @@ clear_hud:                                      | keeps d4-d7
         .include "flock.s"
         .include "group2.s"
         .include "popup.s"
+        .include "password.s"
 .ifdef TEST
         .include "test.s"
 .endif

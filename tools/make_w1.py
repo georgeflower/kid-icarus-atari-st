@@ -269,7 +269,7 @@ def main():
     spr8 = [sprite8(w1, e[0], e[2] if len(e) > 2 else 0, nes_pal[16 + e[1] * 4:20 + e[1] * 4], base) for e in SPR8]
     hud = [sprite8(w1, t, 0, hud_pal, base) for t in HUD_TILES]
     font = []                                    # background tiles $00-$2F: 0-9, signs, A-Z ($16-$2F)
-    for t in range(0x30):
+    for t in range(0x50):
         tp = w1.tile_pixels(t, 0x1000)
         font.append([sum(0x80 >> x for x in range(8) if tp[y][x]) for y in range(8)])
     if len(base.nes) > 8:
@@ -299,6 +299,8 @@ def main():
          "        .word   S2_ROWS, S2_CAM0",
          "        .long   s3_pal-stage_table, s3_mt-stage_table, s3_gfx-stage_table, s3_coll-stage_table, s3_types-stage_table, s3_jump-stage_table, s3_types2-stage_table, s3_jump2-stage_table",
          "        .word   S3_ROWS, S3_CAM0"]
+    L.append("pw_chars:                       | $CA88: the password's 64 characters as font tiles")
+    L.append("        .byte " + ",".join("%d" % w1.prg[7 * 0x4000 + 0xCA88 - 0xC000 + i] for i in range(64)))
     L.append("fixed_objects:                  | $7B60: per second-group slot 8 x (stage, screen, line, -), $FF ends")
     L.append("        .byte " + ",".join("%d" % w1.b(0x7B60 + i) for i in range(128)))
     L.append("enemy_hearts:                   | hearts left by type, $7E30")
