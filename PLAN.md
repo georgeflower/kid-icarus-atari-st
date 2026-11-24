@@ -43,9 +43,9 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   second jumper; the pop-up (`$18`) and its shot; the random byte. Each has a test against the NES.
 - Done: the bigger enemies' own end (16 x 16 puff, hearts by worth), blinking after a hit (the NES
   cycles colours), the health bar's real tile by health.
-- Next: its larger puff and heart
-  pictures (`$DD9D`; for now the snake's); the other types (`$18`, two slots, bank 2 `$9051`; the flying ones
-  in 1-2; the bonus object `$8434`), the health bar's real look, the score corridor, the chamber doors.
+- Next: the NES's death (the "SACRED WORDS" password screen, bank 4: trace its password encoder), the score
+  corridor between stages, the chamber doors (shops, treasure rooms: their own screens and logic).
+- Speed: crowded screens (the flock diving with four hoppers or platforms) lose one frame in three or four.
 - Later: the NES's death (a fall, the game over and the password screen), score and skill points, bottles,
   sounds.
 - The view moves in two-line steps while the NES camera moves one line a frame; if that shows, eight buffers
