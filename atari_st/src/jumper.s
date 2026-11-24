@@ -214,7 +214,7 @@ j_struck:
         or.b    #3,%d0
         move.b  %d0,E_FL(%a2)
         move.b  #0xFF,E_TG(%a2)
-        rts
+        bra     score_kill                      | $8CD6
 
 | $8D0C: hit for good: as a snake's end (a puff, then a heart), from the timer in the target byte
 j_hit:

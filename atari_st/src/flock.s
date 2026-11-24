@@ -122,7 +122,7 @@ f_move:
         and.b   #0xF8,E_FL(%a2)
         or.b    #3,E_FL(%a2)
         move.b  #0xFF,E_TG(%a2)
-        rts
+        bra     score_kill                      | $92B4
 2:      move.b  INV(%a5),-(%sp)                 | $DA41: touching Pit ends its frame
         move.b  HEALTH(%a5),-(%sp)
         bsr     touch_pit

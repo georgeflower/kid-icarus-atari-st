@@ -46,7 +46,8 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Done: Pit's death leads, after a second, to the "SACRED WORDS" screen with the NES's password for the
   record (no items yet); fire or Return goes back to the stage's start.
 - Done: the menu (START, CONTINUE) before the game.
-- Next: the title picture; where the NES takes a password in (not on the menu: to find), the score corridor between stages, the
+- Done: score and skill as on the NES (kills, hearts, arrows, hurts), compared in every test.
+- Next: the score corridor (bank 6: Pit walks through, the tally to `total_skill`); the title picture; where the NES takes a password in (not on the menu: to find), the score corridor between stages, the
   chamber doors (shops, treasure rooms: their own screens and logic), items in the record.
 - Speed: crowded screens (the flock diving with four hoppers or platforms) lose one frame in three or four.
 - Later: the NES's death (a fall, the game over and the password screen), score and skill points, bottles,

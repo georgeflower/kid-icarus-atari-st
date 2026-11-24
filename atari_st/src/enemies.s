@@ -124,7 +124,7 @@ walker:
         or.b    #2,%d0
         move.b  %d0,E_FL(%a2)
         move.b  #0xFF,E_TG(%a2)
-        rts
+        bra     score_kill                      | $8FC9
 2:      bsr     touch_pit                       | $DA41
         bsr     walk_ai                         | $9017
         bsr     move_obj                        | $DBF8
@@ -280,16 +280,30 @@ heart_taken:
 8:      moveq   #1,%d0
         rts
 
-| the heart is taken: d1 hearts more (999 at most), and the enemy goes
+| the heart is taken (worth d1, $DE04): hearts get 1, 5 or 10 ($DE79: under 3, 3-4, 5 and over), skill
+| the points of the worth ($E328), unless the hearts reach 999 then (held there); the enemy goes
 add_hearts:
         bsr     remove
         and.w   #0xFF,%d1
-        add.w   V_HEARTS(%a5),%d1
-        cmp.w   #999,%d1
-        bls.s   7f
-        move.w  #999,%d1
-7:      move.w  %d1,V_HEARTS(%a5)
+        move.w  %d1,-(%sp)
+        moveq   #1,%d0
+        cmp.b   #3,%d1
+        bcs.s   1f
+        moveq   #5,%d0
+        cmp.b   #5,%d1
+        bcs.s   1f
+        moveq   #10,%d0
+1:      add.w   V_HEARTS(%a5),%d0
+        move.w  %d0,V_HEARTS(%a5)
+        move.w  (%sp)+,%d1
+        cmp.w   #999,%d0
+        bcs.s   2f
+        move.w  #999,V_HEARTS(%a5)
         rts
+2:      move.b  %d1,%d0
+        bsr     points
+        lea     V_SKILL(%a5),%a0
+        bra     add3
 
 | $D994 for the arrow at a0 against the enemy at a2: Z set when it hits (|dy| < 12, |dx| < 8, with the
 | NES's one-off absolute value)
@@ -343,6 +357,7 @@ touch_pit:
         addq.b  #4,E_X(%a2)
 6:      clr.b   E_VX(%a2)
         move.b  #0x7F,INV(%a5)
+        bsr     skill_hurt                      | $DA99
         moveq   #0,%d0                          | $DB4E
         move.b  E_FL(%a2),%d0
         lsr.b   #3,%d0

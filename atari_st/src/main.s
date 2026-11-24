@@ -120,10 +120,12 @@ V_HUDHP         = 560                   | .w  health shown in the status
 V_MSEL          = 562                   | .w  the menu's line: 0 START, 1 CONTINUE
 V_MPREV         = 564                   | .w  up/down held last frame in the menu
 V_CSTAGE        = 566                   | .w  the CONTINUE slot's stage (the last begun)
-V_SIZE          = 568
+V_SCORE         = 568                   | 3 bytes, low first ($0131)
+V_SKILL         = 571                   | 3 bytes ($0134)
+V_SIZE          = 574
 SAVESIZE        = 4*SLOTS*SLOT
 .ifdef TEST
-TESTSIZE        = TEST_FRAMES*68                | as REC in test.s
+TESTSIZE        = TEST_FRAMES*74                | as REC in test.s
 .else
 TESTSIZE        = 0
 .endif
@@ -1299,6 +1301,7 @@ clear_hud:                                      | keeps d4-d7
         .include "group2.s"
         .include "popup.s"
         .include "password.s"
+        .include "score.s"
 .ifdef TEST
         .include "test.s"
 .endif

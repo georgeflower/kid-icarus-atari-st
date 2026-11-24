@@ -45,7 +45,7 @@ popup:
         and.b   #0xF8,E_FL(%a2)
         or.b    #2,E_FL(%a2)
         move.b  #0xFF,E_TG(%a2)
-        rts
+        bra     score_kill                      | $9115
 2:      addq.b  #1,6(%a2)                       | $90F0, $911B
         move.b  6(%a2),%d0
         cmp.b   #0x7F,%d0
@@ -190,6 +190,7 @@ shot_touch:
         addq.b  #4,PX(%a5)
         subq.b  #4,3(%a2)
         move.b  #0x7F,INV(%a5)
+        bsr     skill_hurt
         lea     enemy_damage(%pc),%a0
         move.b  14(%a0),%d0                     | type $70
         sub.b   %d0,HEALTH(%a5)

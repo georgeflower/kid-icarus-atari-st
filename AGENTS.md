@@ -143,6 +143,16 @@ damage, a table), read it from the disassembly rather than guessing.
   sprite tile 9 at x 80 beside the line, moved by SELECT (up and down do nothing); START picks. CONTINUE
   with nothing saved starts World 1. On the ST (`menu` in `password.s`) up/down move it, fire, Space or
   Return pick, Q leaves; CONTINUE goes back to the last stage begun. The title picture is not done.
+- **Score and skill** (`score` `$0131`, `skill` `$0134`, 3 bytes, low first; held at 9,999,999): an enemy
+  ended adds the points of its hearts' worth (`$7E30[type]` through `$E2E5`: under 3 -> 100, 3-4 -> 300,
+  5-15 -> 500, 16-31 -> 1000, 32-63 -> 2000, 64-127 -> 4000, 128+ -> 8000) to both (`$E319`, `$E328`); a
+  heart taken (`$DE04`) gives 1, 5 or 10 hearts (`$DE79`: worth under 3, 3-4, 5+) and its worth's points to
+  skill; each arrow costs 10 skill (`$D3EC`), each hurt 300 (`$DA99`), not below 0 (`$E36F`). The score
+  corridor and the end of a world use them (`total_score` `$0144`, `total_skill` `$0147`). On the ST in
+  `score.s`; the tests compare both.
+- **The score corridor** (seen from 1-1's exit): bank 6 sets it up; Pit walks right by himself at line 154,
+  1 pixel a frame, from x 17 to 255, and bank 6's tally (`$9307`, thresholds at `$EAA8`) adds 100s to
+  `total_skill` on the way (300 at the end of a 1-1 without kills). Not done on the ST yet.
 - **Doors**: the chamber doors come from a table in the fixed bank at `$F001` (via `$7F56`; entries stage,
   screen, position, door); the game writes `$50` at the position and the door number (`$20-$2F`) one row
   below. Pit goes in when a side sample (`$04D5`/`$04D6`) is `$2x` (`$CD5C`). The stage exit is door `$29`,
@@ -239,7 +249,8 @@ atari_st/src/jumper.s    the jumper (type $68) and its probes
 atari_st/src/flock.s     the flock (type $08) the jumper's probes wake
 atari_st/src/group2.s    the second enemy group: flyer ($40), crawler ($28), hopper ($50), platform ($78), placing
 atari_st/src/popup.s     the pop-up (type $18) and its shot
-atari_st/src/password.s  the "SACRED WORDS" screen and its password
+atari_st/src/password.s  the "SACRED WORDS" screen and its password, the menu
+atari_st/src/score.s     score and skill
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)
 atari_st/tools/          make_prg.py, make_disk.py, lzpack.py, check_reach.py (from the Zelda port)

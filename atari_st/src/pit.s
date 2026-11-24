@@ -171,6 +171,7 @@ shoot:
         subq.b  #8,%d2
         move.b  %d2,(%a0)
         move.b  #0x10,2(%a0)                    | range: 16 frames ($7F with the sacred bow, later)
+        bra     skill_arrow                     | each arrow costs 10 skill
 9:      rts
 
 | $D698/$D6A3: each arrow: gone past the edge, out of range or into a block; else it moves 3 pixels

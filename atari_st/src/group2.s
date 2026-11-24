@@ -146,7 +146,7 @@ g_move:
 3:      and.b   #0xF8,E_FL(%a2)                 | none left: state 3, timer $FF
         or.b    #3,E_FL(%a2)
         move.b  #0xFF,E_TG(%a2)
-        rts
+        bra     score_kill                      | $8569
 2:      bsr     touch_pit                       | $DA41
         bsr     move_obj                        | $DBF8
         moveq   #0,%d0
@@ -258,7 +258,7 @@ crawler:
 7:      and.b   #0xF8,E_FL(%a2)                 | none left: state 2 (the end), timer $FF
         or.b    #2,E_FL(%a2)
         move.b  #0xFF,E_TG(%a2)
-        rts
+        bra     score_kill                      | $8AB7
 6:      bsr     touch_pit                       | $DA41
         bsr     c_ai                            | $8AD7
         bsr     move_obj                        | $DBF8
@@ -366,7 +366,7 @@ hopper:
 9:      rts
 3:      addq.b  #1,E_FL(%a2)                    | none left: state 2 (the end), timer $FF
         move.b  #0xFF,E_TG(%a2)
-        rts
+        bra     score_kill                      | $8788
 2:      bsr     touch_pit                       | $DA41
         bsr.s   h_hop                           | $87D8
         move.b  E_VY(%a2),%d0                   | $DC12, $DC01: move by the speeds as they are
