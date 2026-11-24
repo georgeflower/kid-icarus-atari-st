@@ -116,7 +116,8 @@ V_SJUMP2        = 548                   | .l  the second group's jumper places p
 V_JADDR         = 552                   | .w  the jumper being run: its slot's NES address
 V_SHOT          = 554                   | the pop-up's shot, as $07F0: y, flags, direction, x
 V_SHOTPIC       = 558                   | .w  its picture in spr8_gfx, -1 none
-V_SIZE          = 560
+V_HUDHP         = 560                   | .w  health shown in the status
+V_SIZE          = 562
 SAVESIZE        = 4*SLOTS*SLOT
 .ifdef TEST
 TESTSIZE        = TEST_FRAMES*68                | as REC in test.s
@@ -651,6 +652,7 @@ new_stage:
         clr.w   V_INV(%a5)
         move.w  #7,V_HEALTH(%a5)
         clr.w   V_HUDVAL(%a5)
+        move.w  #-1,V_HUDHP(%a5)
         clr.w   V_SCROLLED(%a5)
         clr.w   V_PITDEAD(%a5)
         lea     V_ESPR(%a5),%a0
@@ -842,9 +844,14 @@ show:
 5:      bsr     wait_beam                       | same buffer: the sprites move on the screen being shown,
         move.w  V_K(%a5),%d0                    | so only once the beam has left the picture
         bsr     restore_sprites
-        move.w  V_HEARTS(%a5),%d0               | hearts changed: the status again
+        move.w  V_HEARTS(%a5),%d0               | hearts or health changed: the status again
         cmp.w   V_HUDVAL(%a5),%d0
+        bne.s   7f
+        moveq   #0,%d0
+        move.b  V_HEALTH+1(%a5),%d0
+        cmp.w   V_HUDHP(%a5),%d0
         beq.s   6f
+7:
         move.w  V_K(%a5),%d1
         move.w  V_DISP(%a5),%d0
         bsr     window
@@ -1171,8 +1178,18 @@ draw_hud:
         mulu    #80,%d7
         lea     0(%a1,%d7.w),%a3
         bsr.s   hud_pair
-        lea     (8*LINE-8)(%a0),%a0             | the health box under the heart
-        lea     HUD_BOX*80(%a1),%a2
+        lea     (8*LINE-8)(%a0),%a0             | the health bar under the heart ($EDAC): with no extra
+        moveq   #0,%d0                          | containers yet one cell of 8, health above 7 kept at 7;
+        move.b  V_HEALTH+1(%a5),%d0             | the cell's tile is $80 full to $87 empty
+        move.w  %d0,V_HUDHP(%a5)
+        cmp.b   #7,%d0
+        bls.s   1f
+        moveq   #7,%d0
+1:      not.b   %d0
+        and.w   #7,%d0
+        add.w   #HUD_BOX,%d0
+        mulu    #80,%d0
+        lea     0(%a1,%d0.w),%a2
         lea     hud_blank(%pc),%a3
         bra     hud_pair
 

@@ -200,6 +200,13 @@ draw_big:
         moveq   #0,%d7
 1:      cmp.b   #0xFE,(%a2)
         bne.s   2f
+        cmp.w   #16,%d5                         | the second group: after a hit it flashes ($DD16; the NES
+        bne.s   3f                              | cycles its palette, the ST blinks every 2 frames)
+        tst.b   8(%a4)
+        beq.s   3f
+        btst    #1,8(%a4)
+        bne.s   2f
+3:
         moveq   #0,%d0
         move.b  1(%a2),%d0
         mulu    #160,%d0

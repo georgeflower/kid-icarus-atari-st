@@ -120,6 +120,13 @@ damage, a table), read it from the disassembly rather than guessing.
   at 541 the NES itself lags a frame (too much to do), which the ST does not copy.
   Note: `$FD` counts 239 to 0 within a screen and `$1A` counts the screens, so the camera in lines is
   `$1A * 240 + $FD`; on the ST, `$FD` is `V_CAM` mod 240.
+- **Ends of enemies**: the snakes and the flock end as `$DEEA` (an 8 x 16 puff, a small heart worth 1); the
+  others as `$DD9D` (a 16 x 16 puff, poses `$32`/`$31`/`$30`, then a heart by `$7E30[type]`: under 3
+  small, 3-4 middle, 5 and over big; 0 none). After a hit the jumper and the second group flash (`$DD16`,
+  palette cycling); the ST blinks them every 2 frames instead (no memory for recoloured pictures).
+- **The health bar** (`$EDAC`): `health_bars` (`$AA`) extra containers + 1 cells of 8 health each (5 at
+  most), at (24, 24); health above the cells is cut back; full cells are tile `$80`, the last one `$80` +
+  (7 - health & 7), empty ones `$87`. The ST has no containers yet: one cell under the heart.
 - **Doors**: the chamber doors come from a table in the fixed bank at `$F001` (via `$7F56`; entries stage,
   screen, position, door); the game writes `$50` at the position and the door number (`$20-$2F`) one row
   below. Pit goes in when a side sample (`$04D5`/`$04D6`) is `$2x` (`$CD5C`). The stage exit is door `$29`,

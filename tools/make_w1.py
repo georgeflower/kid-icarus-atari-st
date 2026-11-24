@@ -29,7 +29,7 @@ POSES = list(range(0x20))      # $10-$1F: the same poses while shooting
 DUCK = 0x20                     # pose number of the duck picture in pit_frames
 ARROWS = [(0x4C, 0x00), (0x3C, 0x40), (0x3C, 0x00)]   # up, right, left ($D748: tile, attributes)
 HUD_PAL = 1                     # sprite palette of the hearts counter
-HUD_TILES = [0x60 + i for i in range(10)] + [0x27, 0x80]   # digits, the heart, the health box
+HUD_TILES = [0x60 + i for i in range(10)] + [0x27] + [0x80 + i for i in range(8)]   # digits, heart, health $80-$87
 SPR8 = [(0x8C, 2), (0x8D, 2), (0x8A, 2), (0x8B, 2),        # the walker (Shemum): bottom, top
         (0x4A, 2), (0x5A, 2), (0x4B, 2),                    # an enemy's end ($DEEA)
         (0x27, 1), (0x5F, 1),                               # the heart it leaves
@@ -259,6 +259,13 @@ def main():
                   [(0xEB, 0, 0, 0), (0xEC, 0, 8, 0), (0xED, 0, 0, 8), (0xEE, 0, 8, 8)],
                   [(0xEC, 0x40, 0, 0), (0xEB, 0x40, 8, 0), (0xEE, 0x40, 0, 8), (0xED, 0x40, 8, 8)]):
         spr16.append(compose(w1, parts, 16, p3, base))
+    p1 = nes_pal[20:24]
+    for t, a in ((0x4A, 0), (0x5A, 0x40), (0x4B, 0)):     # $DD9D's end: puff poses $32, $31, $30: 15-17
+        spr16.append(compose(w1, [(t, a, 0, 0), (t, a, 8, 0), (t, a, 0, 8), (t, a, 8, 8)], 16, p1, base))
+    for parts in ([(0x27, 0, 4, 4)],                                  # its hearts ($C667 0, 1, $1A): 18-20
+                  [(0x94, 0, 4, 0), (0xAE, 0, 4, 8)],
+                  [(0x92, 0, 1, 0), (0x94, 0, 7, 0), (0x93, 0, 1, 8), (0xAE, 0, 7, 8)]):
+        spr16.append(compose(w1, parts, 16, p1, base))
     spr8 = [sprite8(w1, e[0], e[2] if len(e) > 2 else 0, nes_pal[16 + e[1] * 4:20 + e[1] * 4], base) for e in SPR8]
     hud = [sprite8(w1, t, 0, hud_pal, base) for t in HUD_TILES]
     font = []                                    # background tiles $00-$2F: 0-9, signs, A-Z ($16-$2F)

@@ -184,13 +184,19 @@ dying:
         add.b   %d0,E_Y(%a2)
 dying_noscroll:                                 | (for callers that have taken the samples and scrolled)
         cmp.b   #0xF8,E_Y(%a2)                  | $DF56
-        bcc.s   remove
+        bcc     remove
         cmp.b   #0xF8,E_X(%a2)
-        bcc.s   remove
+        bcc     remove
         move.b  E_TG(%a2),%d0
-        beq.s   remove
+        beq     remove
         subq.b  #1,E_TG(%a2)
-        move.b  E_X(%a2),%d1
+        move.b  E_FL(%a2),%d1                   | the snakes and the flock end as $DEEA, the others as $DD9D
+        and.b   #0xF8,%d1
+        cmp.b   #0x10,%d1
+        beq.s   10f
+        cmp.b   #0x08,%d1
+        bne     big_end
+10:     move.b  E_X(%a2),%d1
         move.b  %d1,2(%a3)
         move.b  %d1,3(%a3)
         moveq   #4,%d1                          | $4A
@@ -205,37 +211,84 @@ dying_noscroll:                                 | (for callers that have taken t
 1:      move.b  %d1,(%a3)
         move.b  %d1,1(%a3)
         rts
-2:      move.b  PY(%a5),%d0                     | the heart: Pit takes it ($D99B with Pit)
-        sub.b   E_Y(%a2),%d0
-        bcc.s   3f
-        not.b   %d0
-3:      cmp.b   #0x0C,%d0
-        bcc.s   5f
-        move.b  PX(%a5),%d0
-        sub.b   E_X(%a2),%d0
-        bcc.s   4f
-        not.b   %d0
-4:      cmp.b   #8,%d0
-        bcc.s   5f
-        moveq   #1,%d1                          | $DF49: a small heart, one; $DD9D's types: $7E30
-        moveq   #0,%d0
+2:      bsr     heart_taken
+        bne.s   5f
+        moveq   #1,%d1                          | $DF49: a small heart, one
+        bra     add_hearts
+5:      move.b  #7,(%a3)                        | $27 over $5F
+        move.b  #8,1(%a3)
+        rts
+
+| $DD9D: a 16 x 16 puff for 24 frames, then a heart by the type's worth ($7E30: under 3 small, 3-4
+| middle, 5 and over big; 0: none, it goes at once)
+big_end:
+        move.b  #0xFE,(%a3)
+        move.b  E_X(%a2),%d1
+        subq.b  #4,%d1
+        move.b  %d1,2(%a3)
+        moveq   #15,%d1                         | pose $32
+        cmp.b   #0xF8,%d0
+        bcc.s   1f
+        moveq   #16,%d1                         | $31
+        cmp.b   #0xF0,%d0
+        bcc.s   1f
+        moveq   #17,%d1                         | $30
+        cmp.b   #0xE8,%d0
+        bcs.s   2f
+1:      move.b  %d1,1(%a3)
+        rts
+2:      moveq   #0,%d0
         move.b  E_FL(%a2),%d0
         lsr.b   #3,%d0
-        cmp.b   #2,%d0                          | the snakes ($DEEA) and the flock: one
-        beq.s   6f
-        cmp.b   #1,%d0
-        beq.s   6f
         lea     enemy_hearts(%pc),%a0
         move.b  0(%a0,%d0.w),%d1
-6:      bsr     remove
+        bne.s   3f
+        clr.b   E_TG(%a2)                       | worth nothing: gone next frame
+        move.w  #0xFFFF,(%a3)
+        rts
+3:      moveq   #18,%d0
+        cmp.b   #3,%d1
+        bcs.s   4f
+        moveq   #19,%d0
+        cmp.b   #5,%d1
+        bcs.s   4f
+        moveq   #20,%d0
+4:      move.b  %d0,1(%a3)
+        move.w  %d1,-(%sp)
+        bsr.s   heart_taken
+        movem.w (%sp)+,%d1                      | (keeps the flags)
+        bne.s   9f
+        bra.s   add_hearts
+9:      rts
+
+| $D99B with Pit: Z set when he touches the heart (|dy| < 12, |dx| < 8)
+heart_taken:
+        move.b  PY(%a5),%d0
+        sub.b   E_Y(%a2),%d0
+        bcc.s   1f
+        not.b   %d0
+1:      cmp.b   #0x0C,%d0
+        bcc.s   8f
+        move.b  PX(%a5),%d0
+        sub.b   E_X(%a2),%d0
+        bcc.s   2f
+        not.b   %d0
+2:      cmp.b   #8,%d0
+        bcc.s   8f
+        moveq   #0,%d0
+        rts
+8:      moveq   #1,%d0
+        rts
+
+| the heart is taken: d1 hearts more (999 at most), and the enemy goes
+add_hearts:
+        bsr     remove
+        and.w   #0xFF,%d1
         add.w   V_HEARTS(%a5),%d1
         cmp.w   #999,%d1
         bls.s   7f
         move.w  #999,%d1
 7:      move.w  %d1,V_HEARTS(%a5)
-        rts
-5:      move.b  #7,(%a3)                        | $27 over $5F
-        move.b  #8,1(%a3)
         rts
 
 | $D994 for the arrow at a0 against the enemy at a2: Z set when it hits (|dy| < 12, |dx| < 8, with the

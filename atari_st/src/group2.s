@@ -50,9 +50,11 @@ group2:
         move.w  %d7,%d0
         lsl.w   #2,%d0
         add.w   %d0,%a3
-        move.w  #0xFFFF,(%a3)                   | nothing to draw unless set below
         move.b  E_FL(%a2),%d0
         and.b   #0xF8,%d0
+        cmp.b   #0x68,%d0                       | the jumper (run above) keeps its pictures
+        beq.s   2f
+        move.w  #0xFFFF,(%a3)                   | nothing to draw unless set below
         cmp.b   #0x40,%d0
         bne.s   3f
         bsr.s   flyer40

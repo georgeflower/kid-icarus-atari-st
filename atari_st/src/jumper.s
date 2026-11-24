@@ -78,12 +78,14 @@ jumper:
         lea     V_EN+24(%a5),%a1
         lea     V_JPOSE(%a5),%a2
         move.w  #0xC0,V_JADDR(%a5)
+        lea     V_ESPR(%a5),%a3                 | its pictures at its end
         bra.s   run_jumper
 jumper2:
         lea     V_G2(%a5),%a0
         lea     V_G2+24(%a5),%a1
         lea     V_JPOSE2(%a5),%a2
         move.w  #0x60,V_JADDR(%a5)
+        lea     V_G2PIC(%a5),%a3
 run_jumper:
         move.l  %a0,V_JSLOT(%a5)
         move.l  %a1,V_JPRB(%a5)
@@ -454,7 +456,11 @@ draw_jumper:
         moveq   #34,%d7
 1:      tst.w   %d4
         bmi.s   9f
-        move.w  %d7,V_JSAVE(%a5)
+        tst.b   J_FL(%a3)                       | flashing after a hit: blinks every 2 frames
+        beq.s   3f
+        btst    #1,J_FL(%a3)
+        bne.s   9f
+3:      move.w  %d7,V_JSAVE(%a5)
         sub.w   #0x20,%d4
         mulu    #3*80,%d4
         lea     jumper_gfx(%pc),%a4
