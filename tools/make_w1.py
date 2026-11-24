@@ -196,6 +196,12 @@ for pose in range(8):
 FLOCK_PICS = [[(0x78, 0, 0, 0), (0x79, 0, 2, 8)], [(0x78, 0x40, 2, 0), (0x79, 0x40, 0, 8)]]
 
 
+# The score corridor's background tiles (index used by corridor.s's layout): bricks in palette 0, the
+# doorways at both ends in palette 2
+CORRIDOR_TILES = [(0x4E, 0), (0x4F, 0), (0x8F, 2), (0x90, 2), (0x91, 2), (0x92, 2), (0x93, 2), (0x95, 2),
+                  (0x6D, 2), (0x6E, 2)]
+
+
 def words(L, label, pictures, comment=""):
     L.append(label + ":" + ("          | " + comment if comment else ""))
     for lines in pictures:
@@ -343,7 +349,18 @@ def main():
             stage_gfx.append(out)
         if len(gfx) > 255:
             raise SystemExit("stage %d: more than 255 different blocks: %d" % (n, len(gfx)))
+        if stage == 0:                          # the score corridor's tiles, in 1-1's colours
+            corr = []
+            for t, sub in CORRIDOR_TILES:
+                tp = w1.tile_pixels(t)
+                for ly in range(8):
+                    px = [pal.index(spal[sub * 4 + c]) if c else 0 for c in tp[ly]] + [0] * 8
+                    corr.append([v >> 8 for v in planar16(px)[1]])
         st_pal = [st_colour(c) for c in pal.nes] + [0] * (16 - len(pal.nes))
+        if stage == 0:                          # near the code (in reach): before the font
+            at = next(i for i, ln in enumerate(L) if ln.startswith("font_gfx:"))
+            L[at:at] = (["corr_tiles:                     | the score corridor's tiles: 8 lines of 4 plane bytes"]
+                        + ["        .byte " + ",".join("0x%02X" % b for b in ln) for ln in corr])
         cam0 = len(rows) * 16 - 240 - 2         # as at 1-1's start: FD = $EE, the bottom screen 2 lines down
         L.append("S%d_ROWS = %d" % (n, len(rows)))
         L.append("S%d_CAM0 = %d" % (n, cam0))

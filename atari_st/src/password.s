@@ -15,7 +15,8 @@ make_password:
 1:      clr.b   (%a0)+
         dbra    %d0,1b
         lea     pw_buf(%pc),%a0
-        move.b  #0x0F,PW_REC+26(%a0)            | the record
+        move.b  V_BARS+1(%a5),PW_REC+25(%a0)    | the record: containers ($0170), health ($0171)
+        move.b  #0x0F,PW_REC+26(%a0)
         move.b  #2,PW_REC+27(%a0)
         move.b  V_STAGE+1(%a5),PW_REC+28(%a0)
         lea     PW_REC(%a0),%a1                 | $C9A0: pack

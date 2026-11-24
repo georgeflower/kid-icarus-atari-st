@@ -30,7 +30,7 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   script matches the NES frame by frame (see AGENTS.md), no frame lost after the first.
 - Done (`KID006.ST`): stages 1-2 and 1-3 with their own colours, the chamber doors drawn in the map (from the
   table at `$F001`), and the exit at the top of each stage (door `$29`) leading to the next one (1-3 goes back
-  to 1-1 for now; the NES's score corridor between stages is not there yet). Every test script matches.
+  to 1-1 for now). Every test script matches.
 - Done: the jumper (type `$68`): placing, waiting, walking, leaping, its probes, arrows, its end and hearts;
   matches the NES frame by frame up to where the objects it wakes take part.
 - Done: the flock (type `$08`), checked against the NES for 540 frames (`flock.txt`).
@@ -47,7 +47,11 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   record (no items yet); fire or Return goes back to the stage's start.
 - Done: the menu (START, CONTINUE) before the game.
 - Done: score and skill as on the NES (kills, hearts, arrows, hurts), compared in every test.
-- Next: the score corridor (bank 6: Pit walks through, the tally to `total_skill`); the title picture; where the NES takes a password in (not on the menu: to find), the score corridor between stages, the
+- Done: the score corridor between stages: Pit walks through, the tally counts the score into the total,
+  skill into its total, and the health containers follow (stored; the bar still shows one cell). Pit's
+  path and the numbers match the NES frame by frame. Missing there: the 80-frame status picture when a
+  container is gained, sounds.
+- Next: the title picture; where the NES takes a password in (not on the menu: to find), the
   chamber doors (shops, treasure rooms: their own screens and logic), items in the record.
 - Speed: crowded screens (the flock diving with four hoppers or platforms) lose one frame in three or four.
 - Later: the NES's death (a fall, the game over and the password screen), score and skill points, bottles,

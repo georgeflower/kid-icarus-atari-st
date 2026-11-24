@@ -150,9 +150,18 @@ damage, a table), read it from the disassembly rather than guessing.
   skill; each arrow costs 10 skill (`$D3EC`), each hurt 300 (`$DA99`), not below 0 (`$E36F`). The score
   corridor and the end of a world use them (`total_score` `$0144`, `total_skill` `$0147`). On the ST in
   `score.s`; the tests compare both.
-- **The score corridor** (seen from 1-1's exit): bank 6 sets it up; Pit walks right by himself at line 154,
-  1 pixel a frame, from x 17 to 255, and bank 6's tally (`$9307`, thresholds at `$EAA8`) adds 100s to
-  `total_skill` on the way (300 at the end of a 1-1 without kills). Not done on the ST yet.
+- **The score corridor** (bank 6 `$9183`, state in `$0724`): set up by `$91B7` with Pit on the ground at
+  (144, 8) and the frame counter running on (it stops during the 8 black frames); Pit walks with his own
+  movement (`$16` = right) and drops off the doorway step. At x 128 (`$91DD`) a frame without moving, then
+  he stands with up held (A pressed when `$14 & 31` is 0) while the tally runs (`$91E8`, `$9307`: steps in
+  `$0760`/`$0761`, the chunk `$0766` of `$EAA8`): the score goes into `total_score` 100 a frame, then 10,
+  then 1 (`$9360`, numbers redrawn by `$9411` on NT rows 7 and 8, 7 digits from column 17); then
+  `$921F` moves skill into `total_skill` at once and works out the containers (`$0767`: 20,000, 50,000,
+  100,000, 200,000 of `total_score`); if they grow, `$04E2` = `$0D` runs an 80-frame picture (bank 6
+  `$96xx`), then `health_bars` takes them. At x `$F8` (`$91AA`) Pit is put at 255 and a frame later the next
+  stage starts. The words are background tiles on name table 2, rows 7-8. On the ST in `corridor.s`; a
+  check build (`--defsym CORRTEST=1 --defsym FCSET=254`, a score of 12,345 set) writes Pit's y, x and the
+  low bytes of score and total to `C:\CORR.BIN`, which matched the NES for all 464 frames.
 - **Doors**: the chamber doors come from a table in the fixed bank at `$F001` (via `$7F56`; entries stage,
   screen, position, door); the game writes `$50` at the position and the door number (`$20-$2F`) one row
   below. Pit goes in when a side sample (`$04D5`/`$04D6`) is `$2x` (`$CD5C`). The stage exit is door `$29`,
@@ -251,6 +260,7 @@ atari_st/src/group2.s    the second enemy group: flyer ($40), crawler ($28), hop
 atari_st/src/popup.s     the pop-up (type $18) and its shot
 atari_st/src/password.s  the "SACRED WORDS" screen and its password, the menu
 atari_st/src/score.s     score and skill
+atari_st/src/corridor.s  the score corridor between stages and its tally
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)
 atari_st/tools/          make_prg.py, make_disk.py, lzpack.py, check_reach.py (from the Zelda port)

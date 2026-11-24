@@ -122,12 +122,29 @@ V_MPREV         = 564                   | .w  up/down held last frame in the men
 V_CSTAGE        = 566                   | .w  the CONTINUE slot's stage (the last begun)
 V_SCORE         = 568                   | 3 bytes, low first ($0131)
 V_SKILL         = 571                   | 3 bytes ($0134)
-V_SIZE          = 574
+V_TSCORE        = 574                   | 3 bytes: total_score ($0144)
+V_TSKILL        = 577                   | 3 bytes: total_skill ($0147)
+V_BARS          = 580                   | .w  health containers ($AA)
+V_CCAM          = 582                   | .w  the corridor: the camera before it
+V_CTEST         = 586                   | .w  the corridor check build's frames
+V_CS            = 588                   | .b  the corridor's state ($0724)
+V_CT            = 589                   | .b  the tally's next step ($0760)
+V_C61           = 590                   | .b  the step running ($0761)
+V_C62           = 591                   | .b  ($0762)
+V_C63           = 592                   | .b  ($0763)
+V_C66           = 593                   | .b  the chunk ($0766)
+V_C67           = 594                   | .b  the containers worked out ($0767)
+V_CWAIT         = 595                   | .b  the status picture's frames ($04E2)
+V_SIZE          = 596
 SAVESIZE        = 4*SLOTS*SLOT
 .ifdef TEST
 TESTSIZE        = TEST_FRAMES*74                | as REC in test.s
 .else
+.ifdef CORRTEST
+TESTSIZE        = 4096
+.else
 TESTSIZE        = 0
+.endif
 .endif
 
         .section .text.boot,"ax"
@@ -239,6 +256,8 @@ start:
 .ifndef TEST
 .ifndef START_STAGE
 .ifndef START_EXIT
+.ifndef CORRTEST
+.ifndef PWSCREEN
         bsr     new_stage                       | (the screen and colours set up)
         bsr     start_menu
         tst.w   %d0
@@ -246,9 +265,45 @@ start:
 .endif
 .endif
 .endif
+.endif
+.endif
         bsr     new_stage
 .ifdef PWSCREEN
         bsr     password_screen                 | check build: the death screen at once
+.endif
+.ifdef CORRTEST
+        move.l  #0x39300000,V_SCORE(%a5)        | check build: score 12345, total 49900, skill 777
+        move.w  #0xECC2,V_TSCORE(%a5)
+        clr.b   V_TSCORE+2(%a5)
+        move.b  #0x09,V_SKILL(%a5)
+        move.b  #0x03,V_SKILL+1(%a5)
+        move.l  V_TESTP(%a5),-(%sp)             | check build: the corridor at once, Pit's path to C:\CORR.BIN
+        bsr     corridor
+        move.l  (%sp)+,%a0
+        move.l  V_TESTP(%a5),%d0
+        sub.l   %a0,%d0
+        movem.l %d0/%a0,-(%sp)
+        clr.w   -(%sp)
+        pea     corrtest_name(%pc)
+        move.w  #0x3C,-(%sp)
+        trap    #1
+        addq.l  #8,%sp
+        move.w  %d0,%d7
+        movem.l (%sp)+,%d0/%a0
+        move.l  %a0,-(%sp)
+        move.l  %d0,-(%sp)
+        move.w  %d7,-(%sp)
+        move.w  #0x40,-(%sp)
+        trap    #1
+        lea     12(%sp),%sp
+        move.w  %d7,-(%sp)
+        move.w  #0x3E,-(%sp)
+        trap    #1
+        addq.l  #4,%sp
+        bra     leave
+corrtest_name:
+        .asciz  "C:\\CORR.BIN"
+        .even
 .endif
 .ifdef PWTEST
         move.w  #PWTEST_STAGE,V_STAGE(%a5)      | check build: one password to C:\PW.BIN, then leave
@@ -305,8 +360,11 @@ frame:
         bsr     walkers
         bsr     group2                          | $862A
         bsr     shot                            | $9175
-        tst.w   V_NEXT(%a5)                     | through the exit door: the next stage (after 1-3, 1-1 again)
-        beq.s   2f
+        tst.w   V_NEXT(%a5)                     | through the exit door: the score corridor, then the next
+        beq.s   2f                              | stage (after 1-3, 1-1 again)
+.ifndef TEST
+        bsr     corridor
+.endif
         move.w  V_STAGE(%a5),%d0
         addq.w  #1,%d0
         cmp.w   #3,%d0
@@ -1302,6 +1360,7 @@ clear_hud:                                      | keeps d4-d7
         .include "popup.s"
         .include "password.s"
         .include "score.s"
+        .include "corridor.s"
 .ifdef TEST
         .include "test.s"
 .endif
