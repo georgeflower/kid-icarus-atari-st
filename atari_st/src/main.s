@@ -81,7 +81,7 @@ V_PITDEAD       = 336                   | .w  Pit's health ran out
 V_LASTVBL       = 80                    | .w  VBL count when the frame began
 V_SAVEP         = 338                   | .l  save slots (above the screen buffers): per buffer, SLOTS of them
 V_TESTP         = 342                   | .l  the test build's log (after the save slots)
-SLOTS           = 12                    | 0-1 Pit, 2-3 the arrows, 4-11 the walkers (drawn in that order)
+SLOTS           = 18                    | 0-1 Pit, 2-3 the arrows, 4-11 the walkers, 12-17 the jumper (drawn in that order)
 SLOT            = 6+PIT_LINES*16        | .w lines, .l address, the lines (16 bytes each)
 V_STAGE         = 346                   | .w  0-2: stage 1-1 to 1-3
 V_SPAL          = 348                   | the stage (copied from stage_table): .l palette
@@ -93,7 +93,9 @@ V_SROWS         = 368                   | .w  rows
 V_SCAM0         = 370                   | .w  the camera at the start
 V_SLINES        = 372                   | .w  rows * 16
 V_NEXT          = 374                   | .w  1: Pit went through the exit door
-V_SIZE          = 376
+V_SJUMP         = 376                   | .l  the jumper's places per screen (copied with the stage)
+V_JPOSE         = 380                   | .w  the jumper's pose ($20-$27), -1 none
+V_SIZE          = 382
 SAVESIZE        = 4*SLOTS*SLOT
 .ifdef TEST
 TESTSIZE        = TEST_FRAMES*36
@@ -522,7 +524,7 @@ draw_text:
 new_stage:
         lea     stage_table(%pc),%a0            | the stage's tables and its colours
         move.w  V_STAGE(%a5),%d0
-        mulu    #24,%d0
+        mulu    #28,%d0
         add.w   %d0,%a0
         lea     V_SPAL(%a5),%a1
         lea     stage_table(%pc),%a2            | offsets -> addresses
@@ -531,6 +533,9 @@ new_stage:
         add.l   %a2,%d1
         move.l  %d1,(%a1)+
         dbra    %d0,5b
+        move.l  (%a0)+,%d1                      | the jumper's places
+        add.l   %a2,%d1
+        move.l  %d1,V_SJUMP(%a5)
         move.l  (%a0)+,(%a1)+                   | rows, cam0
         move.w  V_SROWS(%a5),%d0
         lsl.w   #4,%d0
@@ -543,6 +548,9 @@ new_stage:
 4:      move.w  (%a0)+,(%a1)+
         dbra    %d0,4b
         move.w  V_SCAM0(%a5),V_CAM(%a5)
+.ifdef TEST_CAM
+        move.w  #TEST_CAM,V_CAM(%a5)            | test build: the camera of the NES state it starts from
+.endif
         move.w  #PIT_X0,V_PX(%a5)
         move.w  #PIT_Y0,V_PY(%a5)
 .ifdef START_EXIT
@@ -568,6 +576,7 @@ new_stage:
         move.b  #0xF8,V_ARR(%a5)
         move.b  #0xF8,V_ARR+4(%a5)
         clr.w   V_HSHIFT(%a5)
+        move.w  #-1,V_JPOSE(%a5)
         lea     V_EN(%a5),%a0                   | no enemies; health 7, no hearts
         moveq   #7,%d0
 7:      clr.l   (%a0)+
@@ -864,7 +873,8 @@ draw_sprites:
 3:      addq.w  #1,%d7
         cmp.w   #2,%d7
         bne.s   1b
-        bra     draw_walkers                    | slots 4-11
+        bsr     draw_walkers                    | slots 4-11
+        bra     draw_jumper                     | slots 12-17
 
 draw_pit:
         lea     pit_frames(%pc),%a0             | Pit's head (the top 8 lines, shifted in the air)
@@ -1056,6 +1066,7 @@ clear_hud:                                      | keeps d4-d7
 
         .include "pit.s"
         .include "enemies.s"
+        .include "jumper.s"
 .ifdef TEST
         .include "test.s"
 .endif

@@ -31,8 +31,11 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Done (`KID006.ST`): stages 1-2 and 1-3 with their own colours, the chamber doors drawn in the map (from the
   table at `$F001`), and the exit at the top of each stage (door `$29`) leading to the next one (1-3 goes back
   to 1-1 for now; the NES's score corridor between stages is not there yet). Every test script matches.
-- Next: the other enemy types (`$18`, two slots, bank 2 `$9051`; `$68`, the flying one in 1-2, `$8C28` and
-  `$8F09`; the bonus object `$8434`), the health bar's real look, the score corridor, the chamber doors.
+- Done: the jumper (type `$68`): placing, waiting, walking, leaping, its probes, arrows, its end and hearts;
+  matches the NES frame by frame up to where the objects it wakes take part.
+- Next: what the jumper wakes (type `$08`, `$07A0-$07BF`, `$91F7`); its flash; its larger puff and heart
+  pictures (`$DD9D`; for now the snake's); the other types (`$18`, two slots, bank 2 `$9051`; the flying ones
+  in 1-2; the bonus object `$8434`), the health bar's real look, the score corridor, the chamber doors.
 - Later: the NES's death (a fall, the game over and the password screen), score and skill points, bottles,
   sounds.
 - The view moves in two-line steps while the NES camera moves one line a frame; if that shows, eight buffers

@@ -20,6 +20,7 @@ FC      = V_FC+1
 | $8EBC: when all four slots are free, give them the type of the screen at the camera's top ($7D3A); a type
 | is given at most four times in a row ($DCD1). Otherwise run each slot.
 walkers:
+        bsr     place68                         | $8F09
         lea     V_EN(%a5),%a2
         move.b  E_FL(%a2),%d0
         or.b    8+E_FL(%a2),%d0
@@ -73,7 +74,7 @@ walkers:
         addq.w  #1,%d7
         cmp.w   #4,%d7
         bne.s   6b
-        rts
+        bra     jumper                          | $8C28
 
 | $E08B: samples at (y-7, x+8) and (y-7, x), and the blocks under them
 esamples:
@@ -214,12 +215,19 @@ dying:
         not.b   %d0
 4:      cmp.b   #8,%d0
         bcc.s   5f
-        bsr     remove                          | $DF49: a small heart, one
-        move.w  V_HEARTS(%a5),%d0
-        cmp.w   #999,%d0
-        bcc.s   9f
-        addq.w  #1,V_HEARTS(%a5)
-9:      rts
+        moveq   #1,%d1                          | $DF49: a small heart, one ($7E30 by type:
+        move.b  E_FL(%a2),%d0                   | the jumper's is worth more)
+        and.b   #0xF8,%d0
+        cmp.b   #0x68,%d0
+        bne.s   6f
+        moveq   #JUMP_HEARTS,%d1
+6:      bsr     remove
+        add.w   V_HEARTS(%a5),%d1
+        cmp.w   #999,%d1
+        bls.s   7f
+        move.w  #999,%d1
+7:      move.w  %d1,V_HEARTS(%a5)
+        rts
 5:      move.b  #7,(%a3)                        | $27 over $5F
         move.b  #8,1(%a3)
         rts

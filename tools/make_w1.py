@@ -33,6 +33,8 @@ HUD_TILES = [0x60 + i for i in range(10)] + [0x27, 0x80]   # digits, the heart, 
 SPR8 = [(0x8C, 2), (0x8D, 2), (0x8A, 2), (0x8B, 2),        # the walker (Shemum): bottom, top
         (0x4A, 2), (0x5A, 2), (0x4B, 2),                    # an enemy's end ($DEEA)
         (0x27, 1), (0x5F, 1)]                               # the heart it leaves
+JUMPER = [0x70 + i for i in range(8)] + [0xB0 + i for i in range(8)]   # type $68 (poses $20-$27), palette 2
+SPR8 += [(t, 2) for t in JUMPER] + [(t, 2, 0x40) for t in JUMPER]      # 9-24 as they are, 25-40 mirrored
 
 
 def st_colour(nes):
@@ -192,7 +194,7 @@ def main():
             lines.append([mask] + planes)
         frames.append(lines)
     arrows = [sprite8(w1, t, a, sprite_pal, base) for t, a in ARROWS]
-    spr8 = [sprite8(w1, t, 0, nes_pal[16 + sp * 4:20 + sp * 4], base) for t, sp in SPR8]
+    spr8 = [sprite8(w1, e[0], e[2] if len(e) > 2 else 0, nes_pal[16 + e[1] * 4:20 + e[1] * 4], base) for e in SPR8]
     hud = [sprite8(w1, t, 0, hud_pal, base) for t in HUD_TILES]
     font = []                                    # background tiles $00-$2F: 0-9, signs, A-Z ($16-$2F)
     for t in range(0x30):
@@ -214,12 +216,14 @@ def main():
          "POSES_PER_PAL = %d" % (len(POSES) + 1),
          "FONT_COLOUR = %d" % base.index(0x30),
          "EXIT_DOOR = 0x29",
-         "stage_table:                    | per stage, offsets from here: palette, blocks, map, collision, enemy types; rows, cam0",
-         "        .long   s1_pal-stage_table, s1_mt-stage_table, s1_gfx-stage_table, s1_coll-stage_table, s1_types-stage_table",
+         "JUMP_HP = %d" % w1.b(0x7E20 + 13),            # type $68: hit points, hearts it leaves
+         "JUMP_HEARTS = %d" % w1.b(0x7E30 + 13),
+         "stage_table:                    | per stage, offsets from here: palette, blocks, map, collision, enemy types, jumper places; rows, cam0",
+         "        .long   s1_pal-stage_table, s1_mt-stage_table, s1_gfx-stage_table, s1_coll-stage_table, s1_types-stage_table, s1_jump-stage_table",
          "        .word   S1_ROWS, S1_CAM0",
-         "        .long   s2_pal-stage_table, s2_mt-stage_table, s2_gfx-stage_table, s2_coll-stage_table, s2_types-stage_table",
+         "        .long   s2_pal-stage_table, s2_mt-stage_table, s2_gfx-stage_table, s2_coll-stage_table, s2_types-stage_table, s2_jump-stage_table",
          "        .word   S2_ROWS, S2_CAM0",
-         "        .long   s3_pal-stage_table, s3_mt-stage_table, s3_gfx-stage_table, s3_coll-stage_table, s3_types-stage_table",
+         "        .long   s3_pal-stage_table, s3_mt-stage_table, s3_gfx-stage_table, s3_coll-stage_table, s3_types-stage_table, s3_jump-stage_table",
          "        .word   S3_ROWS, S3_CAM0"]
     L.append("enemy_damage:                   | damage by type, $7E40")      # small tables first (in reach)
     L.append("        .byte " + ",".join("%d" % w1.b(0x7E40 + i) for i in range(16)))
@@ -262,6 +266,10 @@ def main():
         L.append("s%d_types:                      | enemy type per screen (from the bottom), $7D3A" % n)
         tp = w1.w(0x7D3A + 2 * stage)
         L.append("        .byte " + ",".join("%d" % w1.b(tp + i) for i in range(len(w1.screens(stage)) + 4)))
+        L.append("        .even")
+        L.append("s%d_jump:                       | per screen: line (high nibble), x (low), $7D6F" % n)
+        jp = w1.w(0x7D6F + 2 * stage)
+        L.append("        .byte " + ",".join("%d" % w1.b(jp + i) for i in range(len(w1.screens(stage)) + 4)))
         L.append("        .even")
         L.append("s%d_mt:" % n)
         for lines in gfx:

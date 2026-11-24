@@ -1,0 +1,8 @@
+# The jumper (type $68) in 1-1, from build/w1_jumper.pkl (made by dragging the camera up; see AGENTS.md):
+# it starts, walks, leaps, its probes find Pit; then Pit shoots at it.
+120 -
+40 RIGHT
+60 B
+30 LEFT
+60 B
+120 -

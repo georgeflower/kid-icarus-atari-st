@@ -34,8 +34,8 @@ def parse(path):
     return steps
 
 
-def nes_state(rom):
-    path = os.path.join(ROOT, "build", "w1_1.pkl")
+def nes_state(rom, path=None):
+    path = path or os.path.join(ROOT, "build", "w1_1.pkl")
     if not os.path.exists(path):
         subprocess.run([sys.executable, os.path.join(HERE, "nesrun.py"), rom, "--input",
                         os.path.join(HERE, "scripts", "to_1_1.txt"), "--save", path], check=True)
@@ -44,8 +44,13 @@ def nes_state(rom):
     return pickle.load(open(path, "rb"))
 
 
-def run_nes(rom, steps, frames, start=None):
-    nes = nes_state(rom)
+def run_nes(rom, steps, frames, start=None, state=None):
+    global CAM_SHIFT
+    if state:                                   # how far up 1-1 the state's camera is, in lines
+        n0 = nes_state(rom)
+        n1 = nes_state(rom, state)
+        CAM_SHIFT = (n0.ram[0x1A] * 240 + n0.ram[0xFD]) - (n1.ram[0x1A] * 240 + n1.ram[0xFD])
+    nes = nes_state(rom, state)
     if start:
         nes.ram[0x723], nes.ram[0x720] = start
     fc0 = nes.ram[0x14]
@@ -57,7 +62,7 @@ def run_nes(rom, steps, frames, start=None):
         nes.pad = nesrun.parse_buttons(b)
         for _ in range(n):
             nes.frame()
-            fd = nes.ram[0xFD] | (nes.ram[0x1A] << 8)
+            fd = nes.ram[0xFD] + nes.ram[0x1A] * 240     # $FD counts 239-0 in each screen, $1A the screens
             if cam0 is None:
                 cam0 = fd
             arr = tuple(nes.ram[0x738 + i] for i in range(8))
@@ -65,6 +70,9 @@ def run_nes(rom, steps, frames, start=None):
             extra = (nes.ram[0xA6], nes.ram[0x728], nes.ram[0x14A] | nes.ram[0x14B] << 8)
             out.append((nes.ram[0x723], nes.ram[0x720], fd, arr, en, extra))
     return fc0, out[:frames]
+
+
+CAM_SHIFT = None
 
 
 def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
@@ -75,6 +83,8 @@ def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
          "test_input:", "        .word 1,0"]
     if start:
         L = ["TEST_PX0 = %d" % start[0], "TEST_PY0 = %d" % start[1]] + L
+    if CAM_SHIFT is not None:
+        L = ["TEST_CAM = S1_CAM0 - %d" % CAM_SHIFT] + L
     for n, b in steps:
         v = 0
         if b != "-":
@@ -109,12 +119,17 @@ def main():
     ap.add_argument("--frames", type=int, default=0)
     ap.add_argument("--start", help="Pit's x,y at the start (decimal), on both machines")
     ap.add_argument("--avi", help="also record the ST run to this AVI file")
+    ap.add_argument("--state", help="start the NES from this saved state (in 1-1) instead of 1-1's start; "
+                    "the ST gets its camera, Pit and enemies")
     args = ap.parse_args()
     steps = parse(args.script)
     total = sum(n for n, _ in steps)
     frames = args.frames or total
     start = tuple(int(v) for v in args.start.split(",")) if args.start else None
-    fc0, nes = run_nes(args.rom, steps, frames, start)
+    if args.state and not start:
+        n = nes_state(args.rom, args.state)
+        start = (n.ram[0x723], n.ram[0x720])
+    fc0, nes = run_nes(args.rom, steps, frames, start, args.state)
     st = run_st(args.rom, steps, frames, args.tos, fc0, start, args.avi)
     cam_nes0 = nes[0][2]
     cam_st0 = st[0][2]

@@ -7,7 +7,7 @@ You need your own ROM: put it in `ext/KidIcarus.nes`. Nothing from the ROM is in
 
 ## Status
 
-Stages 1-1 to 1-3: the scrolling, Pit's movement and shooting, the snakes, and the exit from one stage to the next (the other enemies are still missing). What is left is in [PLAN.md](PLAN.md).
+Stages 1-1 to 1-3: the scrolling, Pit's movement and shooting, the snakes and the jumper, and the exit from one stage to the next (the other enemies are still missing). What is left is in [PLAN.md](PLAN.md).
 
 Controls: joystick or cursor keys. Up jumps (hold it for a higher jump), fire shoots, down ducks or drops
 through a platform. To shoot upwards, hold fire and push up; while up stays pushed, every press of fire

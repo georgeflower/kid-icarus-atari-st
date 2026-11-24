@@ -82,6 +82,15 @@ damage, a table), read it from the disassembly rather than guessing.
   (1 when the camera moved), arrow hit `$D994` (|dy| < 12, |dx| < 8), touching Pit `$DA41` (push 4 apart,
   `$0728` = 127, health minus `$7E40[type]`), walk/fall `$9017`, speeds and moves `$DBF8`/`$DC23`, drawing
   `$C7D5`. Hit: puff for 24 frames, then a heart worth 1 until the timer ends (`$DEEA`).
+- **The jumper (type `$68`)** (bank 2 `$8F09` places it, `$8C28` runs it; done on the ST in `jumper.s`): uses
+  walker slot 0 plus `$07C6` (leap timer), `$07C7` (hit points, `$7E20`: 10) and `$07C8` (flash timer).
+  A table per stage (`$7D6F`, per screen: a line in the high nibble against `$FD`, x in the low) places it
+  waiting at the top; it starts when `$FD & 15` is 4 with ground under it. It walks, leaps off edges, and two
+  probes (type `$70`, the halves of slot 3) fly sideways from it: one that reaches Pit sends it running at
+  him and wakes a group of type `$08` objects in `$07A0-$07BF` (`$91F7`, not done yet: they hurt Pit, so
+  `jumper.txt` is compared to frame 174). Arrows hit it a little lower than the snakes (`$D979`).
+  Note: `$FD` counts 239 to 0 within a screen and `$1A` counts the screens, so the camera in lines is
+  `$1A * 240 + $FD`; on the ST, `$FD` is `V_CAM` mod 240.
 - **Doors**: the chamber doors come from a table in the fixed bank at `$F001` (via `$7F56`; entries stage,
   screen, position, door); the game writes `$50` at the position and the door number (`$20-$2F`) one row
   below. Pit goes in when a side sample (`$04D5`/`$04D6`) is `$2x` (`$CD5C`). The stage exit is door `$29`,
@@ -123,7 +132,9 @@ damage, a table), read it from the disassembly rather than guessing.
   took more than one VBL; the arrows are compared too. `--start X,Y` places Pit on both (`pit_fall.txt` from
   34,100 moves the camera). The walkers, Pit's health, hurt counter and hearts are compared too, and the
   NES's walkers at the start are copied into the test build. Scripts: pit_walk, pit_climb, pit_more,
-  pit_fall, pit_shoot, pit_enemies, pit_kill and pit_heart (both `--start 110,60`).
+  pit_fall, pit_shoot, pit_enemies, pit_kill and pit_heart (both `--start 110,60`). `--state FILE` starts both
+  from a saved NES state in 1-1 (the ST gets its camera, Pit and enemies): `jumper.txt` uses
+  `build/w1_jumper.pkl` from `tools/make_jumper_state.py`, with `--frames 174`.
 - **Stages**: `tools/make_w1.py` writes all three World 1 stages and a `stage_table` of offsets (the PRG
   has no relocations); `new_stage` in `main.s` copies one into the `V_S...` pointers. ST colours 0-7 are
   fixed for the sprites, 8-15 are the stage's background. `make START_STAGE=1` (or 2) begins in 1-2 (1-3);
@@ -146,6 +157,7 @@ tools/world1.py          World 1's stages from the ROM (screens, chunks, metatil
 tools/make_w1.py         ROM -> atari_st/build/generated/w1.s: ST palette, blocks, stage map, Pit's poses (built
                          by the game's own routine in py65), status digits
 tools/pit_test.py        the same pad script on the NES and the ST, compared frame by frame
+tools/make_jumper_state.py  the NES state for the jumper test
 tools/disasm.py          ROM + code/data logs + notes -> ca65 source in build/disasm (never committed);
                          `--check` rebuilds the PRG with ca65/ld65 and compares byte for byte. Banks 0-6
                          are segments at $8000, bank 7 the FIXED segment at $C000
@@ -156,6 +168,7 @@ atari_st/src/main.s      start-up, IKBD, the four scroll buffers, sprites (save 
                          the frame loop
 atari_st/src/pit.s       Pit's movement, shooting, the arrows and the camera, from the NES code
 atari_st/src/enemies.s   the walking enemies: appearing, walking, falling, hits, hurting Pit, hearts
+atari_st/src/jumper.s    the jumper (type $68) and its probes
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)
 atari_st/tools/          make_prg.py, make_disk.py, lzpack.py, check_reach.py (from the Zelda port)
