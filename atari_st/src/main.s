@@ -18,10 +18,11 @@
 |
 | The code is position-independent (PC-relative); a5 points at the variables all the time.
 
-        .include "w1.s"
 .ifdef TEST
+        .section .rodata
         .include "test_input.s"
 .endif
+        .include "w1.s"
 
 LINE            = 160
 RING            = 200                   | lines in a ring
@@ -67,10 +68,28 @@ V_OLDBASE       = 106                   | .l  screen address before
 V_OLDRES        = 110                   | .w  resolution and sync before
 V_OLDPAL        = 112                   | 16 .w
 V_KEYS          = 144                  | 128 bytes: key down
-V_SAVE          = 272                   | per buffer, SLOTS save slots: what the sprites covered
-SLOTS           = 4                     | 0, 1 the arrows, 2 Pit's head, 3 his body (drawn in that order)
+V_EN            = 272                   | 4 walkers of 8 bytes, as $07C0-$07DF: y, flags, target, x, vx, vy
+V_TYPECNT       = 304                   | .w  $40: last enemy type given to the slots and how often (low 3 bits)
+V_INV           = 306                   | .w  $0728: Pit can't be hurt while it counts down
+V_HEALTH        = 308                   | .w  $A6: Pit's health
+V_HEARTS        = 310                   | .w  $014A: hearts (0-999)
+V_SCROLLED      = 312                   | .w  $27: 1 when the camera moved this frame
+V_HUDVAL        = 314                   | .w  hearts shown in the status
+V_ESAMP         = 316                   | 4 bytes: an enemy's map samples D3, D4, D5, D6
+V_ESPR          = 320                   | 4 walkers: top picture, bottom picture ($FF none), top x, bottom x
+V_PITDEAD       = 336                   | .w  Pit's health ran out
+V_LASTVBL       = 80                    | .w  VBL count when the frame began
+V_SAVEP         = 338                   | .l  save slots (above the screen buffers): per buffer, SLOTS of them
+V_TESTP         = 342                   | .l  the test build's log (after the save slots)
+SLOTS           = 12                    | 0-1 Pit, 2-3 the arrows, 4-11 the walkers (drawn in that order)
 SLOT            = 6+PIT_LINES*16        | .w lines, .l address, the lines (16 bytes each)
-V_SIZE          = V_SAVE+4*SLOTS*SLOT
+V_SIZE          = 346
+SAVESIZE        = 4*SLOTS*SLOT
+.ifdef TEST
+TESTSIZE        = TEST_FRAMES*36
+.else
+TESTSIZE        = 0
+.endif
 
         .section .text.boot,"ax"
         .globl  _start
@@ -111,6 +130,10 @@ start:
         and.l   #0xFFFFFF00,%d0
         move.l  %d0,V_BUF(%a5)
         add.l   #4*BUFSIZE,%d0
+        move.l  %d0,V_SAVEP(%a5)
+        add.l   #SAVESIZE,%d0
+        move.l  %d0,V_TESTP(%a5)
+        add.l   #TESTSIZE,%d0
         cmp.l   4(%a0),%d0                      | p_hitpa
         bls.s   1f
         pea     nomem_text(%pc)
@@ -189,7 +212,7 @@ start:
 
 | ---- the frame loop -----------------------------------------------------------------------------
 frame:
-        bsr     wait_vbl
+        bsr     wait_frame
         bsr     tidy_old                        | the buffer shown before: put back what Pit and the status covered
         bsr     read_pad
 .ifdef TEST
@@ -198,10 +221,13 @@ frame:
         bsr     pit_update
         bsr     camera
         bsr     arrows
+        bsr     walkers
+        tst.w   V_PITDEAD(%a5)                  | no health left: start again (no game over yet)
+        bne.s   0f
         cmp.w   #0xE8,V_PY(%a5)                 | fell off the bottom: start again
         bcs.s   1f
-        bsr     new_stage
-        bra.s   frame
+0:      bsr     new_stage
+        bra     frame
 1:      bsr     show                            | scroll, Pit, status; the new screen address
         addq.w  #1,V_FC(%a5)
 .ifdef TEST
@@ -306,6 +332,17 @@ wait_vbl:
         move.w  V_VBL(%a5),%d0
 1:      cmp.w   V_VBL(%a5),%d0
         beq.s   1b
+        rts
+
+| The next frame: wait for a VBL unless one has come since the last frame began (sprite drawing after the
+| beam may run into the next frame's top border)
+wait_frame:
+        move.w  V_LASTVBL(%a5),%d0
+        cmp.w   V_VBL(%a5),%d0
+        bne.s   2f
+1:      cmp.w   V_VBL(%a5),%d0
+        beq.s   1b
+2:      move.w  V_VBL(%a5),V_LASTVBL(%a5)
         rts
 
 | ---- input --------------------------------------------------------------------------------------
@@ -472,7 +509,7 @@ new_stage:
         clr.w   V_ST(%a5)
         move.w  #7,V_POSE(%a5)
         move.w  #-1,V_PEND(%a5)
-        lea     V_SAVE(%a5),%a0                 | no saved sprites
+        move.l  V_SAVEP(%a5),%a0                | no saved sprites
         moveq   #4*SLOTS-1,%d0
 6:      clr.w   (%a0)
         lea     SLOT(%a0),%a0
@@ -483,6 +520,21 @@ new_stage:
         move.b  #0xF8,V_ARR(%a5)
         move.b  #0xF8,V_ARR+4(%a5)
         clr.w   V_HSHIFT(%a5)
+        lea     V_EN(%a5),%a0                   | no enemies; health 7, no hearts
+        moveq   #7,%d0
+7:      clr.l   (%a0)+
+        dbra    %d0,7b
+        clr.w   V_TYPECNT(%a5)
+        clr.w   V_INV(%a5)
+        move.w  #7,V_HEALTH(%a5)
+        clr.w   V_HEARTS(%a5)
+        clr.w   V_HUDVAL(%a5)
+        clr.w   V_SCROLLED(%a5)
+        clr.w   V_PITDEAD(%a5)
+        lea     V_ESPR(%a5),%a0
+        moveq   #3,%d0
+8:      move.l  #0xFFFF0000,(%a0)+
+        dbra    %d0,8b
         lea     V_HUDA(%a5),%a0
         clr.l   (%a0)+
         clr.l   (%a0)+
@@ -665,15 +717,49 @@ show:
         move.l  (%sp)+,%a0
         bsr     set_base
         bra     draw_sprites
-5:      move.w  V_K(%a5),%d0                    | same buffer: the sprites move on the screen being shown
+5:      bsr     wait_beam                       | same buffer: the sprites move on the screen being shown,
+        move.w  V_K(%a5),%d0                    | so only once the beam has left the picture
         bsr     restore_sprites
-        bra     draw_sprites
+        move.w  V_HEARTS(%a5),%d0               | hearts changed: the status again
+        cmp.w   V_HUDVAL(%a5),%d0
+        beq.s   6f
+        move.w  V_K(%a5),%d1
+        move.w  V_DISP(%a5),%d0
+        bsr     window
+        move.l  %a0,-(%sp)
+        lea     HUD_TOP*LINE(%a0),%a0
+        bsr     clear_hud
+        move.l  (%sp)+,%a0
+        bsr     draw_hud
+6:      bra     draw_sprites
+
+| Wait until the shifter has shown the last line of the window (the video counter, $FF8205-09, passes it)
+| or a VBL has come. Then there are about 60 lines of border (some 30,000 cycles) before the next picture.
+wait_beam:
+        move.w  V_K(%a5),%d1
+        move.w  V_DISP(%a5),%d0
+        bsr     window
+        lea     200*LINE(%a0),%a0
+        move.l  %a0,%d2
+        move.w  V_VBL(%a5),%d3
+1:      cmp.w   V_VBL(%a5),%d3
+        bne.s   9f
+        moveq   #0,%d0
+        move.b  0xffff8205.w,%d0
+        swap    %d0
+        move.b  0xffff8207.w,%d0
+        lsl.w   #8,%d0
+        move.b  0xffff8209.w,%d0
+        cmp.l   %d2,%d0
+        bcs.s   1b
+9:      rts
 
 | ---- sprites: the arrows and Pit ------------------------------------------------------------------
 | Put back what the sprites covered in buffer d0, last drawn first.
 restore_sprites:
         mulu    #SLOTS*SLOT,%d0
-        lea     V_SAVE+SLOTS*SLOT(%a5),%a2
+        move.l  V_SAVEP(%a5),%a2
+        lea     SLOTS*SLOT(%a2),%a2
         add.w   %d0,%a2
         moveq   #SLOTS-1,%d3
 1:      lea     -SLOT(%a2),%a2
@@ -698,7 +784,8 @@ draw_sprites:
         move.w  V_DISP(%a5),%d0
         bsr     window
         move.l  %a0,V_WIN(%a5)
-        moveq   #0,%d7                          | arrows: slots 0 and 1
+        bsr     draw_pit                        | first, so the time between taking him off and putting him
+        moveq   #0,%d7                          | back is short (the beam may be on the screen): arrows 2, 3
 1:      move.w  %d7,%d0
         lsl.w   #2,%d0
         lea     V_ARR(%a5,%d0.w),%a2
@@ -723,16 +810,23 @@ draw_sprites:
         move.b  3(%a2),%d0
         moveq   #8,%d6
         move.w  %d7,%d1
+        addq.w  #2,%d1
         movem.l %d7,-(%sp)
         bsr     draw_sprite
         movem.l (%sp)+,%d7
 3:      addq.w  #1,%d7
         cmp.w   #2,%d7
         bne.s   1b
+        bra     draw_walkers                    | slots 4-11
+
+draw_pit:
         lea     pit_frames(%pc),%a0             | Pit's head (the top 8 lines, shifted in the air)
-        move.w  V_POSE(%a5),%d0
+        move.w  V_INV(%a5),%d0                  | hurt: his palette cycles ($DD16)
+        and.w   #3,%d0
+        mulu    #POSES_PER_PAL,%d0
+        add.w   V_POSE(%a5),%d0
         mulu    #PIT_LINES*10,%d0
-        add.w   %d0,%a0
+        add.l   %d0,%a0
         move.w  V_PY(%a5),%d3
         sub.w   #16,%d3
         bsr     nes_row
@@ -741,7 +835,7 @@ draw_sprites:
         add.w   V_HSHIFT(%a5),%d0
         and.w   #0xFF,%d0
         moveq   #8,%d6
-        moveq   #2,%d1
+        moveq   #0,%d1
         move.l  %a0,-(%sp)
         move.w  %d3,-(%sp)
         bsr     draw_sprite
@@ -753,7 +847,7 @@ draw_sprites:
         subq.w  #4,%d0
         and.w   #0xFF,%d0
         moveq   #PIT_LINES-8,%d6
-        moveq   #3,%d1
+        moveq   #1,%d1
         bra     draw_sprite
 
 | d3 = NES screen line -> ST line in the window (the view starts at NES line 32; lag of the display)
@@ -772,7 +866,7 @@ draw_sprite:
         mulu    #SLOTS,%d1
         add.w   %d2,%d1
         mulu    #SLOT,%d1
-        lea     V_SAVE(%a5),%a3
+        move.l  V_SAVEP(%a5),%a3
         add.w   %d1,%a3
         clr.w   (%a3)
         tst.w   %d3                             | clip to lines 0-199
@@ -853,71 +947,54 @@ draw_hud:
         lsl.w   #2,%d0
         lea     V_HUDA(%a5),%a1
         move.l  %a0,0(%a1,%d0.w)
-        lea     hud_gfx(%pc),%a1                | 11 characters of 8 lines * 10 bytes
-        lea     HUD_HEART*80(%a1),%a2           | heart
-        move.l  %a1,%a3                         | 0
-        moveq   #7,%d7
-1:      move.w  2(%a2),%d0                      | group 0: heart | 0
-        move.w  2(%a3),%d1
+        move.w  V_HEARTS(%a5),%d0               | three digits
+        move.w  %d0,V_HUDVAL(%a5)
+        ext.l   %d0
+        divu    #100,%d0
+        move.w  %d0,%d5                         | hundreds
+        swap    %d0
+        ext.l   %d0
+        divu    #10,%d0
+        move.w  %d0,%d6                         | tens
+        swap    %d0
+        move.w  %d0,%d7                         | ones
+        lea     hud_gfx(%pc),%a1                | 12 characters of 8 lines * 10 bytes
+        lea     HUD_HEART*80(%a1),%a2           | group 0: heart | hundreds
+        mulu    #80,%d5
+        lea     0(%a1,%d5.w),%a3
+        bsr.s   hud_pair
+        lea     8(%a0),%a0                      | group 1: tens | ones
+        mulu    #80,%d6
+        lea     0(%a1,%d6.w),%a2
+        mulu    #80,%d7
+        lea     0(%a1,%d7.w),%a3
+        bsr.s   hud_pair
+        lea     (8*LINE-8)(%a0),%a0             | the health box under the heart
+        lea     HUD_BOX*80(%a1),%a2
+        lea     hud_blank(%pc),%a3
+        bra     hud_pair
+
+| Two 8-pixel characters into one 16-pixel group: a2 left, a3 right (8 lines of mask + 4 planes); a0 kept
+hud_pair:
+        move.l  %a0,%a4
+        moveq   #7,%d3
+1:      moveq   #3,%d4
+        lea     2(%a2),%a5
+        lea     2(%a3),%a6
+2:      move.w  (%a5)+,%d0
+        move.w  (%a6)+,%d1
         lsr.w   #8,%d1
         or.w    %d1,%d0
-        move.w  %d0,(%a0)
-        move.w  4(%a2),%d0
-        move.w  4(%a3),%d1
-        lsr.w   #8,%d1
-        or.w    %d1,%d0
-        move.w  %d0,2(%a0)
-        move.w  6(%a2),%d0
-        move.w  6(%a3),%d1
-        lsr.w   #8,%d1
-        or.w    %d1,%d0
-        move.w  %d0,4(%a0)
-        move.w  8(%a2),%d0
-        move.w  8(%a3),%d1
-        lsr.w   #8,%d1
-        or.w    %d1,%d0
-        move.w  %d0,6(%a0)
-        move.w  2(%a3),%d0                      | group 1: 0 | 0
-        move.w  %d0,%d1
-        lsr.w   #8,%d1
-        or.w    %d1,%d0
-        move.w  %d0,8(%a0)
-        move.w  4(%a3),%d0
-        move.w  %d0,%d1
-        lsr.w   #8,%d1
-        or.w    %d1,%d0
-        move.w  %d0,10(%a0)
-        move.w  6(%a3),%d0
-        move.w  %d0,%d1
-        lsr.w   #8,%d1
-        or.w    %d1,%d0
-        move.w  %d0,12(%a0)
-        move.w  8(%a3),%d0
-        move.w  %d0,%d1
-        lsr.w   #8,%d1
-        or.w    %d1,%d0
-        move.w  %d0,14(%a0)
+        move.w  %d0,(%a4)+
+        dbra    %d4,2b
         lea     10(%a2),%a2
         lea     10(%a3),%a3
-        lea     LINE(%a0),%a0
-        dbra    %d7,1b
-        lea     (20-HUD_TOP-8)*LINE(%a0),%a0    | health bar: four lines, 28 pixels
-        moveq   #3,%d7
-2:      moveq   #3,%d3                          | planes
-        moveq   #HUD_BAR_COLOUR,%d2
-        move.l  %a0,%a1
-3:      moveq   #0,%d0
-        moveq   #0,%d1
-        lsr.w   #1,%d2
-        bcc.s   4f
-        move.w  #0xFFFF,%d0
-        move.w  #0xFFF0,%d1
-4:      move.w  %d0,(%a1)+
-        move.w  %d1,6(%a1)
-        dbra    %d3,3b
-        lea     LINE(%a0),%a0
-        dbra    %d7,2b
+        lea     LINE-8(%a4),%a4
+        dbra    %d3,1b
+        lea     vars(%pc),%a5                   | (a5 was borrowed)
         rts
+hud_blank:
+        .space  80
 
 clear_hud:                                      | keeps d4-d7
         moveq   #0,%d0
@@ -931,6 +1008,7 @@ clear_hud:                                      | keeps d4-d7
         rts
 
         .include "pit.s"
+        .include "enemies.s"
 .ifdef TEST
         .include "test.s"
 .endif

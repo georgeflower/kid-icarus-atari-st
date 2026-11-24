@@ -27,17 +27,19 @@ AW      = V_AW+1                        | arrow_wait, $1F
 
 | d0 = map number at Pit + (d2.b, d3.b), 8-bit sums as on the NES
 sample:
+        add.b   PY(%a5),%d2
+        add.b   PX(%a5),%d3
+| d0 = map number at screen (y d2.b, x d3.b) (keeps d2, d3)
+sample_at:
         moveq   #0,%d0
-        move.b  PY(%a5),%d0
-        add.b   %d2,%d0
+        move.b  %d2,%d0
         add.w   V_CAM(%a5),%d0
         lsr.w   #4,%d0
         cmp.w   #STAGE_ROWS,%d0
         bcc.s   9f
         lsl.w   #4,%d0
         moveq   #0,%d1
-        move.b  PX(%a5),%d1
-        add.b   %d3,%d1
+        move.b  %d3,%d1
         lsr.b   #4,%d1
         add.w   %d1,%d0
         lea     stage_coll(%pc),%a0
@@ -184,14 +186,11 @@ arrow:
         bcc.s   8f
         subq.b  #1,2(%a2)
         bmi.s   8f
-        move.b  (%a2),%d0                       | $E06D: the block at (y + 6, x + 4)
-        sub.b   PY(%a5),%d0
-        addq.b  #6,%d0
-        move.b  %d0,%d2
+        move.b  (%a2),%d2                       | $E06D: the block at (y + 6, x + 4)
+        addq.b  #6,%d2
         move.b  3(%a2),%d3
-        sub.b   PX(%a5),%d3
         addq.b  #4,%d3
-        bsr     sample
+        bsr     sample_at
         cmp.b   #0x40,%d0
         bcc.s   8f
         move.b  1(%a2),%d0                      | $D6E3: move
@@ -470,10 +469,15 @@ d2d6:
 
 | Bank 2 $9411: above line 128 the camera moves up a line and Pit down a line, until the stage's top.
 camera:
-        tst.w   V_CAM(%a5)
+        clr.w   V_SCROLLED(%a5)                 | $27
+        tst.b   V_INV+1(%a5)                    | (here: the hurt counter, $DD16)
+        beq.s   1f
+        subq.b  #1,V_INV+1(%a5)
+1:      tst.w   V_CAM(%a5)
         beq.s   9f
         cmp.b   #0x80,PY(%a5)
         bcc.s   9f
         addq.b  #1,PY(%a5)
         subq.w  #1,V_CAM(%a5)
+        move.w  #1,V_SCROLLED(%a5)
 9:      rts

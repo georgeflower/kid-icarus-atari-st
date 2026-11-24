@@ -73,6 +73,19 @@ damage, a table), read it from the disassembly rather than guessing.
   y >= `$F0`, out of range, or when the block at (y+6, x+4) is `$40` or more; else 3 pixels a frame
   (`$D709`). Ducking cancels a shot. Walking poses 2 and 3 nudge the top four sprites (`$D333`); in the air
   the head row moves 2 pixels ahead (`$D027`).
+- **Walking enemies (the snakes, type `$10`)** (bank 2 `$8EBC`/`$8F72`; done on the ST in `enemies.s`): four
+  slots at `$07C0-$07DF`, 8 bytes: y, flags (type in the top five bits, state in the low three: 0 waiting,
+  1 alive, 2 hit), target (`$0702`: wanted y speed in the high nibble, x in the low; the timer once hit), x,
+  vx, vy. When all four are free they get the type of the screen at the camera's top (`$7D3A` per stage,
+  index `$04D1` = that screen from the bottom); a type is given at most four times running (`$DCD1`, `$40`).
+  A waiting slot appears at (8, `$80`) in its quarter of every 256 frames. Alive: samples `$E08B`, y += `$27`
+  (1 when the camera moved), arrow hit `$D994` (|dy| < 12, |dx| < 8), touching Pit `$DA41` (push 4 apart,
+  `$0728` = 127, health minus `$7E40[type]`), walk/fall `$9017`, speeds and moves `$DBF8`/`$DC23`, drawing
+  `$C7D5`. Hit: puff for 24 frames, then a heart worth 1 until the timer ends (`$DEEA`).
+- **The NES's map buffer is not quite the map**: at 1-1's start two cells of screen 1 (`$069E`, `$06AE`) hold
+  `$50`/`$24` where the stage data gives `$58` (RAM used for something else, not found). Enemies sampling
+  there (near the top of the picture) can then differ from the NES; `pit_heart.txt` is compared to frame 830
+  for that reason.
 - **Camera** (bank 2 `$9411`): while Pit is above line 128 the camera moves up one line a frame and Pit down
   one, until the stage's top. It never moves down. `$FD`/`$1A` count the camera down.
 - Worlds 1 and 3 scroll up; World 2 scrolls sideways; fortresses are flip-screen mazes; the sky world
@@ -94,8 +107,12 @@ damage, a table), read it from the disassembly rather than guessing.
   camera moves one), and a scroll step draws only the two new lines into each buffer. The buffers take
   256,000 bytes above the program. Pit and the status are drawn into the buffer about to be shown; what they
   covered in the buffer shown before is put back after the next VBL. Details in `atari_st/src/main.s`.
-- The ST shows NES lines 32-231. Colours: World 1's background, Pit and the status use 15 of the 16; the
-  enemies will need their colours mapped or the palette changed down the screen.
+- The ST shows NES lines 32-231. Colours: 1-1's background, Pit, the status and the snakes' blue fill the 16;
+  other NES colours are shown as the nearest of those (`tools/make_w1.py` prints which).
+- **Sprites on the shown screen**: when the camera has not moved, sprites are redrawn on the buffer being
+  shown, so `show` first waits until the video counter has passed the window's last line (`wait_beam`), and
+  `wait_frame` lets that drawing run into the next frame's top border. Pit is drawn first; the walkers last
+  (so they cover Pit where they overlap; on the NES Pit is in front).
 - **Controls (decided by the author)**: up jumps (NES A, held for height), fire shoots (NES B), down ducks
   or drops through. Up pushed while fire is held aims upward (NES up) until up is let go. Keys: cursor keys,
   Space or Alt = fire. Esc or Tab opens the menu (for now a pause; the inventory screen goes there); in it,
@@ -104,7 +121,9 @@ damage, a table), read it from the disassembly rather than guessing.
   plays the script on the NES runner and on a test build in Hatari (`make -C atari_st test`: scripted pad,
   log written to a GEMDOS drive) and compares Pit's x, y and the camera every frame, and counts frames that
   took more than one VBL; the arrows are compared too. `--start X,Y` places Pit on both (`pit_fall.txt` from
-  34,100 moves the camera). Scripts: pit_walk, pit_climb, pit_more, pit_fall, pit_shoot.
+  34,100 moves the camera). The walkers, Pit's health, hurt counter and hearts are compared too, and the
+  NES's walkers at the start are copied into the test build. Scripts: pit_walk, pit_climb, pit_more,
+  pit_fall, pit_shoot, pit_enemies, pit_kill and pit_heart (both `--start 110,60`; pit_heart `--frames 830`).
 - Emulator: Hatari 2.4 or later with EmuTOS 512k (never committed; the nes2st repo has a copy). A headless
   check: `SDL_VIDEODRIVER=dummy hatari --tos etos512k.img --machine st --memsize 0 --disk-a KID001.ST
   --auto 'A:\ICARUS.PRG' --fast-forward true --sound off --avirecord --avi-file out.avi --run-vbls 1500`,
@@ -131,6 +150,7 @@ atari_st/link.ld         one flat section (from the Zelda port)
 atari_st/src/main.s      start-up, IKBD, the four scroll buffers, sprites (save slots per buffer), the status,
                          the frame loop
 atari_st/src/pit.s       Pit's movement, shooting, the arrows and the camera, from the NES code
+atari_st/src/enemies.s   the walking enemies: appearing, walking, falling, hits, hurting Pit, hearts
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)
 atari_st/tools/          make_prg.py, make_disk.py, lzpack.py, check_reach.py (from the Zelda port)

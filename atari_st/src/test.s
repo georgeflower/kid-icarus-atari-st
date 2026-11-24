@@ -29,7 +29,19 @@ test_pad:
         clr.w   V_NEW(%a5)
         rts
 
+REC     = 36                            | bytes logged a frame
+
+| the NES's enemies, counter, health, hurt counter and hearts at the start (from tools/pit_test.py)
 test_init:
+        lea     test_start(%pc),%a0
+        lea     V_EN(%a5),%a1
+        moveq   #31,%d0
+1:      move.b  (%a0)+,(%a1)+
+        dbra    %d0,1b
+        move.b  (%a0)+,V_TYPECNT+1(%a5)
+        move.b  (%a0)+,V_HEALTH+1(%a5)
+        move.b  (%a0)+,V_INV+1(%a5)
+        move.b  (%a0)+,V_HEARTS+1(%a5)
         lea     test_vars(%pc),%a4
         lea     test_input(%pc),%a0
         move.l  %a0,T_PTR(%a4)
@@ -41,11 +53,11 @@ test_init:
 | Z clear when the script has ended
 test_log:
         lea     test_vars(%pc),%a4
-        lea     test_buf(%pc),%a0
+        move.l  V_TESTP(%a5),%a0
         move.w  T_FRAME(%a4),%d0
         cmp.w   #TEST_FRAMES,%d0
         bcc.s   9f
-        mulu    #16,%d0
+        mulu    #REC,%d0
         add.l   %d0,%a0
         move.w  V_PX(%a5),(%a0)+
         move.w  V_PY(%a5),(%a0)+
@@ -53,6 +65,14 @@ test_log:
         move.w  V_VBL(%a5),(%a0)+               | frames that took too long
         move.l  V_ARR(%a5),(%a0)+               | the arrows: y, flags, range, x
         move.l  V_ARR+4(%a5),(%a0)+
+        lea     V_EN(%a5),%a1                   | the walkers: y, flags, target, x
+        moveq   #3,%d1
+1:      move.l  (%a1),(%a0)+
+        addq.w  #8,%a1
+        dbra    %d1,1b
+        move.b  V_HEALTH+1(%a5),(%a0)+
+        move.b  V_INV+1(%a5),(%a0)+
+        move.w  V_HEARTS(%a5),(%a0)+
         addq.w  #1,T_FRAME(%a4)
         moveq   #0,%d0
         rts
@@ -67,11 +87,11 @@ test_write:
         addq.l  #8,%sp
         move.w  %d0,%d7
         bmi.s   9f
-        pea     test_buf(%pc)
+        move.l  V_TESTP(%a5),-(%sp)
         lea     test_vars(%pc),%a4
         move.w  T_FRAME(%a4),%d0
         ext.l   %d0
-        lsl.l   #4,%d0
+        mulu    #REC,%d0
         move.l  %d0,-(%sp)
         move.w  %d7,-(%sp)
         move.w  #0x40,-(%sp)                    | Fwrite
@@ -88,5 +108,4 @@ test_name:
 
         .data
 test_vars:      .space  16
-test_buf:       .space  TEST_FRAMES*16
         .text
