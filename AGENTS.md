@@ -179,7 +179,11 @@ damage, a table), read it from the disassembly rather than guessing.
   door he used shut (`$8333`: `$51` over `$52`) and the enemies gone. The room is the second of a pair of
   screens (`$8208[door & 15]` into the list at `$7BF6`; the first is the corridor), coloured by the
   palette at `$7DA7`; World 1 has two rooms (`$77C5`, `$7810`). Seen by poking `$20` into the map beside
-  Pit (`build/w1_room20.pkl`: inside the treasure chamber). On the ST in `chamber.s`.
+  Pit; `tools/make_room_state.py ext/KidIcarus.nes NN` makes `build/w1_roomNN.pkl` that way (and with
+  `--cdl` logs the room's code for the disassembly). On the ST in `chamber.s`: the room is drawn into two
+  buffers (0 and 1, at display lines 48 and 50, the room drawn 2 lines higher in the second) and the
+  sprites go into the one not shown, which then is: no racing the beam. `tools/room_test.py` compares a
+  room on both machines (see the file).
 - **The treasure chamber** (`$20`/`$21`): `$8362` puts eight pots in the object slots `$0760-$07DF` (16 bytes
   apart: y, flags, timer, x) at World 1's places (`$83C7`: y in the high nibble + 9, x in the low * 16 + 5),
   flags ((slot + `$26`) & 7) | `$80`: the content in the low nibble (0-3 a heart worth 5, 4 the god, 5-7 a
@@ -191,10 +195,28 @@ damage, a table), read it from the disassembly rather than guessing.
   every timer is out the room ends (64 frames). The god ends it too: 255 frames still, then only the god
   stays for 64. `$EF`/`$F0` are the sound code's random bits (bank 4 `$A25F`, once a frame: rotated right
   as one, bit 1 of each xored in); the ST keeps its own. These items sit below `$0157`: the password does
-  not keep them. On the ST the pots stay drawn (only a changed one is redrawn, from its own saved
-  background): eight pots redrawn every frame did not fit in the border. `--defsym CHAMBERTEST=0x20`
-  opens the chamber at once and plays the pad of a script; its log `C:\CHAM.BIN` (Pit, hearts, the pots'
-  flags and timers) matched the NES for all 497 frames (breaking a pot with a heart in it, taking it).
+  not keep them.
+  `tools/room_test.py 20 274 room20 520 1`: all 497 frames match (breaking a pot with a heart in it, taking
+  it). `FCADJ=1 CHAMST=0x80 tools/room_test.py 22 4 room22 700`: the enemies' chamber matches for 700 frames
+  but the first few (the test's start).
+- **The enemies' chamber** (`$22`, `$8699`/`$86A5`): eight enemies of type `$68` in the slots `$0760-$07DF`
+  (y `$F8` until they come). Each comes once: when the frame counter & `$7F` is its slot * 16 (`$8800`) at
+  the table `$8854` plus (`$26` & `$3C`) / 4 down and `$26` / 16 across, target `$884C[$26 & 7]`; puffs in
+  for 24 frames (`$88A7`, poses `$30`-`$32`); then flies between x `$30` and `$D0`, lines `$30` and `$C0`
+  (`$8762` with `$C76D`/`$C78D`), hurts by touch (`$DA41`), pose `$40`/`$41` (the same tiles mirrored) by
+  frame counter bit 3; one arrow sends it to `$DD9D` (no points). Pit's hurt counter is cleared on the way in.
+  The room only ends by its door. `$DD55`, the big end's removal, also clears x and the target.
+- **The random byte is not computable**: `$EB59` runs in the loop that waits for the NMI, so `$26` changes
+  as often as the CPU is idle; the room test takes the value the room's code read (hooked at `$8827`).
+- **The chambers' text** (bank 6 `$95D4`): `$04E2` = a script number (1-13, pointers at `$9702`); a character
+  every 8 frames; `$FE` lo hi sets the place (`$20C8` row 6, `$2108` row 8, column 8; `$28xx` when `$3A` >=
+  `$10`), `$FC` n waits, `$FD` n lo hi copies n characters from RAM, `$FF` ends; `$04E2` >= `$F0` clears the
+  two lines. 1 "GLAD YOU CAME", 2 "CAN YOU ENDURE THIS HARSH TRAINING?", 3 "YOU WEAKLING!", 4 "WELL DONE! TAKE
+  YOUR PICK.", 5 "MAY I HELP YOU? WE HAVE EVERYTHING.", 6 "I GUESS I CAN'T WIN!", 7 "GO ON! WHO DO YOU THINK I
+  AM?", 8 "THANK-YOU VERY MUCH.", 9 "WHAT DO YA SAY! TRY BUYING FROM ME.", 10 "OK KID, I'LL LET YOU HAVE IT ON
+  CREDIT.", 11 "HA,HA,HA, THANKS A LOT.", 12 "LET ME REMOVE THE EGGPLANT CURSE.", 13 "POWER UP!" (the corridor's
+  80-frame picture). Not done on the ST yet; nor the shop (`$8B3D`: three items in `$0770`-`$0790`, the keeper
+  at `$0760`, prices at `$04F1`) or the training room (`$8791`: `$0726` = 60 times 32 frames to endure).
 - **Camera** (bank 2 `$9411`): while Pit is above line 128 the camera moves up one line a frame and Pit down
   one, until the stage's top. It never moves down. `$FD`/`$1A` count the camera down.
 - Worlds 1 and 3 scroll up; World 2 scrolls sideways; fortresses are flip-screen mazes; the sky world
@@ -275,7 +297,9 @@ tools/world1.py          World 1's stages from the ROM (screens, chunks, metatil
 tools/make_w1.py         ROM -> atari_st/build/generated/w1.s: ST palette, blocks, stage map, Pit's poses (built
                          by the game's own routine in py65), status digits
 tools/pit_test.py        the same pad script on the NES and the ST, compared frame by frame
-tools/make_*_state.py    NES states for the enemy tests (jumper, flock, jumper2, crawler, hopper, platform)
+tools/make_*_state.py    NES states for the enemy tests (jumper, flock, jumper2, crawler, hopper, platform) and
+                         the chambers (make_room_state.py)
+tools/room_test.py       a chamber on the NES and a check build, compared (scripts tools/scripts/roomNN.py)
 tools/disasm.py          ROM + code/data logs + notes -> ca65 source in build/disasm (never committed);
                          `--check` rebuilds the PRG with ca65/ld65 and compares byte for byte. Banks 0-6
                          are segments at $8000, bank 7 the FIXED segment at $C000

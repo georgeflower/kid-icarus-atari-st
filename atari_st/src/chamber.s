@@ -19,16 +19,16 @@ chamber:
 1:      bsr     wait_vbl
         dbra    %d7,1b
         bsr     all_black
+        move.w  V_ST(%a5),-(%sp)                | (Pit's state and fall speed stay: $81C2 sets only y, x, x
+        move.w  V_YS(%a5),-(%sp)                | speed)
         bsr     stage_objects                   | no enemies, arrows or saved sprites
+        move.w  (%sp)+,V_YS(%a5)
+        move.w  (%sp)+,V_ST(%a5)
+.ifdef CHAMST
+        move.w  #CHAMST,V_ST(%a5)               | check build: as the NES's at the room's start
+        clr.w   V_YS(%a5)
+.endif
         move.w  #14,V_CAM(%a5)                  | the room
-        move.w  #14+VIEW_TOP,V_DISP(%a5)
-        moveq   #3,%d1                          | (46 - 2 * 3 is a multiple of 8: a screen address)
-        move.w  %d1,V_K(%a5)
-        move.w  %d1,V_OLDK(%a5)
-        move.w  V_DISP(%a5),%d0
-        bsr     window
-        move.l  %a0,V_WIN(%a5)
-        bsr     set_base
         move.w  V_DOOR(%a5),%d0                 | which room
         and.w   #7,%d0
         lea     stage_table(%pc),%a0            | (far: from a table in reach)
@@ -49,9 +49,34 @@ chamber:
         add.l   %a0,%d0
         move.l  %d0,V_SCOLL(%a5)
         move.w  #16,V_SROWS(%a5)
+        moveq   #1,%d7                          | the room in buffers 0 and 1: the sprites are drawn in the
+1:      move.w  %d7,V_K(%a5)                    | one not shown, and the two take turns (still screen: no
+        move.w  %d7,%d0                         | beam to race)
+        add.w   %d0,%d0
+        add.w   #48,%d0                         | (48 + 2 k: a screen address in buffer k)
+        move.w  %d0,V_DISP(%a5)
+        move.w  %d7,%d1
+        bsr     window
+        move.l  %a0,V_WIN(%a5)
+        lea     V_AREA(%a5),%a0
+        move.b  %d7,0(%a0,%d7.w)
+        movem.l %d7/%a3-%a4,-(%sp)
+        move.w  V_DISP(%a5),%d0
+        sub.w   #46,%d0
         bsr     room_draw
         move.l  V_WIN(%a5),%a0
         bsr     draw_hud
+        movem.l (%sp)+,%d7/%a3-%a4
+        lea     V_RHUD(%a5),%a0
+        move.w  V_HEARTS(%a5),%d0
+        lsl.w   #8,%d0
+        move.b  V_HEALTH+1(%a5),%d0
+        add.w   %d7,%a0
+        add.w   %d7,%a0
+        move.w  %d0,(%a0)
+        dbra    %d7,1b
+        move.l  V_WIN(%a5),%a0                  | buffer 0 shown
+        bsr     set_base
         move.w  #0x99,V_PY(%a5)                 | $81C2: Pit at (153, 200) facing left
         move.w  #0xC8,V_PX(%a5)
         move.b  #0xFF,XS(%a5)
@@ -59,24 +84,25 @@ chamber:
 2:      bsr     wait_vbl
         dbra    %d7,2b
 .ifdef CHAMBERTEST
-        move.w  #1,V_RNG(%a5)                   | check build: the pots as in build/w1_room20.pkl
+        move.w  #CHAMRNG,V_RNG(%a5)             | check build: the room as in build/w1_roomNN.pkl
         move.w  #50,V_HEARTS(%a5)
 .endif
         bsr     pots_setup                      | $8362 (the treasure chamber)
+        bsr     lair_setup                      | $86DA (the enemies' chamber)
         move.l  (%sp)+,%a0                      | the room's colours ($3A = 7: the NES fades in, 48 frames)
         bsr     set_colours
-        bsr     draw_pots
-        bsr     draw_sprites
+        bsr     r_show
         moveq   #47,%d7
 3:      bsr     wait_vbl
         dbra    %d7,3b
         move.w  #8,V_RSTATE(%a5)
 .ifdef CHAMBERTEST
-        move.w  #87,V_FC(%a5)                   | as the NES's at its first frame in the room
+        move.w  #CHAMFC,V_FC(%a5)               | as the NES's at its first frame in the room
 .endif
 
 r_frame:
         bsr     wait_vbl
+        bsr     random
         move.w  V_RSTATE(%a5),%d0
         cmp.w   #9,%d0
         beq.s   r_god
@@ -84,10 +110,13 @@ r_frame:
         bsr     read_pad                        | $3A = 8: the room ($80C9)
 .ifdef CHAMBERTEST
         bsr     cham_pad
+        bsr     cham_rng
 .endif
-        bsr     random
         bsr     pit_update
-        cmp.b   #0x21,S5(%a5)                   | $80DB: the room's door: the end ($87DB)
+        tst.b   V_INV+1(%a5)                    | the hurt counter ($DD16; in the stages `camera` does it)
+        beq.s   6f
+        subq.b  #1,V_INV+1(%a5)
+6:      cmp.b   #0x21,S5(%a5)                   | $80DB: the room's door: the end ($87DB)
         beq.s   4f
         cmp.b   #0x21,S6(%a5)
         bne.s   5f
@@ -96,6 +125,7 @@ r_frame:
         bra.s   r_draw
 5:      bsr     arrows                          | $90F0
         bsr     pots                            | $83D7
+        bsr     lair                            | $86E3
         bra.s   r_draw
 r_god:  subq.w  #1,V_RTIME(%a5)                 | $3A = 9 ($80E6): 255 frames, nothing moves
         bne.s   r_draw
@@ -106,12 +136,7 @@ r_end:  bsr     pots_end                        | $3A = 10 ($8120): only the god
         moveq   #0x3F,%d0
         and.w   V_RTIME(%a5),%d0
         beq.s   r_leave
-r_draw: bsr     random                          | (keeps $EF going)
-        bsr     wait_bottom                     | the sprites fill the room: off and on again only in the
-        move.w  V_K(%a5),%d0                    | border, after the picture has been shown
-        bsr     restore_sprites
-        bsr     draw_pots
-        bsr     draw_sprites
+r_draw: bsr     r_show
         addq.w  #1,V_FC(%a5)
 .ifdef CHAMBERTEST
         bsr     cham_log
@@ -131,24 +156,40 @@ r_leave:
         move.l  V_SPAL(%a5),%a0
         bra     set_colours
 
-wait_bottom:                                    | until the shifter has passed the window's last line (or a VBL)
+| the sprites into the buffer not shown, which is then shown from the next VBL
+r_show:
         move.w  V_K(%a5),%d1
+        eor.w   #1,%d1
+        move.w  %d1,V_K(%a5)
+        move.w  %d1,%d0
+        add.w   %d0,%d0
+        add.w   #48,%d0
+        move.w  %d0,V_DISP(%a5)
+        move.w  %d1,%d0
+        bsr     restore_sprites
+        move.w  V_K(%a5),%d1                    | the status, if this buffer's is out of date
         move.w  V_DISP(%a5),%d0
         bsr     window
-        lea     200*LINE-LINE(%a0),%a0
-        move.l  %a0,%d2
-        move.w  V_VBL(%a5),%d3
-1:      cmp.w   V_VBL(%a5),%d3
-        bne.s   9f
-        moveq   #0,%d0
-        move.b  0xffff8205.w,%d0
-        swap    %d0
-        move.b  0xffff8207.w,%d0
+        move.l  %a0,V_WIN(%a5)
+        lea     V_RHUD(%a5),%a1
+        add.w   V_K(%a5),%a1
+        add.w   V_K(%a5),%a1
+        move.w  V_HEARTS(%a5),%d0
         lsl.w   #8,%d0
-        move.b  0xffff8209.w,%d0
-        cmp.l   %d2,%d0
-        bcs.s   1b
-9:      rts
+        move.b  V_HEALTH+1(%a5),%d0
+        cmp.w   (%a1),%d0
+        beq.s   1f
+        move.w  %d0,(%a1)
+        move.l  %a0,-(%sp)
+        lea     HUD_TOP*LINE(%a0),%a0
+        bsr     clear_hud
+        move.l  (%sp)+,%a0
+        bsr     draw_hud
+1:      bsr     draw_sprites
+        bsr     draw_pots
+        bsr     draw_lair
+        move.l  V_WIN(%a5),%a0
+        bra     set_base
 
 all_black:
         bsr     wait_vbl
@@ -167,7 +208,8 @@ set_colours:                                    | a0: 16 colours
 
 | the room: a3 blocks (16 lines of 4 plane words), a4 15 rows of 16 block numbers. Row r of the NES map shows
 | at screen line 16 r + 2 (the camera at $EE), so in the window (NES line 32 at the top) at 16 r - 30.
-room_draw:
+room_draw:                                      | d0: lines more up (the window's display line - 46)
+        move.w  %d0,-(%sp)
         move.l  V_WIN(%a5),%a0                  | the window black first
         move.w  #200*LINE/4-1,%d0
 1:      clr.l   (%a0)+
@@ -181,6 +223,7 @@ room_draw:
         move.w  %d6,%d1
         lsl.w   #4,%d1
         sub.w   #30,%d1                         | first window line
+        sub.w   (%sp),%d1
         move.l  V_WIN(%a5),%a1
         move.w  %d5,%d0
         lsl.w   #3,%d0
@@ -201,6 +244,7 @@ room_draw:
         addq.w  #1,%d6
         cmp.w   #15,%d6
         bne.s   2b
+        addq.w  #2,%sp
         rts
 
 | the stage's chamber doors (stage_doors: 8 bytes each, map offset of the door, its number, blocks of $50,
@@ -260,11 +304,6 @@ shut_door:
 | 4 the god, 5-7 a hammer, 8 bottle, 9 feather, 10 barrel, 11 card), timer, x, picture (-1 none).
 POT_N   = 8
 pots_setup:
-        lea     pot_bg(%pc),%a0
-        moveq   #POT_N-1,%d0
-3:      clr.w   (%a0)
-        lea     POT_BG(%a0),%a0
-        dbra    %d0,3b
         lea     V_POTS(%a5),%a2
         moveq   #-1,%d0
         moveq   #POT_N*2-1,%d1
@@ -292,7 +331,6 @@ pots_setup:
         move.b  %d0,1(%a2)
         move.b  #0xC0,2(%a2)
         clr.b   4(%a2)                          | the pot
-        st      5(%a2)                          | (none shown yet)
         addq.w  #8,%a2
         addq.w  #1,%d7
         cmp.w   #POT_N,%d7
@@ -502,33 +540,13 @@ pots_end:
         dbra    %d7,1b
         rts
 
-| the pots' pictures (16 x 16 from y - 7, x - 4). They stay on the screen: only a pot whose picture has
-| changed is taken off (from its own copy of what was under it, pot_bg) and drawn again, with Pit and the
-| arrows off the screen (there is no time to redraw eight pots every frame). Byte 5: the picture shown.
-POT_BG  = 6+16*16
+| the pots' pictures (16 x 16 from y - 7, x - 4), save slots 4-11
 draw_pots:
         lea     V_POTS(%a5),%a2
-        lea     pot_bg(%pc),%a4
         moveq   #0,%d7
-1:      move.b  4(%a2),%d0
-        cmp.b   5(%a2),%d0
-        beq     4f
-        move.b  %d0,5(%a2)
-        move.w  (%a4),%d2                       | the old one off
-        beq.s   3f
-        clr.w   (%a4)
-        move.l  2(%a4),%a1
-        lea     6(%a4),%a0
-        subq.w  #1,%d2
-2:      move.l  (%a0)+,(%a1)+
-        move.l  (%a0)+,(%a1)+
-        move.l  (%a0)+,(%a1)+
-        move.l  (%a0)+,(%a1)+
-        lea     LINE-16(%a1),%a1
-        dbra    %d2,2b
-3:      moveq   #0,%d0                          | the new one, if any
+1:      moveq   #0,%d0
         move.b  4(%a2),%d0
-        bmi.s   4f
+        bmi.s   2f
         mulu    #160,%d0
         lea     stage_table(%pc),%a0
         add.l   #pot_gfx-stage_table,%a0
@@ -541,87 +559,250 @@ draw_pots:
         move.b  3(%a2),%d0
         subq.w  #4,%d0
         moveq   #16,%d6
-        moveq   #15,%d1                         | (a free save slot, its contents kept in pot_bg)
+        moveq   #4,%d1
+        add.w   %d7,%d1
+        movem.l %d7/%a2,-(%sp)
+        bsr     draw_sprite
+        movem.l (%sp)+,%d7/%a2
+2:      addq.w  #8,%a2
+        addq.w  #1,%d7
+        cmp.w   #POT_N,%d7
+        bne.s   1b
+        rts
+
+| ---- the enemies' chamber (door $22; bank 6 $86DA-$88A7) ---------------------------------------------
+| Eight enemies of type $68 in V_LAIR, 16 bytes each as the second group's (y, flags, target, x, speeds,
+| byte 6 a timer); their pictures in V_LPIC, 4 bytes each as big_end writes them ($FE, a 16 x 16 picture,
+| x - 4). Each comes once: it waits for its frame ($8800: the frame counter & $7F = its slot * 16), puffs
+| in for 24 frames ($88A7: poses $30, $31, $32), flies between x $30 and $D0, lines $30 and $C0 ($8762),
+| hurts Pit by touch, and one arrow ends it ($8734, then $DD9D: a puff and a heart). No points for it.
+LAIR_N  = 8
+lair_setup:
+        lea     V_LAIR(%a5),%a0
+        moveq   #LAIR_N*4-1,%d0
+1:      clr.l   (%a0)+
+        dbra    %d0,1b
+        lea     V_LPIC(%a5),%a0
+        moveq   #LAIR_N-1,%d0
+2:      move.l  #0xFFFF0000,(%a0)+
+        dbra    %d0,2b
+        move.w  V_DOOR(%a5),%d0
+        cmp.b   #0x22,%d0
+        bne.s   9f
+        clr.b   INV(%a5)                        | ($869F: Pit not flashing)
+        lea     V_LAIR+1(%a5),%a0
+        moveq   #LAIR_N-1,%d0
+3:      move.b  #0x68,(%a0)
+        move.b  #0xF8,-1(%a0)                   | ($7F3E: y $F8 until it comes)
+        lea     16(%a0),%a0
+        dbra    %d0,3b
+9:      rts
+
+lair:
+        moveq   #0,%d7
+1:      move.w  %d7,%d0
+        lsl.w   #4,%d0
+        lea     V_LAIR(%a5),%a2
+        add.w   %d0,%a2
+        move.w  %d7,%d0
+        lsl.w   #2,%d0
+        lea     V_LPIC(%a5),%a3
+        add.w   %d0,%a3
+        tst.b   E_FL(%a2)
+        beq.s   2f
+        movem.l %d7/%a2-%a3,-(%sp)
+        bsr.s   lair_one
+        movem.l (%sp)+,%d7/%a2-%a3
+2:      addq.w  #1,%d7
+        cmp.w   #LAIR_N,%d7
+        bne.s   1b
+        rts
+
+lair_one:
+        moveq   #7,%d0
+        and.b   E_FL(%a2),%d0
+        beq.s   l_wait
+        subq.b  #1,%d0
+        beq     l_puff
+        subq.b  #1,%d0
+        beq     l_alive
+        bra     dying_noscroll                  | $8787: $DD9D
+l_wait:                                         | $8800
+        moveq   #0x7F,%d0
+        and.w   V_FC(%a5),%d0
+        move.w  %d7,%d1
+        lsl.w   #4,%d1
+        cmp.w   %d1,%d0
+        bne.s   9f
+        clr.b   6(%a2)
+        clr.b   E_VX(%a2)
+        clr.b   E_VY(%a2)
+        addq.b  #1,E_FL(%a2)
+        lea     stage_table(%pc),%a0
+        add.l   #lair_places-stage_table,%a0
+        add.w   %d7,%a0
+        add.w   %d7,%a0
+        move.b  V_RNG+1(%a5),%d0                | y: (random & $3C) / 4 + the table's
+        and.b   #0x3C,%d0
+        lsr.b   #2,%d0
+        add.b   (%a0)+,%d0
+        move.b  %d0,E_Y(%a2)
+        move.b  V_RNG+1(%a5),%d0                | x: random / 16 + the table's
+        lsr.b   #4,%d0
+        add.b   (%a0),%d0
+        move.b  %d0,E_X(%a2)
+        moveq   #7,%d0
+        and.b   V_RNG+1(%a5),%d0
+        lea     stage_table(%pc),%a0
+        add.l   #lair_targets-stage_table,%a0
+        move.b  0(%a0,%d0.w),E_TG(%a2)
+9:      rts
+l_puff:                                         | $88A7
+        addq.b  #1,6(%a2)
+        move.b  6(%a2),%d0
+        moveq   #17,%d1                         | pose $30
+        cmp.b   #8,%d0
+        bcs.s   1f
+        moveq   #16,%d1                         | $31
+        cmp.b   #16,%d0
+        bcs.s   1f
+        moveq   #15,%d1                         | $32
+        cmp.b   #24,%d0
+        bcs.s   1f
+        addq.b  #1,E_FL(%a2)
+        rts
+1:      move.b  #0xFE,(%a3)
+        move.b  %d1,1(%a3)
+        move.b  E_X(%a2),%d1
+        subq.b  #4,%d1
+        move.b  %d1,2(%a3)
+        rts
+l_alive:                                        | $871D
+        lea     V_ARR(%a5),%a0                  | $D9C8: an arrow ends it
+        bsr     arrow_hit
+        beq.s   1f
+        addq.w  #4,%a0
+        bsr     arrow_hit
+        bne.s   2f
+1:      move.b  #0xF8,(%a0)
+        addq.b  #1,E_FL(%a2)
+        st      E_TG(%a2)
+        rts
+2:      bsr     touch_pit                       | $DA41
+        move.b  #0x30,%d4                       | $8762: across x $30-$D0, lines $30-$C0
+        move.b  #0xC0,%d5
+        move.b  E_TG(%a2),%d0
+        and.b   #0x0F,%d0
+        cmp.b   #8,%d0
+        bcc.s   3f
+        move.b  #0xD0,%d3
+        bsr     steer_right
+        bra.s   4f
+3:      move.b  #0x30,%d3
+        bsr     steer_left
+4:      bsr     move_obj                        | $DBF8
+        moveq   #21,%d1                         | $8755: pose $40, $41 by frame counter bit 3
+        btst    #3,V_FC+1(%a5)
+        beq.s   5f
+        moveq   #22,%d1
+5:      move.b  #0xFE,(%a3)
+        move.b  %d1,1(%a3)
+        move.b  E_X(%a2),%d1
+        subq.b  #4,%d1
+        move.b  %d1,2(%a3)
+        rts
+
+| the enemies' pictures (save slots 26-33): ($FE, picture, x) from y - 7
+draw_lair:
+        lea     V_LPIC(%a5),%a2
+        lea     V_LAIR(%a5),%a4
+        moveq   #0,%d7
+1:      tst.b   E_FL(%a4)
+        beq.s   2f
+        cmp.b   #0xFE,(%a2)
+        bne.s   2f
+        moveq   #0,%d0
+        move.b  1(%a2),%d0
+        cmp.b   #0xFF,%d0
+        beq.s   2f
+        mulu    #160,%d0
+        lea     spr16_gfx(%pc),%a0
+        add.l   %d0,%a0
+        moveq   #0,%d3
+        move.b  E_Y(%a4),%d3
+        subq.w  #7,%d3
+        bsr     nes_row
+        moveq   #0,%d0
+        move.b  2(%a2),%d0
+        moveq   #16,%d6
+        moveq   #26,%d1
+        add.w   %d7,%d1
         movem.l %d7/%a2/%a4,-(%sp)
         bsr     draw_sprite
         movem.l (%sp)+,%d7/%a2/%a4
-        move.w  V_K(%a5),%d1
-        lea     V_AREA(%a5),%a0
-        move.b  0(%a0,%d1.w),%d1
-        and.w   #1,%d1
-        mulu    #SLOTS,%d1
-        add.w   #15,%d1
-        mulu    #SLOT,%d1
-        move.l  V_SAVEP(%a5),%a0
-        add.l   %d1,%a0
-        move.l  %a4,%a1
-        move.w  #POT_BG/2-1,%d0
-5:      move.w  (%a0)+,(%a1)+
-        dbra    %d0,5b
-        move.l  V_SAVEP(%a5),%a0
-        add.l   %d1,%a0
-        clr.w   (%a0)
-4:      addq.w  #8,%a2
-        lea     POT_BG(%a4),%a4
+2:      addq.w  #4,%a2
+        lea     16(%a4),%a4
         addq.w  #1,%d7
-        cmp.w   #POT_N,%d7
-        bne     1b
+        cmp.w   #LAIR_N,%d7
+        bne.s   1b
         rts
-
-        .data
-pot_bg: .space  POT_N*POT_BG
-        .text
-
 .ifdef CHAMBERTEST
+.ifndef CHAMIDLE
+CHAMIDLE = 274
+.endif
+.ifndef CHAMRNG
+CHAMRNG = 1
+.endif
+.ifndef CHAMFC
+CHAMFC = 87
+.endif
+cham_rng:                                       | the NES's random byte, frame by frame (if a table is given)
+.ifdef CHAMRNGTAB
+        move.w  V_CTEST(%a5),%d0
+        sub.w   #CHAMIDLE,%d0
+        bcs.s   9f
+        cmp.w   #cham_tab_end-cham_tab,%d0
+        bcc.s   9f
+        lea     cham_tab(%pc),%a0
+        move.b  0(%a0,%d0.w),V_RNG+1(%a5)
+9:
+.endif
+        rts
+.ifdef CHAMRNGTAB
+cham_tab:
+        .include "chamrng.s"
+cham_tab_end:
+        .even
+.endif
 | check build: idle 274 frames (as build/w1_room20.pkl), then the pad of /tmp/potscript.py a frame late (the
 | NES uses its pad a frame after reading it): left to 40, right 70-89, fire every 24 from 100 to 399, right
 | 400-519, left 520-699
-cham_pad:
+cham_pad:                                       | the script's pad (champad.s), a frame late as the NES
         addq.w  #1,V_CTEST(%a5)
         cmp.w   #1300,V_CTEST(%a5)              | (ends there in any case)
         bcs.s   1f
         move.w  #10,V_RSTATE(%a5)
         move.w  #1,V_RTIME(%a5)
 1:      move.w  V_CTEST(%a5),%d0
-        sub.w   #274+1,%d0
+        sub.w   #CHAMIDLE+1,%d0
         bcs.s   9f
-        moveq   #2,%d1
-        cmp.w   #40,%d0
-        bcs.s   8f
         moveq   #0,%d1
-        cmp.w   #70,%d0
-        bcs.s   8f
-        moveq   #1,%d1
-        cmp.w   #90,%d0
-        bcs.s   8f
-        moveq   #0,%d1
-        cmp.w   #100,%d0
-        bcs.s   8f
-        cmp.w   #400,%d0
-        bcc.s   2f
-        sub.w   #100,%d0
-        ext.l   %d0
-        divu    #24,%d0
-        swap    %d0
-        tst.w   %d0
-        bne.s   8f
-        moveq   #0x40,%d1
-        bra.s   8f
-2:      moveq   #1,%d1
-        cmp.w   #520,%d0
-        bcs.s   8f
-        moveq   #2,%d1
-        cmp.w   #700,%d0
-        bcs.s   8f
-        moveq   #0,%d1
+        cmp.w   #cham_pad_end-cham_pad_tab,%d0
+        bcc.s   8f
+        lea     cham_pad_tab(%pc),%a0
+        move.b  0(%a0,%d0.w),%d1
 8:      move.w  V_HELD(%a5),%d0                 | pressed: what was not held before
         not.w   %d0
         and.w   %d1,%d0
         move.w  %d1,V_HELD(%a5)
         move.w  %d0,V_NEW(%a5)
 9:      rts
+cham_pad_tab:
+        .include "champad.s"
+cham_pad_end:
+        .even
 cham_log:                                       | Pit's y, x, the hearts' low byte, the pots' flags and timers
-        cmp.w   #274,V_CTEST(%a5)
+        cmp.w   #CHAMIDLE,V_CTEST(%a5)
         bcs.s   9f
         move.l  V_TESTP(%a5),%a0
         move.b  V_PY+1(%a5),(%a0)+
@@ -633,6 +814,13 @@ cham_log:                                       | Pit's y, x, the hearts' low by
         move.b  1(%a1),(%a0)+
         addq.w  #8,%a1
         dbra    %d0,1b
+        lea     V_LAIR(%a5),%a1                 | and the enemies' y, flags, x
+        moveq   #LAIR_N-1,%d0
+2:      move.b  (%a1),(%a0)+
+        move.b  1(%a1),(%a0)+
+        move.b  3(%a1),(%a0)+
+        lea     16(%a1),%a1
+        dbra    %d0,2b
         move.l  %a0,V_TESTP(%a5)
 9:      rts
 .endif

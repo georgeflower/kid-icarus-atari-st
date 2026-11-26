@@ -188,7 +188,7 @@ dying_noscroll:                                 | (for callers that have taken t
         cmp.b   #0xF8,E_X(%a2)
         bcc     remove
         move.b  E_TG(%a2),%d0
-        beq     remove
+        beq.s   20f
         subq.b  #1,E_TG(%a2)
         move.b  E_FL(%a2),%d1                   | the snakes and the flock end as $DEEA, the others as $DD9D
         and.b   #0xF8,%d1
@@ -218,6 +218,14 @@ dying_noscroll:                                 | (for callers that have taken t
 5:      move.b  #7,(%a3)                        | $27 over $5F
         move.b  #8,1(%a3)
         rts
+20:     move.b  E_FL(%a2),%d1                   | the end's time is out: $DD9D's ($DD55) clears x too
+        and.b   #0xF8,%d1
+        cmp.b   #0x10,%d1
+        beq     remove
+        cmp.b   #0x08,%d1
+        beq     remove
+        clr.b   E_X(%a2)
+        bra     remove
 
 | $DD9D: a 16 x 16 puff for 24 frames, then a heart by the type's worth ($7E30: under 3 small, 3-4
 | middle, 5 and over big; 0: none, it goes at once)
@@ -258,7 +266,9 @@ big_end:
         bsr.s   heart_taken
         movem.w (%sp)+,%d1                      | (keeps the flags)
         bne.s   9f
-        bra.s   add_hearts
+        bsr     add_hearts                      | ($DD55: the slot cleared, x and target too)
+        clr.b   E_X(%a2)
+        clr.b   E_TG(%a2)
 9:      rts
 
 | $D99B with Pit: Z set when he touches the heart (|dy| < 12, |dx| < 8)

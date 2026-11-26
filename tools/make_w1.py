@@ -275,6 +275,11 @@ def main():
                   [(0x94, 0, 4, 0), (0xAE, 0, 4, 8)],
                   [(0x92, 0, 1, 0), (0x94, 0, 7, 0), (0x93, 0, 1, 8), (0xAE, 0, 7, 8)]):
         spr16.append(compose(w1, parts, 16, p1, base))
+    rp2 = [w1.b(0x7DA7 + 24 + i) for i in range(4)]        # the enemies' chamber ($22): poses $40, $41 (the
+    spr16.append(compose(w1, [(0x16, 0, 0, 0), (0x17, 0, 8, 0), (0x90, 0, 0, 8), (0x91, 0, 8, 8)],      # same,
+                         16, rp2, base))                                                                 # mirrored),
+    spr16.append(compose(w1, [(0x17, 0x40, 0, 0), (0x16, 0x40, 8, 0), (0x91, 0x40, 0, 8), (0x90, 0x40, 8, 8)],
+                         16, rp2, base))                                                                 # 21, 22
     spr8 = [sprite8(w1, e[0], e[2] if len(e) > 2 else 0, nes_pal[16 + e[1] * 4:20 + e[1] * 4], base) for e in SPR8]
     hud = [sprite8(w1, t, 0, hud_pal, base) for t in HUD_TILES]
     font = []                                    # background tiles $00-$2F: 0-9, signs, A-Z ($16-$2F)
@@ -460,6 +465,10 @@ def main():
                      for i in range(4) if tiles[i] != 0x5F]
             pics.append(compose(w1, parts, 16, rsp(attrs[0] & 3), base))
         content_pic.append(seen[key])
+    L.append("lair_places:                    | $8854: the enemies' chamber, y and x of each of the 8 (plus the random byte)")
+    L.append("        .byte " + ",".join("%d" % b6[0x8854 - 0x8000 + i] for i in range(16)))
+    L.append("lair_targets:                   | $884C: their first targets, by the random byte & 7")
+    L.append("        .byte " + ",".join("%d" % b6[0x884C - 0x8000 + i] for i in range(8)))
     L.append("pot_places:                     | $83C7: World 1's eight pots, y in the high nibble (+9), x in the low (*16 + 5)")
     L.append("        .byte " + ",".join("%d" % b6[0x83C7 - 0x8000 + i] for i in range(8)))
     L.append("pot_content:                    | the picture of each content (0-3 hearts, 4 the god, 5-7 a hammer, 8 bottle, 9 feather, 10 barrel, 11 card)")

@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""A chamber on the NES and on a check build of the ST, compared frame by frame.
+
+    tools/room_test.py DOOR IDLE SCRIPT [FRAMES [RNG]]       (environment: TOS, CHAMST, FCADJ, AVI)
+
+The NES starts from build/w1_roomDOOR.pkl (tools/make_room_state.py); the ST check build
+(--defsym CHAMBERTEST=DOOR) opens the same chamber at once, idles IDLE room frames (as many as the state has
+had), then both play the pad of tools/scripts/SCRIPT.py (pad(frame) in the ST's pad bits). The NES's random
+byte, as it was when the room's code read it, is given to the ST frame by frame (it changes while the NES
+waits for its NMI, so it cannot be worked out). Logged: Pit's y and x, the hearts, the pots' flags and
+timers, and the enemies' y, flags and x.
+"""
+import importlib, os, pickle, subprocess, sys, tempfile
+HD = os.environ.get('HD', '/tmp/hpw')
+os.makedirs(HD, exist_ok=True)
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT + '/tools'); sys.path.insert(0, ROOT + '/tools/scripts')
+import nesrun, __main__
+__main__.Nes, __main__.Rom = nesrun.Nes, nesrun.Rom
+door, idle, script = int(sys.argv[1], 16), int(sys.argv[2]), sys.argv[3]
+frames = int(sys.argv[4]) if len(sys.argv) > 4 else 900
+pad = importlib.import_module(script).pad
+B = {0x01: 'RIGHT', 0x02: 'LEFT', 0x40: 'B', 0x80: 'A', 0x08: 'UP', 0x04: 'DOWN', 0x42: 'LEFT+B', 0x41: 'RIGHT+B'}
+
+used = []
+_orig = nesrun.Nes.step
+def _step(self):
+    if self.cpu.pc in (0x8827,) and self.bank_of(self.cpu.pc) == 6:
+        used.append(self.ram[0x26])
+    _orig(self)
+nesrun.Nes.step = _step
+
+def nes_run():
+    n = pickle.load(open(ROOT + '/build/w1_room%02x.pkl' % door, 'rb'))
+    n.ram[0x14A] = 50; n.ram[0x14B] = 0
+    fc = n.ram[0x14]
+    out, rng = [], []
+    for f in range(frames):
+        p = pad(f); n.pad = nesrun.parse_buttons(B[p]) if p else 0
+        n.frame()
+        if n.ram[0x3A] not in (8, 9, 10):
+            break
+        rng.append(used[-1] if used else n.ram[0x26]); used.clear()
+        rec = [n.ram[0x720], n.ram[0x723], n.ram[0x14A]]
+        for i in range(8):
+            s = 0x760 + 16 * i
+            rec += [n.ram[s + 1], n.ram[s + 2]] if door < 0x22 else [0, 0]
+        for i in range(8):
+            s = 0x760 + 16 * i
+            rec += [n.ram[s], n.ram[s + 1], n.ram[s + 3]] if door == 0x22 else [0, 0, 0]
+        out.append(rec)
+    return out, rng, fc
+
+nes, rng, fc = nes_run()
+open(ROOT + '/atari_st/build/generated/champad.s', 'w').write(
+    '\n'.join('        .byte ' + ','.join(str(pad(f)) for f in range(i, min(i + 32, frames))) for i in range(0, frames, 32)) + '\n')
+open(ROOT + '/atari_st/build/generated/chamrng.s', 'w').write(
+    '\n'.join('        .byte ' + ','.join(str(v) for v in rng[i:i + 32]) for i in range(0, len(rng), 32)) + '\n')
+d = ROOT + '/atari_st'
+syms = ['--defsym', 'CHAMBERTEST=%d' % door, '--defsym', 'CHAMIDLE=%d' % idle,
+        '--defsym', 'CHAMFC=%d' % ((fc - idle + int(os.environ.get('FCADJ', '0'))) & 255), '--defsym', 'CHAMRNGTAB=1', '--defsym', 'CHAMSCRIPT=1']
+if len(sys.argv) > 5:
+    syms += ['--defsym', 'CHAMRNG=%s' % sys.argv[5]]
+if os.environ.get('CHAMST'):
+    syms += ['--defsym', 'CHAMST=%s' % os.environ['CHAMST']]
+B_ = 'build/pw'
+subprocess.run(['m68k-linux-gnu-as', '-m68000', '-I', 'build/generated', '-I', 'src'] + syms +
+               ['-o', B_ + '/h.o', 'src/main.s'], cwd=d, check=True)
+subprocess.run(['m68k-linux-gnu-ld', '-T', 'link.ld', '-nostdlib', '-e', '_start', '-o', B_ + '/h.elf', B_ + '/h.o'], cwd=d, check=True)
+subprocess.run(['m68k-linux-gnu-objcopy', '-O', 'binary', B_ + '/h.elf', B_ + '/h.bin'], cwd=d, check=True)
+subprocess.run(['python3', 'tools/make_prg.py', B_ + '/h.bin', HD + '/CHAM.PRG'], cwd=d, check=True, stdout=subprocess.DEVNULL)
+if os.path.exists(HD + '/CHAM.BIN'):
+    os.remove(HD + '/CHAM.BIN')
+env = dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy')
+avi = os.environ.get('AVI')
+subprocess.run(['timeout', '600', 'hatari', '--confirm-quit', 'false', '--tos',
+                os.environ.get('TOS', '/home/claude/nes2st/emutos-512k-0.9.12/etos512k.img'), '--machine', 'st', '--memsize', '1',
+                '--harddrive', HD + '', '--gemdos-drive', 'C', '--auto', 'C:\\CHAM.PRG', '--fast-forward', 'true',
+                '--sound', 'off', '--run-vbls', str(frames * 2 + 1500)] + (['--avirecord', '--avi-file', avi] if avi else []),
+               env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+data = open(HD + '/CHAM.BIN', 'rb').read()
+R = 43
+st = [list(data[i:i + R]) for i in range(0, len(data) - R + 1, R)]
+if door >= 0x22:
+    for r in st: r[3:19] = [0] * 16
+bad = [i for i in range(min(len(nes), len(st))) if nes[i] != st[i]]
+print('differ', len(bad), 'lens', len(nes), len(st))
+for i in bad[:2] + [b for b in bad if b > 5][:3]:
+    print(i, 'NES', nes[i]); print(i, 'ST ', st[i])

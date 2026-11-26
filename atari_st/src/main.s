@@ -146,7 +146,10 @@ V_RSTATE        = 610                   | .w  a chamber's state ($3A: 8 the room
 V_RTIME         = 612                   | .w  its timer ($0724)
 V_POTS          = 614                   | 8 x 8 bytes: the treasure chamber's pots (chamber.s)
 V_AREA          = 678                   | .b x4: the save area (0, 1) of each buffer's sprites
-V_SIZE          = 682
+V_RHUD          = 682                   | .w x2: the status drawn in room buffers 0 and 1 (hearts, health)
+V_LPIC          = 686                   | 8 x 4: the enemies' chamber's pictures
+V_LAIR          = 718                   | 8 x 16: its enemies
+V_SIZE          = 846
 SAVESIZE        = 2*SLOTS*SLOT                  | two areas: only two buffers have sprites at a time
 .ifdef TEST
 TESTSIZE        = TEST_FRAMES*74                | as REC in test.s
@@ -155,7 +158,7 @@ TESTSIZE        = TEST_FRAMES*74                | as REC in test.s
 TESTSIZE        = 4096
 .else
 .ifdef CHAMBERTEST
-TESTSIZE        = 16384
+TESTSIZE        = 40960
 .else
 TESTSIZE        = 0
 .endif
