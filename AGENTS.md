@@ -253,8 +253,14 @@ damage, a table), read it from the disassembly rather than guessing.
   Space or Alt = fire. Esc or Tab opens the menu (for now a pause; the inventory screen goes there); in it,
   Esc or Tab goes back, Q leaves the game. `read_pad` in `main.s` turns this into NES pad bits.
 - **Timing**: `pit_test.py` lists the frames that took more than a VBL. A Hatari profile was tried but gave
-  no data with the debugger's breakpoints; switching `wait_beam` off in a test build showed that most of the
-  lost time was the wait for the beam.
+  no data with the debugger's breakpoints. Variables for the test build (given to `pit_test.py` through the
+  environment, so its own `make` uses them): `NOBEAM=1` skips the wait for the beam, `PROF=1` draws no
+  sprites, `PROF=2` runs no enemies, `PROF=4` writes `PROF.BIN` (in the test's GEMDOS folder: per frame the
+  window line at the start, after the logic and after the drawing, each with the VBLs gone by). That showed
+  a 16 x 16 sprite took about 10,000 cycles; `draw_sprite` now shifts by 9-15 as 7-1 to the left and leaves
+  plane 3 out (sprites use colours 0-7; `make_w1.py` checks it), which brought the hopper scene from 26 lost
+  frames in 100 to none, the platform scene from 31 in 190 to 12. Drawing band by band behind the beam was
+  tried and was slower than one wait for the lowest sprite.
 - **Test against the NES**: `tools/pit_test.py ext/KidIcarus.nes tools/scripts/pit_walk.txt --tos <etos512k.img>`
   plays the script on the NES runner and on a test build in Hatari (`make -C atari_st test`: scripted pad,
   log written to a GEMDOS drive) and compares Pit's x, y and the camera every frame, and counts frames that

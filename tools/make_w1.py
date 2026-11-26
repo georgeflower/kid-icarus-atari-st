@@ -521,6 +521,15 @@ def main():
     L.append("stage_buf:                      | the stage being played, unpacked")
     L.append("        .space  %d" % stage_buf)
     L.append("        .even")
+    # draw_sprite leaves plane 3 of a sprite out (only clears it under the mask): sprites must use ST colours 0-7
+    for lab in ("pit_frames", "spr16_gfx", "spr8_gfx", "jumper_gfx", "flock_gfx", "arrow_gfx", "pot_gfx", "plat_gfx"):
+        i = L.index(lab + ":") + 1 if (lab + ":") in L else None
+        words_ = []
+        while i is not None and i < len(L) and L[i].strip().startswith(".word"):
+            words_ += [int(v, 0) for v in L[i].strip().split(None, 1)[1].split(",")]
+            i += 1
+        if any(words_[k] for k in range(4, len(words_), 5)):
+            raise SystemExit("%s: a sprite uses a colour above 7 (plane 3)" % lab)
     open(os.path.join(args.outdir, "w1.s"), "w").write("\n".join(L) + "\n")
     print("w1.s: sprites in colours %s (near: %s)" % (" ".join("%02X" % c for c in base.nes),
           " ".join("%02X->%02X" % kv for kv in sorted(base.mapped.items())) or "none"), file=sys.stderr)

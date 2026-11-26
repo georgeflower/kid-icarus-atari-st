@@ -142,7 +142,50 @@ test_write:
         move.w  #0x3E,-(%sp)                    | Fclose
         trap    #1
         addq.l  #4,%sp
+9:
+.ifdef PROF4
+        clr.w   -(%sp)                          | profiling: the beam line after the logic and after the
+        pea     prof_name(%pc)                  | drawing, and the VBLs gone by then, 4 bytes a frame
+        move.w  #0x3C,-(%sp)
+        trap    #1
+        addq.l  #8,%sp
+        move.w  %d0,%d7
+        pea     prof_buf(%pc)
+        move.l  #6*TEST_FRAMES,-(%sp)
+        move.w  %d7,-(%sp)
+        move.w  #0x40,-(%sp)
+        trap    #1
+        lea     12(%sp),%sp
+        move.w  %d7,-(%sp)
+        move.w  #0x3E,-(%sp)
+        trap    #1
+        addq.l  #4,%sp
+.endif
+        rts
+.ifdef PROF4
+prof_name:
+        .asciz  "C:\\PROF.BIN"
+        .even
+prof_mark:                                      | d1 = 0 at the start, 2 after the logic, 4 after the drawing
+        lea     test_vars(%pc),%a4
+        move.w  T_FRAME(%a4),%d0
+        cmp.w   #TEST_FRAMES,%d0
+        bcc.s   9f
+        mulu    #6,%d0
+        add.w   %d1,%d0
+        lea     prof_buf(%pc),%a4
+        add.w   %d0,%a4
+        move.w  V_VBL(%a5),%d0
+        sub.w   V_LASTVBL(%a5),%d0
+        move.b  %d0,1(%a4)
+
+        bsr     beam_line
+        move.b  %d0,(%a4)
 9:      rts
+        .data
+prof_buf:       .space  6*TEST_FRAMES
+        .text
+.endif
 test_name:
         .asciz  "C:\\PITLOG.BIN"
         .even

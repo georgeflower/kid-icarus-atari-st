@@ -390,6 +390,10 @@ pwtest_name:
 | ---- the frame loop -----------------------------------------------------------------------------
 frame:
         bsr     wait_frame
+.ifdef PROF4
+        moveq   #0,%d1
+        bsr     prof_mark
+.endif
         bsr     tidy_old                        | the buffer shown before: put back what Pit and the status covered
         bsr     read_pad
 .ifdef TEST
@@ -400,9 +404,11 @@ frame:
         bsr     doors
         bsr     camera
         bsr     arrows
+.ifndef PROF2
         bsr     flock                           | $91F4
         bsr     walkers
         bsr     group2                          | $862A
+.endif
         bsr     shot                            | $9175
         tst.w   V_DOOR(%a5)                     | a chamber door: the room, then back here
         beq.s   6f
@@ -436,7 +442,16 @@ frame:
 .endif
 0:      bsr     new_stage
         bra     frame
-1:      bsr     show                            | scroll, Pit, status; the new screen address
+1:
+.ifdef PROF4
+        moveq   #2,%d1
+        bsr     prof_mark
+.endif
+        bsr     show                            | scroll, Pit, status; the new screen address
+.ifdef PROF4
+        moveq   #4,%d1
+        bsr     prof_mark
+.endif
         addq.w  #1,V_FC(%a5)
 .ifdef TEST
         bsr     test_log
@@ -1051,11 +1066,8 @@ show:
         move.l  (%sp)+,%a0
         bsr     set_base
         bra     draw_sprites
-5:      bsr     wait_beam                       | same buffer: the sprites move on the screen being shown,
-        move.w  V_K(%a5),%d0                    | so only once the beam has left the picture
-        bsr     restore_sprites
-        move.w  V_HEARTS(%a5),%d0               | hearts or health changed: the status again
-        cmp.w   V_HUDVAL(%a5),%d0
+5:      move.w  V_HEARTS(%a5),%d0               | same buffer: hearts or health changed: the status again
+        cmp.w   V_HUDVAL(%a5),%d0               | (in the margin: no sprite there)
         bne.s   7f
         moveq   #0,%d0
         move.b  V_HEALTH+1(%a5),%d0
@@ -1070,7 +1082,40 @@ show:
         bsr     clear_hud
         move.l  (%sp)+,%a0
         bsr     draw_hud
-6:      bra     draw_sprites
+6:
+.ifndef NOBEAM
+        bsr     wait_beam                       | the sprites move on the screen being shown, so only once
+.endif
+        move.w  V_K(%a5),%d0                    | the beam has passed the lowest of them
+        bsr     restore_sprites
+        bra     draw_sprites
+
+
+| d0 = the window line the shifter is on now (0 above the window, 200 below it, 300 after a new VBL)
+beam_line:
+        moveq   #0,%d0
+        move.w  V_LASTVBL(%a5),%d1
+        cmp.w   V_VBL(%a5),%d1
+        beq.s   3f
+        move.w  #300,%d0                        | (late: a VBL has come; draw the rest at once)
+        rts
+3:
+        move.b  0xffff8205.w,%d0
+        swap    %d0
+        move.b  0xffff8207.w,%d0
+        lsl.w   #8,%d0
+        move.b  0xffff8209.w,%d0
+        sub.l   V_WIN(%a5),%d0
+        bpl.s   1f
+        moveq   #0,%d0
+        rts
+1:      cmp.l   #200*LINE,%d0
+        bcs.s   2f
+        move.w  #200,%d0
+        rts
+2:      divu    #LINE,%d0
+9:      rts
+
 
 | Wait until the shifter has shown the last line of the window (the video counter, $FF8205-09, passes it)
 | or a VBL has come. Then there are about 60 lines of border (some 30,000 cycles) before the next picture.
@@ -1177,6 +1222,9 @@ restore_sprites:
 
 | Draw the arrows and Pit into buffer V_K at its window.
 draw_sprites:
+.ifdef PROF1
+        rts
+.endif
         move.w  V_K(%a5),%d1
         move.w  V_DISP(%a5),%d0
         bsr     window
@@ -1314,6 +1362,8 @@ draw_sprite:
         lea     V_SCR(%a5),%a2
         move.w  #-8,%a4
 4:      subq.w  #1,%d6
+        cmp.w   #8,%d5                          | shifts 9-15 as 7-1 to the left (fewer cycles)
+        bhi     6f
 5:      moveq   #0,%d0                          | mask: 1 = keep the background
         move.w  (%a0)+,%d0
         swap    %d0
@@ -1321,7 +1371,7 @@ draw_sprite:
         not.l   %d0
         move.w  %d0,%d4
         swap    %d0
-| the four planes, unrolled
+| the planes, unrolled
         moveq   #0,%d1
         move.w  (%a0)+,%d1
         swap    %d1
@@ -1349,18 +1399,51 @@ draw_sprite:
         swap    %d1
         and.w   %d0,(%a1)
         or.w    %d1,(%a1)+
-        moveq   #0,%d1
-        move.w  (%a0)+,%d1
-        swap    %d1
-        lsr.l   %d5,%d1                         | left word high, right word low
-        and.w   %d4,(%a2)
-        or.w    %d1,(%a2)+
-        swap    %d1
-        and.w   %d0,(%a1)
-        or.w    %d1,(%a1)+
+        addq.w  #2,%a0                          | plane 3: sprites use colours 0-7, so it is
+        and.w   %d4,(%a2)+                      | only cleared under the mask
+        and.w   %d0,(%a1)+
         lea     LINE-8(%a1),%a1
         add.w   %a4,%a2
         dbra    %d6,5b
+        rts
+6:      neg.w   %d5
+        add.w   #16,%d5
+7:      moveq   #0,%d0
+        move.w  (%a0)+,%d0
+        lsl.l   %d5,%d0
+        not.l   %d0
+        move.w  %d0,%d4
+        swap    %d0
+        moveq   #0,%d1
+        move.w  (%a0)+,%d1
+        lsl.l   %d5,%d1                         | (the same: w << (16 - shift))
+        and.w   %d4,(%a2)
+        or.w    %d1,(%a2)+
+        swap    %d1
+        and.w   %d0,(%a1)
+        or.w    %d1,(%a1)+
+        moveq   #0,%d1
+        move.w  (%a0)+,%d1
+        lsl.l   %d5,%d1                         | (the same: w << (16 - shift))
+        and.w   %d4,(%a2)
+        or.w    %d1,(%a2)+
+        swap    %d1
+        and.w   %d0,(%a1)
+        or.w    %d1,(%a1)+
+        moveq   #0,%d1
+        move.w  (%a0)+,%d1
+        lsl.l   %d5,%d1                         | (the same: w << (16 - shift))
+        and.w   %d4,(%a2)
+        or.w    %d1,(%a2)+
+        swap    %d1
+        and.w   %d0,(%a1)
+        or.w    %d1,(%a1)+
+        addq.w  #2,%a0                          | plane 3: sprites use colours 0-7, so it is
+        and.w   %d4,(%a2)+                      | only cleared under the mask
+        and.w   %d0,(%a1)+
+        lea     LINE-8(%a1),%a1
+        add.w   %a4,%a2
+        dbra    %d6,7b
 9:      rts
 
 | ---- the status display, left margin ----------------------------------------------------------

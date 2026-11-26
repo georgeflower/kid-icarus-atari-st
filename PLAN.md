@@ -63,6 +63,8 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Memory: the sprite save slots now take two areas instead of four (21 KB saved).
 - Done: the enemies' chamber ($22), checked against the NES frame by frame; the rooms are now drawn in
   two buffers taking turns, so their sprites never race the beam.
+- Speed: sprites draw about a fifth faster (shifts over 8 done to the left, plane 3 left out); the hopper
+  scene no longer loses frames, the platform scene loses 12 in 190 (was 31).
 - Next: the chambers' text, then the shop and black market, the training room, `$24`, `$27`;
   using the feathers (when falling) and hammers; an inventory screen;
   the title picture; where the NES takes a password in (not on the menu: to find), the
