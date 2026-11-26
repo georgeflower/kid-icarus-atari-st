@@ -475,6 +475,62 @@ def main():
     L.append("        .byte " + ",".join("%d" % c for c in content_pic))
     L.append("        .even")
     words(L, "pot_gfx", pics, "the pot, its three puffs, the contents (16 x 16)")
+    # the chambers' text ($95D4): 13 scripts from the pointers at $9702, as the game's bytes
+    L.append("text_scripts:                   | bank 6 $9702: offsets of the 13 scripts from here")
+    tx, offs = [], []
+    for i in range(13):
+        p = b6[0x9702 - 0x8000 + 2 * i] | b6[0x9703 - 0x8000 + 2 * i] << 8
+        offs.append(26 + len(tx))
+        while True:
+            c = b6[p - 0x8000]
+            tx.append(c)
+            p += 1
+            if c == 0xFF:
+                break
+    L.append("        .word " + ",".join("%d" % o for o in offs))
+    for i in range(0, len(tx), 24):
+        L.append("        .byte " + ",".join("0x%02X" % c for c in tx[i:i + 24]))
+    L.append("        .even")
+    # the shops ($25 the shop, $26 the black market): items, prices, places, haggling (fixed bank $EFC5-$EFF2)
+    fx = lambda a: w1.prg[7 * 0x4000 + a - 0xC000]
+    for lab, a, n, com in (("shop_items", 0xEFC5, 15, "$EFC5: three items per kind of shop (0-4)"),
+                           ("bm_items", 0xEFD4, 6, "$EFD4: the black market's per weapon: not owned, owned"),
+                           ("shop_prices_t", 0xEFDA, 18, "$EFDA: three prices per item 5-10 (tens, two digits)"),
+                           ("bm_prices", 0xEFEC, 6, "$EFEC: the black market's per weapon: not owned, owned"),
+                           ("haggle_table", 0xEFF2, 20, "$EFF2: by world ($8FF0: 0, 5, 10, 15) + strength (0-4)")):
+        L.append("%s:%s| %s" % (lab, " " * max(1, 32 - len(lab) - 1), com))
+        L.append("        .byte " + ",".join("0x%02X" % fx(a + i) for i in range(n)))
+    L.append("item_places:                    | $89CC: y, flags, target, x of the three items and the god's gift")
+    L.append("        .byte " + ",".join("0x%02X" % b6[0x89CC - 0x8000 + i] for i in range(16)))
+    L.append("        .even")
+    # their pictures (16 x 16): the three keepers (shop: pose 2, black market: $9C, the god: 3, from $C667 as
+    # seen in the NES's sprites), then items 0-10 ($8D20 poses through $C4CD: the left column of 8; the barrel
+    # and the second weapon through $C667)
+    shop = [[(0x5B, 0, 0, 0), (0x5B, 0x40, 8, 0), (0x5C, 0, 0, 8), (0x5C, 0x40, 8, 8)],
+            [(0x0E, 0, 0, 0), (0x0E, 0x40, 8, 0), (0x5C, 0, 0, 8), (0x5C, 0x40, 8, 8)],
+            [(0x0E, 0, 0, 0), (0x0E, 0x40, 8, 0), (0x1E, 0, 0, 8), (0x1E, 0x40, 8, 8)]]
+    shop_q = [0, 0, 0]
+    item_pose = {0x33: (0x95, 0x96, 0x41), 0x34: (0x9B, 0x9C, 0x01), 0x35: (0x3F, 0x4F, 0x41), 0x36: (0x48, 0x58, 0x01),
+                 0x37: (0x49, 0x59, 0x41), 0x38: (0xAA, 0xAB, 0x01), 0x39: (0x34, 0x55, 0x41), 0x60: (0x9F, 0xAF, 0x00),
+                 0x61: (0x8E, 0x8F, 0x40)}
+    for c in range(11):
+        pose = b6[0x8D20 - 0x8000 + c]
+        if pose == 0x96:                        # the barrel
+            shop.append([(0x50, 0, 0, 0), (0x50, 0x40, 8, 0), (0x51, 0, 0, 8), (0x51, 0x40, 8, 8)])
+            shop_q.append(0)
+        elif pose == 0x97:                      # the second weapon
+            shop.append([(0x3E, 0, 0, 0), (0x3E, 0x80, 0, 8)])
+            shop_q.append(0)
+        else:
+            t, b, a = item_pose[pose]
+            shop.append([(t, a & 0xC0, 0, 0), (b, a & 0xC0, 0, 8)])
+            shop_q.append(a & 3)
+    L.append("shop_dy:                        | the line each picture starts at, from y: $C667 y - 7, $C4CD y - 8")
+    L.append("        .byte " + ",".join("7" if i < 3 or b6[0x8D20 - 0x8000 + i - 3] in (0x96, 0x97) else "8"
+                                         for i in range(14)))
+    L.append("        .even")
+    words(L, "shop_gfx", [compose(w1, parts, 16, rsp(q), base) for parts, q in zip(shop, shop_q)],
+          "the keepers of the shop, the black market and the god; items 0-10")
     L.append("door_rooms:                     | the room behind doors $20-$27")
     L.append("        .byte " + ",".join("%d" % r for r in door_room))
     L.append("        .even")
@@ -522,7 +578,7 @@ def main():
     L.append("        .space  %d" % stage_buf)
     L.append("        .even")
     # draw_sprite leaves plane 3 of a sprite out (only clears it under the mask): sprites must use ST colours 0-7
-    for lab in ("pit_frames", "spr16_gfx", "spr8_gfx", "jumper_gfx", "flock_gfx", "arrow_gfx", "pot_gfx", "plat_gfx"):
+    for lab in ("pit_frames", "spr16_gfx", "spr8_gfx", "jumper_gfx", "flock_gfx", "arrow_gfx", "pot_gfx", "plat_gfx", "shop_gfx"):
         i = L.index(lab + ":") + 1 if (lab + ":") in L else None
         words_ = []
         while i is not None and i < len(L) and L[i].strip().startswith(".word"):

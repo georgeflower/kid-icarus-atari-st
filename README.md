@@ -7,11 +7,12 @@ You need your own ROM: put it in `ext/KidIcarus.nes`. Nothing from the ROM is in
 
 ## Status
 
-Stages 1-1 to 1-3: the scrolling, Pit's movement and shooting, World 1's enemies (snakes, jumpers, flyers, crawlers, hoppers, pop-ups) and moving platforms, the exit from one stage to the next through the score corridor, and the chamber doors (the treasure chamber and the enemies' chamber work; the others are still empty), and the feather that saves Pit from a fall. What is left is in [PLAN.md](PLAN.md).
+Stages 1-1 to 1-3: the scrolling, Pit's movement and shooting, World 1's enemies (snakes, jumpers, flyers, crawlers, hoppers, pop-ups) and moving platforms, the exit from one stage to the next through the score corridor, and the chamber doors (the treasure chamber, the enemies' chamber, the shop and the black market work; the training room and the god's chamber are still empty), and the feather that saves Pit from a fall. What is left is in [PLAN.md](PLAN.md).
 
 Controls: joystick or cursor keys. Up jumps (hold it for a higher jump), fire shoots, down ducks or drops
 through a platform. To shoot upwards, hold fire and push up; while up stays pushed, every press of fire
-shoots up. Space or Alt work as fire. Esc or Tab pauses; Q in the pause goes back to the desktop. Needs about 260 KB free.
+shoots up. Space or Alt work as fire. In a shop, jump into an item to buy it; H haggles (once a visit).
+Esc or Tab pauses; Q in the pause goes back to the desktop. Needs about 260 KB free.
 
 ## Build (Linux, or Windows through WSL)
 
@@ -28,6 +29,7 @@ The build reads the ROM from `ext/KidIcarus.nes` (`make -C atari_st ROM=...` for
 
 ```
 python3 tools/pit_test.py ext/KidIcarus.nes tools/scripts/pit_walk.txt --tos etos512k.img
+sh tools/all_tests.sh ext/KidIcarus.nes etos512k.img      # every comparison, a line each
 ```
 
 ## Study the NES game

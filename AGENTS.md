@@ -224,8 +224,26 @@ damage, a table), read it from the disassembly rather than guessing.
   YOUR PICK.", 5 "MAY I HELP YOU? WE HAVE EVERYTHING.", 6 "I GUESS I CAN'T WIN!", 7 "GO ON! WHO DO YOU THINK I
   AM?", 8 "THANK-YOU VERY MUCH.", 9 "WHAT DO YA SAY! TRY BUYING FROM ME.", 10 "OK KID, I'LL LET YOU HAVE IT ON
   CREDIT.", 11 "HA,HA,HA, THANKS A LOT.", 12 "LET ME REMOVE THE EGGPLANT CURSE.", 13 "POWER UP!" (the corridor's
-  80-frame picture). Not done on the ST yet; nor the shop (`$8B3D`: three items in `$0770`-`$0790`, the keeper
-  at `$0760`, prices at `$04F1`) or the training room (`$8791`: `$0726` = 60 times 32 frames to endure).
+  80-frame picture). The room's own code runs after it each frame, so a state waits for `$04E2` = 0; the NMI
+  clears at once. On the ST in `shop.s` (`text_step`): the characters go into a grid of NES rows 6, 8 and 14
+  (`V_TXG`), and `r_show` draws the places that differ from what each room buffer holds.
+- **The shops** (`$25` `$8B3D`, `$26` the black market `$8FF4`): state 6 (`$8B5D`) picks the kind (`$04EB`: the
+  black market 5, else the random byte & 3, 3 as 2; 3-4 are the fortresses'), its three items (`$EFC5`, or per
+  weapon owned `$EFD4`/`$EFD7`) and prices (`$04F1`, tens as two digits: `$EFDA[(item-5)*3 + $04EC]`, the black
+  market `$EFEC`/`$EFEF`); the NMI writes them on row 14, columns 9, 14, 19 (`$8F4A`). State 8: the welcome
+  (5, or 9) with Pit still, the keeper (pose 2, `$9C`) at (88, 120), the items at (136, 88/120/156) (`$89CC`).
+  State 9: Pit moves; touching an item while all three are there (`$D9BE`: |dy| < 12, |dx| < 8: he has to
+  jump) buys it if the hearts reach (`$8D2B`, `$8E03`: 0-2 weapons, 4 barrel, 5 chalice: health + 7, 6
+  bottle, 7 hammer, 8 feather, 9 torch, 10 pencil; points to skill); the black market sells on credit with
+  the card and no debt (`card_debt` `$014C` = the missing hearts, hearts 0). Then the other items go (each
+  checks that all three are there), `$0724` = `$80` counts every 4 frames: the shop says 8 at `$90`, clears at
+  `$D0` and restocks with a new kind at `$F8`; the black market says 11 (10 on credit, and skill loses the
+  points of 16) and sells nothing more. Haggling (`$8C5E`, the second pad's A and B: the H key on the ST) once
+  a visit: after 16 frames 6 or 7, then the price row is `$EFF2[world*5 + strength (4 at most)] + 1`: World 1
+  with strength 0 dearer (2), else cheaper (1). On the ST in `shop.s`. `HEARTS=500 FCADJ=1 CHAMST=0x80
+  tools/room_test.py 25 5 room25 700` (and 26, and `CARD=1 HEARTS=100` for credit) match the NES frame by frame
+  (`$04EB` from the state is given to the check build: `CHAMKIND`). Not done: the training room (`$8791`:
+  `$0726` = 60 times 32 frames to endure) and `$24`.
 - **Camera** (bank 2 `$9411`): while Pit is above line 128 the camera moves up one line a frame and Pit down
   one, until the stage's top. It never moves down. `$FD`/`$1A` count the camera down.
 - Worlds 1 and 3 scroll up; World 2 scrolls sideways; fortresses are flip-screen mazes; the sky world
@@ -333,6 +351,7 @@ atari_st/src/password.s  the "SACRED WORDS" screen and its password, the menu
 atari_st/src/score.s     score and skill
 atari_st/src/corridor.s  the score corridor between stages and its tally
 atari_st/src/chamber.s   the chambers behind the doors: the room, the way in and back, the treasure chamber
+atari_st/src/shop.s      the chambers' text, the shop and the black market
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)
 atari_st/tools/          make_prg.py, make_disk.py, lzpack.py, check_reach.py (from the Zelda port)

@@ -22,6 +22,9 @@ frames = int(sys.argv[4]) if len(sys.argv) > 4 else 900
 pad = importlib.import_module(script).pad
 B = {0x01: 'RIGHT', 0x02: 'LEFT', 0x40: 'B', 0x80: 'A', 0x08: 'UP', 0x04: 'DOWN', 0x42: 'LEFT+B', 0x41: 'RIGHT+B'}
 
+HEARTS = int(os.environ.get('HEARTS', '50'))
+SHOP = door in (0x25, 0x26)
+CARD = int(os.environ.get('CARD', '0'))         # the card (the black market's credit)
 used = []
 _orig = nesrun.Nes.step
 def _step(self):
@@ -32,7 +35,11 @@ nesrun.Nes.step = _step
 
 def nes_run():
     n = pickle.load(open(ROOT + '/build/w1_room%02x.pkl' % door, 'rb'))
-    n.ram[0x14A] = 50; n.ram[0x14B] = 0
+    n.ram[0x14A] = HEARTS & 255; n.ram[0x14B] = HEARTS >> 8
+    if CARD:
+        n.ram[0x14E] = 1
+    global KIND
+    KIND = n.ram[0x4EB]
     fc = n.ram[0x14]
     out, rng = [], []
     for f in range(frames):
@@ -42,12 +49,15 @@ def nes_run():
             break
         rng.append(used[-1] if used else n.ram[0x26]); used.clear()
         rec = [n.ram[0x720], n.ram[0x723], n.ram[0x14A]]
-        for i in range(8):
+        if SHOP:                # state, timer, text, its place, items, prices, feathers, bottles, hearts' high byte,
+            rec += [n.ram[a] for a in (0x3A, 0x724, 0x4E2, 0x4E4, 0x771, 0x781, 0x791, 0x4F1, 0x4F2, 0x4F3,
+                                       0x150, 0x151, 0x14B, 0x4EC, 0x70, 0x71)]    # price row, haggling
+        for i in range(8 if not SHOP else 0):
             s = 0x760 + 16 * i
             rec += [n.ram[s + 1], n.ram[s + 2]] if door < 0x22 else [0, 0]
         for i in range(8):
             s = 0x760 + 16 * i
-            rec += [n.ram[s], n.ram[s + 1], n.ram[s + 3]] if door == 0x22 else [0, 0, 0]
+            rec += [n.ram[s], n.ram[s + 1], n.ram[s + 3]] if door == 0x22 or (SHOP and i < 4) else [0, 0, 0]
         out.append(rec)
     return out, rng, fc
 
@@ -59,6 +69,9 @@ open(ROOT + '/atari_st/build/generated/chamrng.s', 'w').write(
 d = ROOT + '/atari_st'
 syms = ['--defsym', 'CHAMBERTEST=%d' % door, '--defsym', 'CHAMIDLE=%d' % idle,
         '--defsym', 'CHAMFC=%d' % ((fc - idle + int(os.environ.get('FCADJ', '0'))) & 255), '--defsym', 'CHAMRNGTAB=1', '--defsym', 'CHAMSCRIPT=1']
+syms += ['--defsym', 'CHAMHEARTS=%d' % HEARTS] + (['--defsym', 'CHAMCARD=1'] if CARD else [])
+if SHOP:
+    syms += ['--defsym', 'CHAMKIND=%d' % KIND]
 if len(sys.argv) > 5:
     syms += ['--defsym', 'CHAMRNG=%s' % sys.argv[5]]
 if os.environ.get('CHAMST'):
@@ -81,9 +94,13 @@ subprocess.run(['timeout', '600', 'hatari', '--confirm-quit', 'false', '--tos',
 data = open(HD + '/CHAM.BIN', 'rb').read()
 R = 43
 st = [list(data[i:i + R]) for i in range(0, len(data) - R + 1, R)]
-if door >= 0x22:
+if 0x22 <= door < 0x25:
     for r in st: r[3:19] = [0] * 16
+if SHOP:
+    for r in st: r[31:43] = [0] * 12
 bad = [i for i in range(min(len(nes), len(st))) if nes[i] != st[i]]
 print('differ', len(bad), 'lens', len(nes), len(st))
+if os.environ.get("COL"):
+    c = int(os.environ["COL"]); a, b = int(os.environ.get("FROM", "0")), int(os.environ.get("FROM", "0")) + 40; print("NES", [r[c] for r in nes[a:b]]); print("ST ", [r[c] for r in st[a:b]])
 for i in bad[:2] + [b for b in bad if b > 5][:3]:
     print(i, 'NES', nes[i]); print(i, 'ST ', st[i])

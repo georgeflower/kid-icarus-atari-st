@@ -6,6 +6,7 @@
 | $51 over $52), no enemies. Not done yet: what is in the rooms (the pots, the shop, the god...).
 
 chamber:
+        bsr     text_reset
         move.l  V_SCOLL(%a5),-(%sp)             | the stage's map numbers and rows, for the way back
         move.w  V_SROWS(%a5),-(%sp)
         move.w  V_CAM(%a5),V_RCAM(%a5)          | $8191
@@ -85,10 +86,17 @@ chamber:
         dbra    %d7,2b
 .ifdef CHAMBERTEST
         move.w  #CHAMRNG,V_RNG(%a5)             | check build: the room as in build/w1_roomNN.pkl
-        move.w  #50,V_HEARTS(%a5)
+.ifndef CHAMHEARTS
+CHAMHEARTS = 50
+.endif
+        move.w  #CHAMHEARTS,V_HEARTS(%a5)
+.ifdef CHAMCARD
+        st      V_ITEMS+3(%a5)
+.endif
 .endif
         bsr     pots_setup                      | $8362 (the treasure chamber)
         bsr     lair_setup                      | $86DA (the enemies' chamber)
+        bsr     shop_setup                      | $8B5A, $9011 (the shops)
         move.l  (%sp)+,%a0                      | the room's colours ($3A = 7: the NES fades in, 48 frames)
         bsr     set_colours
         bsr     r_show
@@ -103,7 +111,15 @@ chamber:
 r_frame:
         bsr     wait_vbl
         bsr     random
+        bsr     text_step                       | $95D4
         move.w  V_RSTATE(%a5),%d0
+        cmp.w   #10,%d0
+        bcc.s   r_end
+        move.w  V_DOOR(%a5),%d1
+        cmp.b   #0x25,%d1
+        beq.s   r_shop
+        cmp.b   #0x26,%d1
+        beq.s   r_shop
         cmp.w   #9,%d0
         beq.s   r_god
         bcc.s   r_end
@@ -136,6 +152,16 @@ r_end:  bsr     pots_end                        | $3A = 10 ($8120): only the god
         moveq   #0x3F,%d0
         and.w   V_RTIME(%a5),%d0
         beq.s   r_leave
+        bra.s   r_draw
+r_shop: bsr     read_pad
+.ifdef CHAMBERTEST
+        bsr     cham_pad
+        bsr     cham_rng
+        cmp.w   #10,V_RSTATE(%a5)
+        bcc     r_end
+.endif
+        bsr     shop_frame
+        bsr     text_flush                      | (the NMI clears the words at once, $9556)
 r_draw: bsr     r_show
         addq.w  #1,V_FC(%a5)
 .ifdef CHAMBERTEST
@@ -185,11 +211,30 @@ r_show:
         bsr     clear_hud
         move.l  (%sp)+,%a0
         bsr     draw_hud
-1:      bsr     draw_sprites
+1:      bsr     draw_text_cells                 | the words (background: after the sprites are put back)
+        bsr     draw_sprites
         bsr     draw_pots
         bsr     draw_lair
+        bsr     draw_shop
         move.l  V_WIN(%a5),%a0
         bra     set_base
+
+| $80B2: Pit's frame in a room ($CD3C), his hurt counter; Z set when he is at the room's door ($80DB)
+room_pit:
+        bsr     pit_update
+        tst.b   V_INV+1(%a5)
+        beq.s   1f
+        subq.b  #1,V_INV+1(%a5)
+1:      cmp.b   #0x21,S5(%a5)
+        beq.s   9f
+        cmp.b   #0x21,S6(%a5)
+9:      rts
+
+| $87C9 by the door: the end, 64 frames
+room_leave:
+        move.w  #10,V_RSTATE(%a5)
+        move.w  #0x80,V_RTIME(%a5)
+        rts
 
 all_black:
         bsr     wait_vbl
@@ -803,17 +848,40 @@ cham_pad_end:
         .even
 cham_log:                                       | Pit's y, x, the hearts' low byte, the pots' flags and timers
         cmp.w   #CHAMIDLE,V_CTEST(%a5)
-        bcs.s   9f
+        bcs     9f
         move.l  V_TESTP(%a5),%a0
         move.b  V_PY+1(%a5),(%a0)+
         move.b  V_PX+1(%a5),(%a0)+
         move.b  V_HEARTS+1(%a5),(%a0)+
+        move.w  V_DOOR(%a5),%d0
+        cmp.b   #0x25,%d0
+        beq.s   3f
+        cmp.b   #0x26,%d0
+        beq.s   3f
         lea     V_POTS+1(%a5),%a1
         moveq   #POT_N-1,%d0
 1:      move.b  (%a1),(%a0)+
         move.b  1(%a1),(%a0)+
         addq.w  #8,%a1
         dbra    %d0,1b
+        bra.s   4f
+3:      move.b  V_RSTATE+1(%a5),(%a0)+          | the shops: as tools/room_test.py logs them
+        move.b  V_RTIME+1(%a5),(%a0)+
+        move.b  V_TXS+1(%a5),(%a0)+
+        move.b  V_TXI+1(%a5),(%a0)+
+        move.b  V_LAIR+17(%a5),(%a0)+
+        move.b  V_LAIR+33(%a5),(%a0)+
+        move.b  V_LAIR+49(%a5),(%a0)+
+        move.b  V_SPRICE(%a5),(%a0)+
+        move.b  V_SPRICE+1(%a5),(%a0)+
+        move.b  V_SPRICE+2(%a5),(%a0)+
+        move.b  V_ITEMS+1(%a5),(%a0)+
+        move.b  V_ITEMS(%a5),(%a0)+
+        move.b  V_HEARTS(%a5),(%a0)+
+        move.b  V_PIDX+1(%a5),(%a0)+
+        move.b  V_H70(%a5),(%a0)+
+        move.b  V_H71(%a5),(%a0)+
+4:
         lea     V_LAIR(%a5),%a1                 | and the enemies' y, flags, x
         moveq   #LAIR_N-1,%d0
 2:      move.b  (%a1),(%a0)+

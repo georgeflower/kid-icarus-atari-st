@@ -150,7 +150,30 @@ V_RHUD          = 682                   | .w x2: the status drawn in room buffer
 V_LPIC          = 686                   | 8 x 4: the enemies' chamber's pictures
 V_LAIR          = 718                   | 8 x 16: its enemies
 V_FLY           = 846                   | .w  $A7: the feather's flight, frames left
-V_SIZE          = 848
+V_TXS           = 848                   | .w  the chambers' text (shop.s): the script ($04E2)
+V_TXC           = 850                   | .w  its frame counter ($04E3)
+V_TXI           = 852                   | .w  its place in the script ($04E4)
+V_TXN           = 854                   | .w  $04E5
+V_TXM           = 856                   | .w  $04E6
+V_TXA           = 858                   | .w  the name table address of the last character ($0105)
+V_TXG           = 860                   | 96: the text on NES rows 6, 8 and 14 (32 places each, -1 none)
+V_TXD           = 956                   | 2 x 96: what room buffers 0 and 1 show of it
+V_SHOPK         = 1148                  | .w  the kind of shop ($04EB: 0-2 the shop, 5 the black market)
+V_PIDX          = 1150                  | .w  its row of prices ($04EC)
+V_CREDIT        = 1152                  | .w  bought on credit ($04ED)
+V_SITEMS        = 1154                  | 4: its three items ($04EE)
+V_SPRICE        = 1158                  | 4: their prices, tens as two digits ($04F1)
+V_H70           = 1162                  | .b  haggling: $70
+V_H71           = 1163                  | .b  haggled this visit ($71)
+V_SPIC          = 1164                  | 4: pictures of the keeper and the items (shop_gfx), -1 none
+V_DEBT          = 1168                  | .w  card_debt ($014C)
+V_WEAP          = 1170                  | 4: weapon_state ($013E, 3 bytes)
+V_TORCH         = 1174                  | .b  have_torch ($013A)
+V_PENCIL        = 1175                  | .b  have_pencil ($013B)
+V_STR           = 1176                  | .w  strength ($0152)
+V_R726          = 1178                  | .w  a chamber's second timer ($0726)
+V_P2            = 1180                  | .w  the second pad's A and B held (the H key: haggling)
+V_SIZE          = 1182
 SAVESIZE        = 2*SLOTS*SLOT                  | two areas: only two buffers have sprites at a time
 .ifdef TEST
 TESTSIZE        = TEST_FRAMES*74                | as REC in test.s
@@ -159,7 +182,7 @@ TESTSIZE        = TEST_FRAMES*74                | as REC in test.s
 TESTSIZE        = 4096
 .else
 .ifdef CHAMBERTEST
-TESTSIZE        = 40960
+TESTSIZE        = 57344                         | 1300 records of 43 bytes (cham_log)
 .else
 TESTSIZE        = 0
 .endif
@@ -601,6 +624,10 @@ random:
 | hold fire, push up, and every further press of fire shoots up. Keys: cursor keys, Space or Alt = fire.
 | Gives NES pad bits: 0 right, 1 left, 2 down, 3 up, 6 B, 7 A.
 read_pad:
+        lea     V_KEYS(%a5),%a0                 | H: the second pad's A and B (haggling in the shop)
+        moveq   #0,%d2
+        move.b  0x23(%a0),%d2
+        move.w  %d2,V_P2(%a5)
         moveq   #0,%d2                          | stick: 0 up, 1 down, 2 left, 3 right, 7 fire
         move.w  V_JOY(%a5),%d2
         and.w   #0x8F,%d2
@@ -763,6 +790,10 @@ start_menu:
 1:      clr.w   V_STAGE(%a5)
         clr.w   V_HEARTS(%a5)
         clr.l   V_ITEMS(%a5)
+        clr.l   V_WEAP(%a5)
+        clr.w   V_TORCH(%a5)
+        clr.w   V_STR(%a5)
+        clr.w   V_DEBT(%a5)
 9:      rts
 
 | ---- the stage ----------------------------------------------------------------------------------
@@ -1590,6 +1621,7 @@ clear_hud:                                      | keeps d4-d7
         .include "score.s"
         .include "corridor.s"
         .include "chamber.s"
+        .include "shop.s"
         .include "lz.s"
 .ifdef TEST
         .include "test.s"
