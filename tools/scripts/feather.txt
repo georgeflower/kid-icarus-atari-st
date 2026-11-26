@@ -1,0 +1,8 @@
+# A feather: from build/w1_hopper.pkl with one feather (--poke 150=1); Pit falls out at frame 103 and flies.
+104 -
+40 A
+30 A+RIGHT
+40 LEFT
+30 B
+60 A+LEFT
+50 RIGHT

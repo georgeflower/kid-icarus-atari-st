@@ -55,11 +55,14 @@ def run_nes(rom, steps, frames, start=None, state=None):
     nes.finish_nmi()                            # a whole frame's state, not one cut in the middle of its logic
     if start:
         nes.ram[0x723], nes.ram[0x720] = start
+    for a, v in POKES:
+        nes.ram[a] = v
     fc0 = nes.ram[0x14]
     global START_STATE
     START_STATE = (list(nes.ram[0x7C0:0x7E0]) + [nes.ram[0x40], nes.ram[0xA6], nes.ram[0x728], nes.ram[0x14A]]
-                   + list(nes.ram[0x7A0:0x7C0]) + [nes.ram[0x15]] + list(nes.ram[0x760:0x7A0]) + list(nes.ram[0x7F0:0x7F4]) + list(nes.ram[0x131:0x137]))
+                   + list(nes.ram[0x7A0:0x7C0]) + [nes.ram[0x15]] + list(nes.ram[0x760:0x7A0]) + list(nes.ram[0x7F0:0x7F4]) + list(nes.ram[0x131:0x137]) + list(nes.ram[0x14E:0x152]))
     out = []
+    prev_rng = nes.ram[0x26]                    # a frame's logic uses $26 as the frame before left it
     cam0 = None
     global LAGS
     LAGS = 0
@@ -82,11 +85,13 @@ def run_nes(rom, steps, frames, start=None, state=None):
             g2 = tuple(nes.ram[0x760 + 16 * k + i] for k in range(4) for i in range(4))
             sc = tuple(nes.ram[0x131:0x137])
             out.append((nes.ram[0x723], nes.ram[0x720], fd, arr, en, extra, flk, g2, sc))
-            RNG.append(nes.ram[0x26])
+            RNG.append(prev_rng)
+            prev_rng = nes.ram[0x26]
     return fc0, out[:frames]
 
 
 CAM_SHIFT = None
+POKES = []                                      # (address, value) put into the NES's RAM at the start
 LAGS = 0
 STAGE = 0
 RNG = []                                        # the NES's $26 each frame, for the test build
@@ -141,7 +146,11 @@ def main():
     ap.add_argument("--state", help="start the NES from this saved state (in World 1) instead of 1-1's start; "
                     "the ST gets its stage, camera, Pit and enemies (build/w1_N.pkl must hold stage 1-N's start: "
                     "tools/scripts/to_1_1.txt, to_1_2.txt)")
+    ap.add_argument("--poke", help="ADDR=VAL,... (hex) into the NES's RAM at the start, e.g. 150=1 for a "
+                    "feather; the ST gets Pit's items ($014E-$0151) from it")
     args = ap.parse_args()
+    if args.poke:
+        POKES.extend((int(a, 16), int(v, 16)) for a, v in (p.split("=") for p in args.poke.split(",")))
     steps = parse(args.script)
     total = sum(n for n, _ in steps)
     frames = args.frames or total

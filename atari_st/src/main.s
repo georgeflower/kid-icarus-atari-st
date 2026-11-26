@@ -149,7 +149,8 @@ V_AREA          = 678                   | .b x4: the save area (0, 1) of each bu
 V_RHUD          = 682                   | .w x2: the status drawn in room buffers 0 and 1 (hearts, health)
 V_LPIC          = 686                   | 8 x 4: the enemies' chamber's pictures
 V_LAIR          = 718                   | 8 x 16: its enemies
-V_SIZE          = 846
+V_FLY           = 846                   | .w  $A7: the feather's flight, frames left
+V_SIZE          = 848
 SAVESIZE        = 2*SLOTS*SLOT                  | two areas: only two buffers have sprites at a time
 .ifdef TEST
 TESTSIZE        = TEST_FRAMES*74                | as REC in test.s
@@ -433,6 +434,8 @@ frame:
         bne.s   4f                              | password screen, then the stage again
         cmp.w   #0xE8,V_PY(%a5)
         bcs.s   1f
+        tst.b   V_ITEMS+1(%a5)                  | (with a feather he flies next frame: pit_update)
+        bne.s   1f
 4:
 .ifndef TEST
         moveq   #60,%d7                         | a second's pause, then "SACRED WORDS"
@@ -821,6 +824,7 @@ new_stage:
 1:
 .endif
         move.w  #7,V_HEALTH(%a5)
+        clr.w   V_FLY(%a5)
         bsr     open_doors                      | the chamber doors open again
         bsr.s   stage_objects
         bra     stage_view

@@ -64,6 +64,12 @@ sample_points:                                  | (dy, dx) for $04D3-$04D9
 
 | ---- one frame of Pit ---------------------------------------------------------------------------
 pit_update:
+        cmp.b   #0xE8,PY(%a5)                   | $CBFF: out at the bottom with a feather: it starts ($CCB3)
+        bcs.s   0f
+        tst.b   V_ITEMS+1(%a5)
+        bne     feather_start
+0:      tst.w   V_FLY(%a5)                      | a feather: flying ($CD76)
+        bne     pit_fly
         bsr     take_samples
         bsr     on_platform                     | $E0E3
         clr.w   V_HSHIFT(%a5)
@@ -469,9 +475,11 @@ d2d6:
 7:      addq.b  #1,PY(%a5)
 9:      rts
 
-| $CD5C: a door at Pit's side (map number $20-$2F) takes him in. The exit door ($29) ends the stage;
+| $CD5C: a door at Pit's side (map number $20-$2F) takes him in (not while flying). The exit door ($29) ends the stage;
 | $20-$27 lead to the chambers (bank 6 $8075: V_DOOR = $3B).
 doors:
+        tst.w   V_FLY(%a5)
+        bne     9f
         move.b  S5(%a5),%d0
         move.b  %d0,%d1
         and.b   #0xF0,%d1
@@ -506,3 +514,147 @@ camera:
         subq.w  #1,V_CAM(%a5)
         move.w  #1,V_SCROLLED(%a5)
 9:      rts
+
+| ---- the feather ($CCB3, $CD76, $CDAA): out at the bottom with a feather, Pit flies up for 255 frames ----
+| ($A7 counts down; weapons_on bit 3). A held: the y speed goes up to -8 (or stays above, as after the
+| start's -64), else down to +8; left and right steer the x speed between -8 and +8, back to 0 otherwise;
+| speeds of 8 or more move a pixel a frame, smaller ones every other frame; walls stop him, a ceiling turns
+| him down ($10, 4 lower); at line $D0 or below the y speed is $D0. Poses 8 and $0A (flapping) +1 facing right.
+feather_start:
+        moveq   #0,%d0
+        tst.b   V_ITEMS+1(%a5)
+        beq.s   9f
+        subq.b  #1,V_ITEMS+1(%a5)
+        move.w  #0xFF,V_FLY(%a5)
+        move.b  #0xC0,YS(%a5)
+        subq.b  #4,PY(%a5)
+        clr.w   V_PITDEAD(%a5)
+        moveq   #1,%d0
+9:      rts
+
+pit_fly:
+        subq.w  #1,V_FLY(%a5)
+        bne.s   1f
+        rts                                     | ($CD86: the flight ends)
+1:      bsr     take_samples
+        clr.w   V_HSHIFT(%a5)
+        tst.b   AW(%a5)                         | $CF80: shots as on foot
+        beq.s   2f
+        subq.b  #1,AW(%a5)
+        bra.s   3f
+2:      btst    #HELD_B,V_NEW+1(%a5)
+        beq.s   3f
+        move.b  #0x10,AW(%a5)
+3:      move.b  YS(%a5),%d0                     | $CE79: the y speed
+        btst    #HELD_A,V_HELD+1(%a5)
+        beq.s   5f
+        tst.b   %d0                             | up
+        bpl.s   4f
+        cmp.b   #0xF8,%d0
+        bcs.s   6f
+4:      subq.b  #1,YS(%a5)
+        bra.s   6f
+5:      tst.b   %d0                             | down
+        bmi.s   51f
+        cmp.b   #8,%d0
+        bcc.s   6f
+51:     addq.b  #1,YS(%a5)
+6:      move.b  YS(%a5),%d0                     | $CEA6: y moves
+        bsr     fly_step
+        beq.s   8f
+        tst.b   YS(%a5)
+        bmi.s   7f
+        cmp.b   #0x40,S3(%a5)                   | down, unless on something
+        bcc.s   8f
+        cmp.b   #0x40,S4(%a5)
+        bcc.s   8f
+        addq.b  #1,PY(%a5)
+        bra.s   8f
+7:      cmp.b   #0x50,S9(%a5)                   | up, unless a ceiling: then turned down
+        bcc.s   71f
+        subq.b  #1,PY(%a5)
+        bra.s   8f
+71:     move.b  #0x10,YS(%a5)
+        addq.b  #4,PY(%a5)
+8:      move.b  XS(%a5),%d0                     | $CDD6: the x speed
+        btst    #HELD_R,V_HELD+1(%a5)
+        beq.s   10f
+        tst.b   %d0
+        bmi.s   9f
+        cmp.b   #8,%d0
+        bcc.s   12f
+9:      addq.b  #1,XS(%a5)
+        bra.s   12f
+10:     btst    #HELD_L,V_HELD+1(%a5)
+        beq.s   11f
+        tst.b   %d0
+        bpl.s   101f
+        cmp.b   #0xF8,%d0
+        bcs.s   12f
+101:    subq.b  #1,XS(%a5)
+        bra.s   12f
+11:     tst.b   %d0                             | neither: back towards 0
+        beq.s   12f
+        cmp.b   #0xFF,%d0
+        beq.s   12f
+        bmi.s   9b
+        subq.b  #1,XS(%a5)
+12:     move.b  XS(%a5),%d0                     | $CE0B: x moves
+        bsr     fly_step
+        beq.s   14f
+        tst.b   XS(%a5)
+        bmi.s   13f
+        cmp.b   #0x50,S5(%a5)                   | right, unless a wall
+        bcc.s   14f
+        cmp.b   #0x50,S7(%a5)
+        bcc.s   14f
+        addq.b  #1,PX(%a5)
+        bra.s   14f
+13:     cmp.b   #8,PX(%a5)                      | left, unless the edge or a wall
+        bcs.s   14f
+        cmp.b   #0x50,S6(%a5)
+        bcc.s   14f
+        cmp.b   #0x50,S8(%a5)
+        bcc.s   14f
+        subq.b  #1,PX(%a5)
+14:     moveq   #8,%d0                          | $CF00: the pose
+        move.b  YS(%a5),%d1
+        bpl.s   17f
+        cmp.b   #0xF0,%d1
+        bcs.s   15f
+        btst    #3,V_FC+1(%a5)
+        bne.s   17f
+        bra.s   16f
+15:     btst    #4,V_FC+1(%a5)
+        bne.s   17f
+16:     moveq   #0x0A,%d0
+17:     tst.b   XS(%a5)
+        bmi.s   18f
+        addq.b  #1,%d0
+18:     bsr     pose_select
+        moveq   #2,%d0                          | (head_shift)
+        tst.b   XS(%a5)
+        bpl.s   19f
+        moveq   #-2,%d0
+19:     move.w  %d0,V_HSHIFT(%a5)
+        cmp.b   #0xD0,PY(%a5)                   | $CDBB
+        bcs.s   20f
+        move.b  #0xD0,YS(%a5)
+20:     rts
+
+| a speed d0 moves this frame? 0 and -1 never; under 8 either way only on odd frames; else always (NE = move)
+fly_step:
+        tst.b   %d0
+        beq.s   9f
+        cmp.b   #0xFF,%d0
+        beq.s   9f
+        cmp.b   #8,%d0
+        bcs.s   1f
+        cmp.b   #0xF8,%d0
+        bcs.s   2f
+1:      btst    #0,V_FC+1(%a5)
+        rts
+2:      moveq   #1,%d0
+        rts
+9:      moveq   #0,%d0
+        rts

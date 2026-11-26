@@ -69,6 +69,10 @@ test_init:
         moveq   #5,%d0
 4:      move.b  (%a0)+,(%a1)+
         dbra    %d0,4b
+        move.b  (%a0)+,V_ITEMS+3(%a5)           | items: card $014E, hammers, feathers, bottles $0151
+        move.b  (%a0)+,V_ITEMS+2(%a5)
+        move.b  (%a0)+,V_ITEMS+1(%a5)
+        move.b  (%a0)+,V_ITEMS(%a5)
         lea     test_vars(%pc),%a4
         lea     test_input(%pc),%a0
         move.l  %a0,T_PTR(%a4)

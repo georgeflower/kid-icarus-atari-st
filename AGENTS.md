@@ -130,6 +130,14 @@ damage, a table), read it from the disassembly rather than guessing.
   below. New containers come empty: health is not filled up (seen after the corridor).
 - **Bottles** (`$DAA1`): when health reaches 0 with a bottle (`$0151 & $3F`), one is used and health is 7
   again; without one Pit dies. On the ST `health_out` in `enemies.s`.
+- **The feather** (`$CBFF`/`$CCB3`, `$CD76`, `$CDAA`): at the start of Pit's frame, y >= `$E8` with a feather
+  (`$0150`) uses one: `feather_timer` (`$A7`) 255, y speed `$C0`, y - 4, `weapons_on` bit 3 (his state
+  8-11 runs `$CD76`); without one he dies. Flying: A held moves the y speed towards -8 (from -64 it climbs
+  back), else towards +8; left/right move the x speed between -8 and 8, else back to 0 (-1 stays); a speed of
+  8 or more moves a pixel a frame, a smaller one on odd frames only; walls (`$50`+) stop him, a ceiling turns
+  him down (`$10`, 4 lower); at line `$D0` or below the y speed is set to `$D0`. Poses 8 and `$0A` by frame
+  bits, +1 facing right. No doors while flying. On the ST in `pit.s` (`feather_start`, `pit_fly`);
+  `feather.txt` (`--poke 150=1` on the hopper state) matches the NES for 350 frames.
 - **Death** (seen on the NES from 1-2, no bottles): about 78 frames after Pit falls out (or his health ends)
   bank 4 shows the "SACRED WORDS" screen with a password of 24 characters (name table rows 20 and 22);
   START there continues from the same stage's start with health 7 and the hearts kept.
@@ -207,7 +215,8 @@ damage, a table), read it from the disassembly rather than guessing.
   frame counter bit 3; one arrow sends it to `$DD9D` (no points). Pit's hurt counter is cleared on the way in.
   The room only ends by its door. `$DD55`, the big end's removal, also clears x and the target.
 - **The random byte is not computable**: `$EB59` runs in the loop that waits for the NMI, so `$26` changes
-  as often as the CPU is idle; the room test takes the value the room's code read (hooked at `$8827`).
+  as often as the CPU is idle; the room test takes the value the room's code read (hooked at `$8827`), and
+  `pit_test.py` gives the ST the value the NES had at the end of the frame before (a frame's logic reads that).
 - **The chambers' text** (bank 6 `$95D4`): `$04E2` = a script number (1-13, pointers at `$9702`); a character
   every 8 frames; `$FE` lo hi sets the place (`$20C8` row 6, `$2108` row 8, column 8; `$28xx` when `$3A` >=
   `$10`), `$FC` n waits, `$FD` n lo hi copies n characters from RAM, `$FF` ends; `$04E2` >= `$F0` clears the

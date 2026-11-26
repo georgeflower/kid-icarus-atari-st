@@ -1,0 +1,19 @@
+#!/bin/sh
+# Every comparison with the NES, one line each: tools/all_tests.sh ext/KidIcarus.nes etos512k.img
+# (the states in build/ are made by tools/make_*_state.py; see AGENTS.md)
+ROM=$1; TOS=$2
+T="python3 tools/pit_test.py $ROM"
+run() { printf '%-10s ' "$1"; shift; "$@" --tos "$TOS" 2>&1 | grep -E "frames compared|lost" | tail -1; }
+for s in pit_walk pit_climb pit_more pit_shoot pit_enemies; do run $s $T tools/scripts/$s.txt; done
+run pit_fall  $T tools/scripts/pit_fall.txt --start 34,100
+run pit_kill  $T tools/scripts/pit_kill.txt --start 110,60
+run pit_heart $T tools/scripts/pit_heart.txt --start 110,60
+run jumper    $T tools/scripts/jumper.txt --state build/w1_jumper.pkl
+run flock     $T tools/scripts/flock.txt --state build/w1_flock.pkl --frames 540
+run jumper2   $T tools/scripts/jumper2.txt --state build/w1_jumper2.pkl
+run crawler   $T tools/scripts/crawler.txt --state build/w1_crawler.pkl
+run hopper    $T tools/scripts/hopper.txt --state build/w1_hopper.pkl --frames 100
+run platform  $T tools/scripts/platform.txt --state build/w1_platform.pkl --frames 190
+run feather   $T tools/scripts/feather.txt --state build/w1_hopper.pkl --poke 150=1 --frames 350
+printf '%-10s ' room20; python3 tools/room_test.py 20 274 room20 520 1 2>&1 | grep differ
+printf '%-10s ' room22; FCADJ=1 CHAMST=0x80 python3 tools/room_test.py 22 4 room22 700 2>&1 | grep differ
