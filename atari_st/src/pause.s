@@ -1,0 +1,326 @@
+| The pause screen ($E1EA: START in a stage; Esc or Tab on the ST). $E3A9 draws it from the script at $E6AA and
+| $E41F puts the items' sprites; tools/make_w1.py keeps its name table rows 2-26 as pause_map (with nothing
+| had), and this puts in the numbers, the bars and the pictures. Esc or Tab goes back, Q leaves the game.
+| d0 = 1 when the player chose to leave.
+
+PZ_TOTAL        = 0                             | rows of pause_digits
+PZ_SCORE        = 11
+PZ_HEART        = 22
+PZ_COUNT        = 33
+PZ_STAGE        = 44
+
+pause:
+        bsr     all_black
+        move.l  V_WIN(%a5),%a0                  | the margins black (the status is drawn again after)
+        move.w  #199,%d0
+1:      clr.l   (%a0)
+        clr.l   4(%a0)
+        clr.l   8(%a0)
+        clr.l   12(%a0)
+        clr.l   144(%a0)
+        clr.l   148(%a0)
+        clr.l   152(%a0)
+        clr.l   156(%a0)
+        lea     LINE(%a0),%a0
+        dbra    %d0,1b
+        lea     stage_table(%pc),%a2            | (far)
+        add.l   #pause_map-stage_table,%a2              | the 25 rows of tiles
+        moveq   #0,%d1
+2:      moveq   #0,%d2
+3:      moveq   #0,%d0
+        move.b  (%a2)+,%d0
+        bsr     p_tile
+        addq.w  #1,%d2
+        cmp.w   #32,%d2
+        bne.s   3b
+        addq.w  #1,%d1
+        cmp.w   #25,%d1
+        bne.s   2b
+
+        lea     V_TSCORE(%a5),%a0               | TOTAL (row 4) and SCORE (6): 7 places to column 18
+        bsr     get3
+        moveq   #4,%d1
+        moveq   #18,%d2
+        moveq   #7,%d4
+        moveq   #PZ_TOTAL,%d6
+        bsr     p_num
+        lea     V_SCORE(%a5),%a0
+        bsr     get3
+        moveq   #6,%d1
+        moveq   #18,%d2
+        moveq   #7,%d4
+        moveq   #PZ_SCORE,%d6
+        bsr     p_num
+        moveq   #0,%d0                          | HEART (8): 3 places to column 15
+        move.w  V_HEARTS(%a5),%d0
+        moveq   #8,%d1
+        moveq   #15,%d2
+        moveq   #3,%d4
+        moveq   #PZ_HEART,%d6
+        bsr     p_num
+        moveq   #0,%d0                          | the counts on row 24: bottles ($013C: 1 at most, 8 with the
+        move.b  V_ITEMS(%a5),%d0                | barrel), hammers, feathers; tens only from 10
+        and.b   #0x1F,%d0
+        moveq   #1,%d1
+        btst    #6,V_ITEMS(%a5)
+        beq.s   4f
+        moveq   #8,%d1
+4:      cmp.w   %d1,%d0
+        bls.s   5f
+        move.w  %d1,%d0
+5:      moveq   #6,%d2
+        bsr     p_count
+        moveq   #0,%d0
+        move.b  V_ITEMS+2(%a5),%d0
+        moveq   #11,%d2
+        bsr     p_count
+        moveq   #0,%d0
+        move.b  V_ITEMS+1(%a5),%d0
+        moveq   #16,%d2
+        bsr     p_count
+        moveq   #1,%d0                          | STAGE w-s on row 13, columns 25 and 27
+        moveq   #13,%d1
+        moveq   #25,%d2
+        moveq   #1,%d4
+        moveq   #PZ_STAGE,%d6
+        bsr     p_num
+        moveq   #1,%d0
+        add.w   V_STAGE(%a5),%d0
+        moveq   #13,%d1
+        moveq   #27,%d2
+        moveq   #1,%d4
+        moveq   #PZ_STAGE,%d6
+        bsr     p_num
+        bsr     p_sprites
+
+        move.l  V_WIN(%a5),%a0
+        bsr     set_base
+        lea     stage_table(%pc),%a0            | (far)
+        add.l   #pause_pal-stage_table,%a0
+        bsr     set_colours
+6:      bsr     wait_vbl                        | wait for Esc/Tab let go and pressed again, or Q
+        lea     V_KEYS(%a5),%a0
+        tst.b   0x10(%a0)
+        bne.s   8f
+        moveq   #0,%d0
+        move.b  0x01(%a0),%d0
+        or.b    0x0F(%a0),%d0
+        move.w  V_MENUPREV(%a5),%d1
+        move.w  %d0,V_MENUPREV(%a5)
+        tst.b   %d0
+        beq.s   6b
+        tst.w   %d1
+        bne.s   6b
+        bsr     all_black                       | back: the stage drawn again
+        bsr     stage_view
+        move.l  V_SPAL(%a5),%a0
+        bsr     set_colours
+        moveq   #0,%d0
+        rts
+8:      moveq   #1,%d0
+        rts
+
+p_count:
+        moveq   #24,%d1
+        moveq   #2,%d4
+        moveq   #PZ_COUNT,%d6
+| d0.l a number, d4 places ending at row d1, column d2 (in NES rows), leading zeros blank but the last place;
+| d6 the row of pause_digits
+p_num:
+1:      bsr.s   div10
+        move.w  %d3,%d0
+        bsr.s   p_digit
+        move.l  %d5,%d0
+        subq.w  #1,%d2
+        subq.w  #1,%d4
+        beq.s   9f
+        tst.l   %d0
+        bne.s   1b
+2:      moveq   #10,%d0                         | blank
+        bsr.s   p_digit
+        subq.w  #1,%d2
+        subq.w  #1,%d4
+        bne.s   2b
+9:      rts
+p_digit:
+        lea     stage_table(%pc),%a0            | (far)
+        add.l   #pause_digits-stage_table,%a0
+        add.w   %d6,%a0
+        move.b  0(%a0,%d0.w),%d0
+        bra.s   p_tile_row
+
+| d0.l / 10: the quotient into d5, the remainder into d3
+div10:
+        move.l  %d0,%d5
+        clr.w   %d5
+        swap    %d5
+        divu    #10,%d5                         | remainder : high quotient
+        move.w  %d5,%d3
+        move.w  %d0,%d5
+        divu    #10,%d5                         | remainder : low quotient
+        swap    %d3
+        move.w  %d5,%d3
+        swap    %d5
+        exg     %d3,%d5                         | d5 = the quotient, d3.w = the remainder
+        rts
+
+| Tile d0 (of pause_tiles) at NES row d1 + 2 (window row d1), column d2. Keeps d1, d2.
+p_tile_row:
+        subq.w  #2,%d1
+        bsr.s   p_tile
+        addq.w  #2,%d1
+        rts
+p_tile:
+        lsl.w   #5,%d0
+        lea     stage_table(%pc),%a0            | (far)
+        add.l   #pause_tiles-stage_table,%a0
+        add.w   %d0,%a0
+        move.w  %d1,%d0
+        mulu    #8*LINE,%d0
+        move.l  V_WIN(%a5),%a1
+        add.l   %d0,%a1
+        move.w  %d2,%d0
+        lsr.w   #1,%d0
+        lsl.w   #3,%d0
+        add.w   %d0,%a1
+        move.w  %d2,%d0
+        and.w   #1,%d0
+        lea     PF(%a1,%d0.w),%a1
+        moveq   #7,%d0
+1:      move.b  (%a0)+,(%a1)
+        move.b  (%a0)+,2(%a1)
+        move.b  (%a0)+,4(%a1)
+        move.b  (%a0)+,6(%a1)
+        lea     LINE(%a1),%a1
+        dbra    %d0,1b
+        rts
+
+| $E41F: the items' sprites. Screen line = OAM y + 1, the window starts at NES line 16.
+p_sprites:
+        move.w  V_HEALTH(%a5),%d4               | the health cells at y 79, x 104 + 8 i
+        move.w  V_BARS(%a5),%d7
+        move.w  #104,%d0
+1:      moveq   #13,%d1                         | full: $80
+        subq.w  #8,%d4
+        bcc.s   2f
+        addq.w  #8,%d4                          | the last: $80 + 7 - health (0: $87, empty)
+        moveq   #20,%d1
+        sub.w   %d4,%d1
+        moveq   #0,%d4
+2:      moveq   #79,%d3
+        moveq   #8,%d6
+        bsr     p_pic
+        addq.w  #8,%d0
+        dbra    %d7,1b
+        move.w  #104,%d0                        | strength: strength + 1 arrows at y 95 (5 at most)
+        move.w  V_STR(%a5),%d7
+        cmp.w   #4,%d7
+        bls.s   3f
+        moveq   #4,%d7
+3:      moveq   #21,%d1
+        moveq   #95,%d3
+        moveq   #8,%d6
+        bsr     p_pic
+        addq.w  #8,%d0
+        dbra    %d7,3b
+        lea     V_WKIND(%a5),%a2                | the weapons in the list's order at x 44, 64, 84, y 135
+        moveq   #44,%d0
+        moveq   #2,%d7
+4:      moveq   #0,%d1
+        move.b  (%a2)+,%d1
+        beq.s   7f                              | the list ends
+        bmi.s   6f                              | lost ($90-$B0 + state): not shown
+        subq.w  #1,%d1
+        lea     V_WEAP(%a5),%a0
+        move.b  0(%a0,%d1.w),%d3                | state 1: the pictures of $E647, else the next three
+        and.b   #3,%d3
+        cmp.b   #1,%d3
+        bne.s   5f
+        addq.w  #3,%d1
+5:      move.w  #135,%d3
+        moveq   #16,%d6
+        bsr.s   p_pic
+6:      add.w   #20,%d0
+        dbra    %d7,4b
+7:      move.b  V_ITEMS(%a5),%d2                | the bottle at (175, 44), or the barrel at (175, 40)
+        beq.s   8f
+        moveq   #40,%d0
+        moveq   #7,%d1
+        and.b   #0xC0,%d2
+        bne.s   7f
+        moveq   #44,%d0
+        moveq   #6,%d1
+7:      bsr.s   p_pic175
+8:      moveq   #84,%d0                         | the hammer, the feather
+        moveq   #8,%d1
+        tst.b   V_ITEMS+2(%a5)
+        beq.s   1f
+        bsr.s   p_pic175
+1:      move.w  #124,%d0
+        moveq   #9,%d1
+        tst.b   V_ITEMS+1(%a5)
+        beq.s   2f
+        bsr.s   p_pic175
+2:      move.w  #164,%d0                        | the torch, the pencil
+        moveq   #10,%d1
+        tst.b   V_TORCH(%a5)
+        beq.s   3f
+        bsr.s   p_pic175
+3:      move.w  #204,%d0
+        moveq   #11,%d1
+        tst.b   V_PENCIL(%a5)
+        beq.s   4f
+        bsr.s   p_pic175
+4:      tst.b   V_ITEMS+3(%a5)                  | the card at (135, 204)
+        beq.s   9f
+        move.w  #204,%d0
+        moveq   #12,%d1
+        move.w  #135,%d3
+        moveq   #16,%d6
+        bra.s   p_pic
+9:      rts
+p_pic175:
+        move.w  #175,%d3
+        moveq   #16,%d6
+| picture d1 of pause_gfx at x d0, OAM y d3, d6 lines; keeps d0, d2, d4, d7, a2
+p_pic:
+        movem.l %d0/%d2/%d4/%d7/%a2,-(%sp)
+        lea     stage_table(%pc),%a0            | (far)
+        add.l   #pause_gfx-stage_table,%a0
+        mulu    #16*10,%d1
+        add.l   %d1,%a0
+        sub.w   #15,%d3                         | the window's line
+        move.w  %d0,%d5
+        and.w   #15,%d5
+        lsr.w   #4,%d0
+        lsl.w   #3,%d0
+        mulu    #LINE,%d3
+        move.l  V_WIN(%a5),%a1
+        add.l   %d3,%a1
+        lea     PF(%a1,%d0.w),%a1
+        subq.w  #1,%d6
+1:      moveq   #0,%d0                          | the mask (1 = the picture), then 1 = keep
+        move.w  (%a0)+,%d0
+        swap    %d0
+        lsr.l   %d5,%d0
+        not.l   %d0
+        move.l  %a1,%a2
+        moveq   #3,%d7
+2:      moveq   #0,%d1
+        move.w  (%a0)+,%d1
+        swap    %d1
+        lsr.l   %d5,%d1
+        swap    %d0
+        swap    %d1
+        and.w   %d0,(%a2)
+        or.w    %d1,(%a2)
+        swap    %d0
+        swap    %d1
+        and.w   %d0,8(%a2)
+        or.w    %d1,8(%a2)
+        addq.w  #2,%a2
+        dbra    %d7,2b
+        lea     LINE(%a1),%a1
+        dbra    %d6,1b
+        movem.l (%sp)+,%d0/%d2/%d4/%d7/%a2
+        rts

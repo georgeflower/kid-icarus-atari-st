@@ -11,7 +11,7 @@ LD := $(TOOLCHAIN_PREFIX)ld
 OBJCOPY := $(TOOLCHAIN_PREFIX)objcopy
 NM := $(TOOLCHAIN_PREFIX)nm
 
-ASFLAGS := -m68000 -I $(BUILD_DIR)/generated -I $(SRC_DIR) $(if $(NOBEAM),--defsym NOBEAM=1) $(if $(PROF),--defsym PROF$(PROF)=1) $(if $(START_STAGE),--defsym START_STAGE=$(START_STAGE)) $(if $(START_EXIT),--defsym START_EXIT=1)
+ASFLAGS := -m68000 -I $(BUILD_DIR)/generated -I $(SRC_DIR) $(if $(NOBEAM),--defsym NOBEAM=1) $(if $(PROF),--defsym PROF$(PROF)=1) $(if $(START_STAGE),--defsym START_STAGE=$(START_STAGE)) $(if $(START_EXIT),--defsym START_EXIT=1) $(if $(PAUSESHOT),--defsym PAUSESHOT=1)
 LDFLAGS := -T link.ld -nostdlib -e _start
 
 OBJ := $(BUILD_DIR)/icarus.o

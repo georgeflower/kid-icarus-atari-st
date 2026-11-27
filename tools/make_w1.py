@@ -42,6 +42,8 @@ JUMPER = [0x70 + i for i in range(8)] + [0xB0 + i for i in range(8)]   # type $6
 
 def st_colour(nes):
     r, g, b = nesrun.NES_RGB[nes & 0x3F]
+    if max(r, g, b) - min(r, g, b) <= 4:        # greys stay grey (white came out pale green)
+        r = g = b = max(r, g, b)
     return (round(r * 7 / 255) << 8) | (round(g * 7 / 255) << 4) | round(b * 7 / 255)
 
 
@@ -204,6 +206,112 @@ CORRIDOR_TILES = [(0x4E, 0), (0x4F, 0), (0x8F, 2), (0x90, 2), (0x91, 2), (0x92, 
                   (0x6D, 2), (0x6E, 2)]
 
 
+def pause_screen(rom, L):
+    """The NES's pause screen (START in a stage: $E1EA, $E3A9 draws it from the script at $E6AA, $E41F puts the
+    items' sprites): run the game into it from 1-1 (build/w1_1.pkl, made if missing) with nothing had, and keep its
+    name table rows 2-26, colours and tiles; the numbers, counts, bars and pictures are put in by pause.s."""
+    import pickle
+    import subprocess
+    import __main__
+    __main__.Nes, __main__.Rom = nesrun.Nes, nesrun.Rom
+    here = os.path.dirname(os.path.abspath(__file__))
+    root = os.path.dirname(here)
+    start = os.path.join(root, "build", "w1_1.pkl")
+    if not os.path.exists(start):
+        subprocess.run([sys.executable, os.path.join(here, "nesrun.py"), rom, "--input",
+                        os.path.join(here, "scripts", "to_1_1.txt"), "--save", start], check=True)
+    n = pickle.load(open(start, "rb"))
+    rom_prg = open(rom, "rb").read()[16:]
+    for _ in range(4):
+        n.frame()
+    n.pad = nesrun.parse_buttons("START")
+    n.frame()
+    n.frame()
+    n.pad = 0
+    for _ in range(40):
+        n.frame()
+    pal = list(n.pal)
+    chrram = bytes(n.chrram)
+
+    def tile(base, t, flip=0):
+        rows = []
+        for y in range(8):
+            lo, hi = chrram[base + t * 16 + y], chrram[base + t * 16 + 8 + y]
+            rows.append([(lo >> (7 - x) & 1) | (hi >> (7 - x) & 1) << 1 for x in range(8)])
+        if flip & 0x80:
+            rows = rows[::-1]
+        if flip & 0x40:
+            rows = [r[::-1] for r in rows]
+        return rows
+    sp = Palette()                              # sprites' colours first (pause.s draws all four planes)
+    sp.mapped = {}
+    for q in (0, 1, 3):
+        for c in (1, 2, 3):
+            sp.index(pal[16 + q * 4 + c])
+    attr = lambda r, c: n.vread(0x23C0 + (r // 4) * 8 + c // 4) >> ((r & 2) * 2 + (c & 2)) & 3
+    tiles, tindex, rows = [], {}, []
+
+    def bg(t, q):
+        if (t, q) not in tindex:
+            tindex[(t, q)] = len(tiles)
+            data = []
+            for row in tile(0x1000, t):
+                px = [sp.index(pal[q * 4 + v]) if v else 0 for v in row]
+                data.append([sum((px[x] >> pl & 1) << (7 - x) for x in range(8)) for pl in range(4)])
+            tiles.append(data)
+        return tindex[(t, q)]
+    for r in range(2, 27):
+        rows.append([bg(n.vread(0x2000 + r * 32 + c), attr(r, c)) for c in range(32)])
+    print("pause screen: colours " + " ".join("%02X" % c for c in sp.nes) +
+          (" (near: " + " ".join("%02X->%02X" % kv for kv in sorted(sp.mapped.items())) + ")" if sp.mapped else ""))
+    digits = []                                 # the numbers' places: TOTAL, SCORE, HEART, counts, STAGE n-n
+    for r, c in ((4, 18), (6, 18), (8, 15), (24, 6), (13, 25)):
+        digits.append([bg(d, attr(r, c)) for d in list(range(10)) + [0x12]])
+    L.append("pause_pal:                      | the pause screen's ST colours")
+    L.append("        .word " + ",".join("0x%03X" % st_colour(c) for c in (sp.nes + [0x0F] * 16)[:16]))
+    L.append("pause_map:                      | name table rows 2-26: tiles of pause_tiles")
+    for row in rows:
+        L.append("        .byte " + ",".join("%d" % v for v in row))
+    L.append("pause_digits:                   | 0-9 and blank for TOTAL (row 4), SCORE (6), HEART (8), counts (24), STAGE (13)")
+    for d in digits:
+        L.append("        .byte " + ",".join("%d" % v for v in d))
+    L.append("        .even")
+    L.append("pause_tiles:                    | 8 lines of 4 plane bytes")
+    for t in tiles:
+        L.append("        .byte " + ",".join("0x%02X" % b for row in t for b in row))
+    if len(tiles) > 255:
+        raise SystemExit("pause screen: too many tiles")
+
+    def spr(parts):
+        """(tile, attributes, dx, dy): the palette from the attributes, as the NES draws them"""
+        img = [[None] * 16 for _ in range(16)]
+        for t, a, dx, dy in parts:
+            for yy, row in enumerate(tile(0, t, a)):
+                for xx, v in enumerate(row):
+                    if v:
+                        img[dy + yy][dx + xx] = sp.index(pal[16 + (a & 3) * 4 + v])
+        lines = []
+        for row in img:
+            mask, planes = planar16([v or 0 for v in row], [v is not None for v in row])
+            lines.append([mask] + planes)
+        return lines
+    fixed = lambda a, n: rom_prg[0x1C000 + a - 0xC000:0x1C000 + a - 0xC000 + n]
+
+    def oam(data):                              # sprites as $E41F copies them: y, tile, attributes, x
+        e = [data[i:i + 4] for i in range(0, len(data), 4)]
+        y0, x0 = min(v[0] for v in e), min(v[3] for v in e)
+        return spr([(t, a, x - x0, y - y0) for y, t, a, x in e])
+    weap = fixed(0xE647, 48)                    # $E647: not working (palette 3), then working ($E534)
+    items = fixed(0xE5EA, 48)                   # $E5EA: card, hammer, feather, torch, pencil, bottle ($E43F)
+    pics = [oam(weap[24 + 8 * w:32 + 8 * w]) for w in range(3)] + [oam(weap[8 * w:8 * w + 8]) for w in range(3)]
+    pics += [oam(items[40:48]), oam(fixed(0xE61A, 16))]                           # 6 a bottle, 7 the barrel
+    pics += [oam(items[8 * i:8 * i + 8]) for i in (1, 2, 3, 4, 0)]                 # 8 hammer, 9 feather, 10 torch,
+    pics += [spr([(0x80 + i, 1, 0, 0)]) for i in range(8)]                         # 11 pencil, 12 card; 13-20 cells
+    pics += [oam(fixed(0xE62A, 4))]                                                # 21 a strength arrow ($E62A)
+    words(L, "pause_gfx", pics, "the pause screen's pictures, 16 x 16 (list in tools/make_w1.py)")
+    return [p for p in pics]
+
+
 def words(L, label, pictures, comment=""):
     L.append(label + ":" + ("          | " + comment if comment else ""))
     for lines in pictures:
@@ -340,6 +448,8 @@ def main():
     words(L, "flame_gfx", [compose(w1, [(t, a & 0xC0, 0, 0)], 8, nes_pal[20:24], base)
                            for t, a in ((0x3B, 0x01), (0x3A, 0xC1), (0x3B, 0xC1), (0x3A, 0x01))],
           "the fire arrows' flame ($D8B7): four poses, 8 x 8 on the left of 16")
+    PL = []                                     # (far data: at the end, past what the code reaches pc-relative)
+    pause_screen(args.rom, PL)
     words(L, "crystal_gfx", [compose(w1, [(0x99, 0, 0, 0)], 8, nes_pal[16:20], base)],
           "a protective crystal ($D93D: tile $99, palette 0)")
     words(L, "hud_gfx", hud, "digits, heart, health box")
@@ -644,8 +754,9 @@ def main():
     L.append("stage_buf:                      | the stage being played, unpacked")
     L.append("        .space  %d" % stage_buf)
     L.append("        .even")
+    L += PL
     # draw_sprite leaves plane 3 of a sprite out (only clears it under the mask): sprites must use ST colours 0-7
-    for lab in ("pit_frames", "spr16_gfx", "spr8_gfx", "jumper_gfx", "flock_gfx", "arrow_gfx", "pot_gfx", "plat_gfx", "shop_gfx", "flame_gfx", "crystal_gfx"):
+    for lab in ("pit_frames", "spr16_gfx", "spr8_gfx", "jumper_gfx", "flock_gfx", "arrow_gfx", "pot_gfx", "plat_gfx", "shop_gfx", "flame_gfx", "crystal_gfx", "pause_gfx"):
         i = L.index(lab + ":") + 1 if (lab + ":") in L else None
         words_ = []
         while i is not None and i < len(L) and L[i].strip().startswith(".word"):

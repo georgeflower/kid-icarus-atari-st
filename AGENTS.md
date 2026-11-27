@@ -277,6 +277,18 @@ damage, a table), read it from the disassembly rather than guessing.
   `$D4DA` clears the flames and crystals not working. On the ST in `pit.s` (`flame_shoot`, `flames`,
   `crystals`), hits through `hit_all` (`enemies.s`); the test logs flames and crystals too: `pit_kill.txt
   --poke 13E=1,A6=27,AA=3` (fire), `--poke 140=1,A6=31,AA=3` (crystals) and the jumper with all three match.
+- **The pause screen** (START in a stage, `$E1EA`; `$E3A9` draws it from the script at `$E6AA`, `$E41F` the
+  sprites): TOTAL (`total_score`) and SCORE on name table rows 4 and 6 (7 places to column 18), HEART on row 8
+  (to column 15), STAGE w-s on row 13 (columns 25, 27), the counts on row 24 to columns 6 (bottles, `$013C`),
+  11 (hammers), 16 (feathers). Sprites: the health cells at y 79 from x 104 (palette 1, as the status), strength
+  + 1 arrows (5 at most) at y 95 (`$E62A`); the weapons in `weapon_kind`'s order at x 44/64/84, y 135, the
+  list ending at its first 0 and lost ones (`$90`+) skipped (`$E534`): state 1 takes the pictures of `$E647`,
+  anything else the next three (in a fortress chamber, `$3A` >= `$10`, always the first); card, hammer,
+  feather, torch, pencil and bottle from `$E5EA` when their byte is not 0 (`$E43F`); with `$0151 & $C0` the
+  barrel (`$E61A`) over the bottle. The sacred treasures (`$E5A0`, `$02A4`) are not done (none in World 1).
+  On the ST in `pause.s`: `make_w1.py` keeps rows 2-26 of the NES's own screen (run into it from 1-1), its
+  colours and the pictures built from those tables; `make PAUSESHOT=1` is a check build that opens it at
+  frame 30 with things had (matches the NES with the same pokes).
 - **Pit's death in a room**: with health out and no bottle `$0721` gets `$40` and no enemy touches him any
   more (`$DA4C`); the ST leaves the room and dies in the stage.
 - **Camera** (bank 2 `$9411`): while Pit is above line 128 the camera moves up one line a frame and Pit down
@@ -300,7 +312,7 @@ damage, a table), read it from the disassembly rather than guessing.
   camera moves one), and a scroll step draws only the two new lines into each buffer. The buffers take
   256,000 bytes above the program. Pit and the status are drawn into the buffer about to be shown; what they
   covered in the buffer shown before is put back after the next VBL. Details in `atari_st/src/main.s`.
-- The ST shows NES lines 32-231. Colours: 1-1's background, Pit, the status and the snakes' blue fill the 16;
+- The ST shows NES lines 32-231. `st_colour` keeps NES greys grey (white was pale green). Colours: 1-1's background, Pit, the status and the snakes' blue fill the 16;
   other NES colours are shown as the nearest of those (`tools/make_w1.py` prints which).
 - **Sprites on the shown screen**: when the camera has not moved, sprites are redrawn on the buffer being
   shown, so `show` first waits until the video counter has passed the lowest line any sprite covers, this
@@ -312,8 +324,8 @@ damage, a table), read it from the disassembly rather than guessing.
   (so they cover Pit where they overlap; on the NES Pit is in front).
 - **Controls (decided by the author)**: up jumps (NES A, held for height), fire shoots (NES B), down ducks
   or drops through. Up pushed while fire is held aims upward (NES up) until up is let go. Keys: cursor keys,
-  Space or Alt = fire. Esc or Tab opens the menu (for now a pause; the inventory screen goes there); in it,
-  Esc or Tab goes back, Q leaves the game. `read_pad` in `main.s` turns this into NES pad bits.
+  Space or Alt = fire. Esc or Tab opens the NES's pause screen (`pause.s`); in it, Esc or Tab goes back
+  (the stage is drawn again by `stage_view`), Q leaves the game. `read_pad` in `main.s` turns this into NES pad bits.
 - **Timing**: `pit_test.py` lists the frames that took more than a VBL. A Hatari profile was tried but gave
   no data with the debugger's breakpoints. Variables for the test build (given to `pit_test.py` through the
   environment, so its own `make` uses them): `NOBEAM=1` skips the wait for the beam, `PROF=1` draws no
@@ -353,15 +365,15 @@ damage, a table), read it from the disassembly rather than guessing.
   down to 11 KB plus a 15 KB buffer); check a play build on a 512 KB machine after anything large. Pit's
   frames are kept in palette 0 only (8 KB instead of 33 KB): his three hurt palettes are made while drawing
   by `pit_recol`, which `make_w1.py` writes into `recol.s` (palette 0 is ST colours 1-3, so a line is a few
-  ANDs and ORs of planes 0 and 1); the program is about 77 KB. Generated code goes into its own included file:
+  ANDs and ORs of planes 0 and 1); the program is about 86 KB. Generated code goes into its own included file:
   a `.text` inside `w1.s` puts the listing out of step with the symbols and `check_reach.py` then reports
   false branches. After a failed link, delete `build/icarus.elf` (make would take the old one). Save-slot addresses pass 32 KB, so they are added as longs.
 - Emulator: Hatari 2.4 or later with EmuTOS 512k (never committed; the nes2st repo has a copy). A headless
   check: `SDL_VIDEODRIVER=dummy hatari --tos etos512k.img --machine st --memsize 0 --disk-a KID001.ST
   --auto 'A:\ICARUS.PRG' --fast-forward true --sound off --avirecord --avi-file out.avi --run-vbls 1500`,
   then pick frames out of the AVI with ffmpeg. Keys can be sent with `--cmd-fifo FIFO` and lines such as
-  `hatari-event keydown 72` / `keyup 72` (ST scan codes) written to the FIFO while it runs; Esc and Q
-  worked that way, Tab did not register there (not found why yet).
+  `hatari-event keydown 72` / `keyup 72` (ST scan codes) written to the FIFO while it runs. A single
+  character is taken as that key, not a scan code: Esc is `keydown 01`, not `keydown 1`.
 
 ## 5. Layout
 
@@ -396,6 +408,7 @@ atari_st/src/corridor.s  the score corridor between stages and its tally
 atari_st/src/chamber.s   the chambers behind the doors: the room, the way in and back, the treasure chamber
 atari_st/src/shop.s      the chambers' text, the shop and the black market, the training room, the god's
                          chamber, the sacred treasures' switch
+atari_st/src/pause.s     the pause screen: numbers, bars, the items' pictures
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)
 atari_st/tools/          make_prg.py, make_disk.py, lzpack.py, check_reach.py (from the Zelda port)

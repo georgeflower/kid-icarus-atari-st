@@ -76,7 +76,9 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   enough above them (no wait).
 - Done: the sacred bow's longer, faster arrows (checked against the NES).
 - Done: the fire arrows' flames and the protective crystals, as on the NES frame by frame.
-- Next: `$27` (not in World 1); hammers; an inventory screen;
+- Done: the NES's pause screen on Esc/Tab: totals, hearts, health, strength, the weapons (working or not),
+  the items and their counts, the stage, in the NES's own colours (checked against a NES picture).
+- Next: `$27` (not in World 1); hammers;
   the title picture; where the NES takes a password in (not on the menu: to find), the
   chamber doors (shops, treasure rooms: their own screens and logic), items in the record.
 - Speed: crowded screens (the flock diving with four hoppers or platforms) lose one frame in three or four.
@@ -84,7 +86,6 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   sounds.
 - The view moves in two-line steps while the NES camera moves one line a frame; if that shows, eight buffers
   do not fit in 512 KB, so the fix would be sync scrolling (to try later).
-- Menu: the NES's pause screen with the inventory (items, strength, hearts) behind Esc/Tab.
 
 ## 3. Later
 

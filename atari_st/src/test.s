@@ -35,7 +35,8 @@ test_random:
         move.w  T_FRAME(%a4),%d0
         cmp.w   #TEST_FRAMES,%d0
         bcc.s   9f
-        lea     test_rng(%pc),%a0
+        lea     stage_table(%pc),%a0             | (far)
+        add.l   #test_rng-stage_table,%a0
         move.b  0(%a0,%d0.w),V_RNG+1(%a5)
 9:      rts
 
@@ -43,7 +44,8 @@ REC     = 90                            | bytes logged a frame
 
 | the NES's enemies, counter, health, hurt counter and hearts at the start (from tools/pit_test.py)
 test_init:
-        lea     test_start(%pc),%a0
+        lea     stage_table(%pc),%a0             | (far)
+        add.l   #test_start-stage_table,%a0
         lea     V_EN(%a5),%a1
         moveq   #31,%d0
 1:      move.b  (%a0)+,(%a1)+
@@ -85,7 +87,8 @@ test_init:
         move.b  (%a0)+,V_STR+1(%a5)
         move.b  (%a0)+,V_BARS+1(%a5)
         lea     test_vars(%pc),%a4
-        lea     test_input(%pc),%a0
+        lea     stage_table(%pc),%a0             | (far)
+        add.l   #test_input-stage_table,%a0
         move.l  %a0,T_PTR(%a4)
         clr.w   T_LEFT(%a4)
         clr.w   T_FRAME(%a4)

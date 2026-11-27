@@ -18,11 +18,11 @@
 |
 | The code is position-independent (PC-relative); a5 points at the variables all the time.
 
+        .include "w1.s"
 .ifdef TEST
-        .section .rodata
+        .section .rodata                        | after w1.s (its length varies with the script)
         .include "test_input.s"
 .endif
-        .include "w1.s"
 
 LINE            = 160
 RING            = 200                   | lines in a ring
@@ -213,7 +213,6 @@ _start:
         .data
         .even
 vars:           .space  V_SIZE
-pause_save:     .space  8*LINE
 pit_scratch:    .space  PIT_LINES*10            | Pit in a hurt palette (pit_recol)
 basepage:       .long   0
 old_ssp:        .long   0
@@ -494,6 +493,24 @@ frame:
         bsr     test_log
         bne.s   leave
 .endif
+.ifdef PAUSESHOT
+        cmp.w   #30,V_FC(%a5)                   | check build: things had, then the pause screen
+        bne.s   1f
+        move.l  #0x42030501,V_ITEMS(%a5)
+        move.w  #0x0101,V_TORCH(%a5)
+        move.l  #0x02020200,V_WEAP(%a5)
+        move.l  #0x01030200,V_WKIND(%a5)
+        move.w  #2,V_STR(%a5)
+        move.w  #2,V_BARS(%a5)
+        move.w  #19,V_HEALTH(%a5)
+        move.w  #123,V_HEARTS(%a5)
+        move.w  #0x3930,V_SCORE(%a5)
+        clr.b   V_SCORE+2(%a5)
+        move.w  #0x87D6,V_TSCORE(%a5)
+        move.b  #0x12,V_TSCORE+2(%a5)
+        bsr     pause
+1:
+.endif
         bsr     menu_key
         tst.w   %d0
         beq     frame
@@ -697,7 +714,7 @@ read_pad:
         move.w  %d1,V_NEW(%a5)
         rts
 
-| Esc or Tab: pause (the inventory screen will go here). While paused, Esc or Tab goes on, Q leaves the game.
+| Esc or Tab: the pause screen (pause.s). There Esc or Tab goes on, Q leaves the game.
 | d0 = 1 when the player chose to leave.
 menu_key:
         lea     V_KEYS(%a5),%a0
@@ -714,44 +731,6 @@ menu_key:
         rts
 9:      moveq   #0,%d0
         rts
-
-pause:
-        move.l  V_WIN(%a5),%a0                  | save the 8 lines the word goes on (line 96)
-        lea     96*LINE(%a0),%a0
-        lea     pause_save(%pc),%a1
-        move.w  #8*LINE/4-1,%d0
-1:      move.l  (%a0)+,(%a1)+
-        dbra    %d0,1b
-        move.l  V_WIN(%a5),%a0
-        lea     96*LINE+PF+6*8(%a0),%a0         | "PAUSE" in the middle of the playfield
-        lea     pause_text(%pc),%a2
-        bsr     draw_text
-2:      bsr     wait_vbl                        | wait for Esc/Tab let go and pressed again, or Q
-        lea     V_KEYS(%a5),%a0
-        tst.b   0x10(%a0)
-        bne.s   4f
-        move.b  0x01(%a0),%d0
-        or.b    0x0F(%a0),%d0
-        move.w  V_MENUPREV(%a5),%d1
-        move.w  %d0,V_MENUPREV(%a5)
-        tst.b   %d0
-        beq.s   2b
-        tst.w   %d1
-        bne.s   2b
-        moveq   #0,%d1
-        bra.s   5f
-4:      moveq   #1,%d1
-5:      move.l  V_WIN(%a5),%a0                  | put the lines back
-        lea     96*LINE(%a0),%a0
-        lea     pause_save(%pc),%a1
-        move.w  #8*LINE/4-1,%d0
-6:      move.l  (%a1)+,(%a0)+
-        dbra    %d0,6b
-        move.w  %d1,%d0
-        rts
-pause_text:
-        .byte   0x19,0x16,0x2A,0x28,0x1A,0xFF   | P A U S E (the game's font: A = $16)
-        .even
 
 | Text in the game's font, white: a0 = first 16-pixel group (even column), a2 = characters ending in $FF
 draw_text:
@@ -791,7 +770,11 @@ draw_text_d3:
 | The menu, and what it picked: START a new game in 1-1 (no hearts), CONTINUE the last stage begun.
 | d0 -1 to leave.
 start_menu:
+.ifdef PAUSESHOT
+        moveq   #0,%d0                          | check build: START at once
+.else
         bsr     menu
+.endif
         tst.w   %d0
         bmi.s   9f
         beq.s   1f
@@ -1775,6 +1758,7 @@ clear_hud:                                      | keeps d4-d7
         .include "corridor.s"
         .include "chamber.s"
         .include "shop.s"
+        .include "pause.s"
         .include "lz.s"
 .ifdef TEST
         .include "test.s"
