@@ -121,10 +121,10 @@ tx_byte:
 tx_put:
         addq.w  #1,V_TXA(%a5)
         move.w  V_TXA(%a5),%d1
-| character d0 at NES name table address d1 (rows 6, 8, 14 of the first table are kept)
+| character d0 at NES name table address d1 (rows 6, 8, 14 of a table are kept)
 tx_cell:
         move.w  %d1,%d2
-        sub.w   #0x2000,%d2
+        and.w   #0x03FF,%d2                     | (name table 2, $28xx, as the first: the corridor's)
         lsr.w   #5,%d2
         and.w   #31,%d1
         moveq   #0,%d3

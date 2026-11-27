@@ -105,7 +105,6 @@ V_G2            = 444                   | the second group: 4 x 16 bytes, as $07
 V_G2PIC         = 508                   | its pictures: 4 x 4 bytes as V_ESPR ($FE: a 16 x 16 picture, pose next)
 V_TYPECNT2      = 524                   | .w  its type counter ($41, $DCD5)
 V_GSTEP         = 526                   | .w  draw_group: bytes from one object to the next
-V_MAXY          = 528                   | .w  sprites_bottom of the frame before
 V_RNG           = 530                   | .w  the random byte $26 (low byte)
 V_JSLOT         = 532                   | .l  the jumper being run: its slot
 V_JPRB          = 536                   | .l  its first probe (the second 4 bytes on)
@@ -134,7 +133,6 @@ V_C62           = 591                   | .b  ($0762)
 V_C63           = 592                   | .b  ($0763)
 V_C66           = 593                   | .b  the chunk ($0766)
 V_C67           = 594                   | .b  the containers worked out ($0767)
-V_CWAIT         = 595                   | .b  the status picture's frames ($04E2)
 V_DOOR          = 596                   | .w  the chamber door Pit went in ($3B), 0 none
 V_RCAM          = 598                   | .w  the camera, Pit's y and x before it ($04DA-$04DF)
 V_RPY           = 600
@@ -177,12 +175,12 @@ V_GIFT          = 1182                  | .w  the god's chamber: a gift this vis
 V_GOT           = 1184                  | .b  the gift taken in this world ($0137)
 V_WKIND         = 1186                  | 4: the weapons' list ($0141, 3 places)
 V_WON           = 1190                  | .b  weapons_on ($A5): a bit per working weapon
-V_MINY          = 1192                  | .w  the highest sprite line of the frame before (wait_beam)
 V_DRAWC         = 1194                  | .w  beam lines the last drawing on the shown buffer took
 V_FLM           = 1196                  | 2 flames of 4 bytes, as $0740/$0744 (the fire arrows): y, flags, turn, x
 V_CRY           = 1204                  | 2 crystals of 4 bytes, as $0748/$074C: y, flags, step, x
 V_DUMMY         = 1212                  | 4: where a crystal's hit "removes" nothing
-V_SIZE          = 1216
+V_BANDS         = 1216                  | .l  the bands of lines the sprites covered the frame before
+V_SIZE          = 1220
 SAVESIZE        = 2*SLOTS*SLOT                  | two areas: only two buffers have sprites at a time
 .ifdef TEST
 TESTSIZE        = TEST_FRAMES*74                | as REC in test.s
@@ -1129,8 +1127,9 @@ show:
         bsr     draw_sprites
         bsr     beam_line
         move.w  (%sp)+,%d1
-        cmp.w   #300,%d1                        | (started after a VBL: no measure)
-        beq.s   3f
+        beq.s   3f                              | (started above or below the window, or after a VBL:
+        cmp.w   #200,%d1                        | no measure)
+        bcc.s   3f
         sub.w   %d1,%d0
         bpl.s   1f
         move.w  #200,%d0                        | (a VBL came: as long as possible)
@@ -1170,66 +1169,61 @@ beam_line:
 | Wait until the shifter has shown the last line of the window (the video counter, $FF8205-09, passes it)
 | or a VBL has come. Then there are about 60 lines of border (some 30,000 cycles) before the next picture.
 wait_beam:
-        bsr     sprites_bottom                  | the lowest and highest lines sprites cover, this frame or the last
-        move.w  V_MAXY(%a5),%d1
-        move.w  %d0,V_MAXY(%a5)
-        cmp.w   %d1,%d0
-        bcc.s   2f
-        move.w  %d1,%d0
-2:      move.w  V_MINY(%a5),%d1
-        move.w  %d4,V_MINY(%a5)
-        cmp.w   %d1,%d4
-        bcs.s   21f
+| Wait until no band of 8 lines a sprite covers (this frame or the last) lies between the beam and where the
+| beam will be when the drawing ends (V_DRAWC lines later, +8): sprites the beam has passed can be redrawn
+| behind it while those below are drawn ahead of it. With sprites at the top and the bottom of the picture
+| this starts at once with the beam in between, where waiting for the lowest one lost the frame.
+        movem.l %d5-%d7,-(%sp)
+        bsr     sprite_bands
+        move.l  V_BANDS(%a5),%d1
+        move.l  %d0,V_BANDS(%a5)
+        or.l    %d1,%d0
+        move.l  %d0,%d6
+1:      bsr     beam_line
+        cmp.w   #200,%d0                        | below the window, or a VBL has come
+        bcc.s   9f
+        move.w  %d0,%d1
+        add.w   V_DRAWC(%a5),%d1
+        addq.w  #8,%d1                          | the drawing ends on line d1
+        moveq   #0,%d3
+        cmp.w   #263,%d1                        | into the next picture (263 lines a frame at 60 Hz):
+        bcs.s   2f                              | its top lines too
         move.w  %d1,%d4
-21:     add.w   V_CAM(%a5),%d4                  | the top as a line in the picture: if the beam is far enough
-        sub.w   V_DISP(%a5),%d4                 | above it to draw everything before it gets there (the time the
-        move.w  %d0,-(%sp)                      | drawing took last time, V_DRAWC), there is no need to wait
-        bsr     beam_line
-        move.w  (%sp)+,%d1
-        add.w   V_DRAWC(%a5),%d0
-        addq.w  #4,%d0
-        cmp.w   %d4,%d0
-        blt.s   9f
-        move.w  %d1,%d0
-        add.w   V_CAM(%a5),%d0                  | NES line -> line in the picture (as nes_row)
-        sub.w   V_DISP(%a5),%d0
-        cmp.w   #32,%d0                         | at least below the status
-        bge.s   3f
-        moveq   #32,%d0
-3:      cmp.w   #200,%d0
-        ble.s   4f
-        move.w  #200,%d0
-4:      mulu    #LINE,%d0
-        move.l  %d0,-(%sp)
-        move.w  V_K(%a5),%d1
-        move.w  V_DISP(%a5),%d0
-        bsr     window
-        add.l   (%sp)+,%a0
-        move.l  %a0,%d2
-        move.w  V_VBL(%a5),%d3
-1:      cmp.w   V_VBL(%a5),%d3
-        bne.s   9f
-        moveq   #0,%d0
-        move.b  0xffff8205.w,%d0
-        swap    %d0
-        move.b  0xffff8207.w,%d0
-        lsl.w   #8,%d0
-        move.b  0xffff8209.w,%d0
-        cmp.l   %d2,%d0
-        bcs.s   1b
-9:      rts
+        sub.w   #263,%d4
+        lsr.w   #3,%d4
+        moveq   #2,%d3
+        lsl.l   %d4,%d3
+        subq.l  #1,%d3
+2:      lsr.w   #3,%d0
+        lsr.w   #3,%d1
+        cmp.w   #31,%d1
+        bls.s   3f
+        moveq   #31,%d1
+3:      sub.w   %d0,%d1
+        moveq   #2,%d2
+        lsl.l   %d1,%d2
+        subq.l  #1,%d2
+        lsl.l   %d0,%d2
+        or.l    %d3,%d2
+        and.l   %d6,%d2
+        bne.s   1b
+9:      movem.l (%sp)+,%d5-%d7
+        rts
 
-| The lowest NES line any sprite covers now (+10 for the tallest pieces) in d0, and the highest (-26) in d4,
-| for wait_beam: objects not in use or below the picture ($F0 and over) do not count.
-sprites_bottom:
+| The bands of 8 picture lines the sprites cover (NES y - 26 to y + 10) as bits of d0; objects not in use or
+| below the picture ($F0 and over) do not count.
+sprite_bands:
         moveq   #0,%d0
-        move.b  PY(%a5),%d0
-        move.w  %d0,%d4
+        move.w  V_CAM(%a5),%d5                  | NES line -> line in the picture (as nes_row)
+        sub.w   V_DISP(%a5),%d5
+        moveq   #0,%d1
+        move.b  PY(%a5),%d1
+        bsr.s   9f
         lea     V_ARR(%a5),%a0                  | arrows: y, flags
         moveq   #1,%d2
 1:      tst.b   1(%a0)
         bpl.s   2f
-        bsr.s   9f
+        bsr.s   10f
 2:      addq.w  #4,%a0
         dbra    %d2,1b
         lea     V_EN(%a5),%a0                   | walkers (and the jumper, its probes)
@@ -1242,27 +1236,36 @@ sprites_bottom:
         lea     V_G2(%a5),%a0
         moveq   #3,%d2
         moveq   #16,%d3
-        bsr.s   8f
-        add.w   #10,%d0
-        sub.w   #26,%d4
-        bpl.s   5f
-        moveq   #0,%d4
-5:      rts
 8:      tst.b   1(%a0)                          | d2+1 objects d3 bytes apart
         beq.s   7f
-        bsr.s   9f
+        bsr.s   10f
 7:      add.w   %d3,%a0
         dbra    %d2,8b
         rts
-9:      move.b  (%a0),%d1                       | d0 = max(d0, y), d4 = min(d4, y) for y below $F0
+10:     moveq   #0,%d1
+        move.b  (%a0),%d1
         cmp.b   #0xF0,%d1
         bcc.s   6f
-        cmp.b   %d1,%d0
-        bcc.s   61f
-        move.b  %d1,%d0
-61:     cmp.b   %d1,%d4
-        bls.s   6f
-        move.b  %d1,%d4
+9:      add.w   %d5,%d1                         | y in the picture: bands (y - 26) / 8 to (y + 10) / 8
+        move.w  %d1,%d4
+        add.w   #10,%d4
+        bmi.s   6f
+        sub.w   #26,%d1
+        bpl.s   4f
+        moveq   #0,%d1
+4:      cmp.w   #199,%d1
+        bgt.s   6f
+        lsr.w   #3,%d1
+        lsr.w   #3,%d4
+        cmp.w   #31,%d4
+        bls.s   5f
+        moveq   #31,%d4
+5:      sub.w   %d1,%d4
+        moveq   #2,%d7
+        lsl.l   %d4,%d7
+        subq.l  #1,%d7
+        lsl.l   %d1,%d7
+        or.l    %d7,%d0
 6:      rts
 
 | ---- sprites: the arrows and Pit ------------------------------------------------------------------

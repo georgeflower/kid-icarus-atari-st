@@ -78,6 +78,9 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Done: the fire arrows' flames and the protective crystals, as on the NES frame by frame.
 - Done: the NES's pause screen on Esc/Tab: totals, hearts, health, strength, the weapons (working or not),
   the items and their counts, the stage, in the NES's own colours (checked against a NES picture).
+- Speed: the beam wait now only keeps the drawing out of the bands of lines between the beam and where it
+  will be; the platform scene loses 9 frames in 190 (was 13).
+- Done: "POWER UP!" in the score corridor when a container is gained (checked against the NES).
 - Next: `$27` (not in World 1); hammers;
   the title picture; where the NES takes a password in (not on the menu: to find), the
   chamber doors (shops, treasure rooms: their own screens and logic), items in the record.

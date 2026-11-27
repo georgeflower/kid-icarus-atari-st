@@ -130,6 +130,8 @@ def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
                     "--fast-forward", "true", "--sound", "off", "--run-vbls", str(vbls)]
                    + (["--avirecord", "--avi-file", avi] if avi else []),
                    env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600)
+    if os.path.exists(os.path.join(hd, "PROF.BIN")):          # PROF=4: kept as build/PROF.BIN
+        shutil.copy(os.path.join(hd, "PROF.BIN"), os.path.join(ROOT, "build", "PROF.BIN"))
     log = os.path.join(hd, "PITLOG.BIN")
     if not os.path.exists(log):
         raise SystemExit("the ST test wrote no log (did it run? is --tos right?)")

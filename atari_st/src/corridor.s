@@ -3,9 +3,10 @@
 | with his own movement (the pad held right; `$9183` keeps the state in `$0724`). At x 128 he stands (pad up)
 | while the tally runs (`$9307`, a small state machine in `$0760`/`$0761`): the score goes into `total_score`
 | 100 a frame, then 10, then 1; then skill goes into `total_skill` at once and the health containers follow
-| from `total_score` (20,000: 1, 50,000: 2, 100,000: 3, 200,000: 4); when that adds one, the NES runs an
-| 80-frame picture on the status (here only the wait). At x $F8 he is put at 255 and the next stage
-| begins a frame later. Not done yet: that picture, the sounds, the door's entry animation.
+| from `total_score` (20,000: 1, 50,000: 2, 100,000: 3, 200,000: 4); when that adds one, "POWER UP!" is
+| written above him (the chambers' text, script 13, on name table 2) and the new cell comes when it ends.
+| At x $F8 he is put at 255 and the next stage begins a frame later. Not done yet: the sounds, the door's
+| entry animation.
 
 corridor:
         bsr     wait_vbl                        | the picture: black, then the corridor in 1-1's colours
@@ -36,6 +37,7 @@ corridor:
         lea     total_text+6(%pc),%a2
         bsr     pw_text
         bsr     corr_numbers
+        bsr     text_reset
         move.w  V_CAM(%a5),V_CCAM(%a5)          | Pit's world: NES lines as they are, the corridor's map
         move.w  #14,V_CAM(%a5)                  | the NES's camera there is $EE: 14 in its block row
         move.w  #14+32,V_DISP(%a5)
@@ -68,6 +70,7 @@ c_frame:
         bsr     wait_vbl
         move.w  V_K(%a5),%d0
         bsr     restore_sprites
+        bsr     text_step                       | the chambers' text ($95D4), before the corridor's code
         move.w  #0x01,V_HELD(%a5)               | $9197: right
         clr.w   V_NEW(%a5)
         move.b  V_CS(%a5),%d0
@@ -109,7 +112,8 @@ c_frame:
         bne.s   1f
         move.w  #0x80,V_NEW(%a5)
 1:      bsr     pit_update
-4:      bsr     draw_pit
+4:      bsr     draw_text_cells                 | (NES row 14: above Pit)
+        bsr     draw_pit
         addq.w  #1,V_FC(%a5)
 .ifdef CORRTEST
         bsr     corr_log
@@ -181,14 +185,14 @@ t2:     moveq   #0,%d0                          | $9360: one step of the largest
         bra     corr_numbers                    | $9411
 1:      addq.b  #1,V_C66(%a5)
         bra.s   t2
-t4:     tst.b   V_C63(%a5)                      | $9458: the status picture's 80 frames ($04E2)
-        beq.s   t_end
+t4:     tst.b   V_C63(%a5)                      | $9458: "POWER UP!" (text script 13, about 80 frames),
+        beq.s   t_end                           | then on when it has ended ($04E2 = 0)
         tst.b   V_C62(%a5)
         bne.s   1f
-        move.b  #80,V_CWAIT(%a5)
+        move.w  #13,V_TXS(%a5)
         move.b  #1,V_C62(%a5)
         rts
-1:      subq.b  #1,V_CWAIT(%a5)
+1:      tst.w   V_TXS(%a5)
         beq.s   t_end
         rts
 

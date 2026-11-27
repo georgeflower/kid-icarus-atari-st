@@ -152,7 +152,8 @@ damage, a table), read it from the disassembly rather than guessing.
   password to `C:\PW.BIN`; `PWSCREEN=1` opens the screen at once).
 - **The menu** (area 1): START on name table row 12 and CONTINUE on row 14 from column 13; the cursor is
   sprite tile 9 at x 80 beside the line, moved by SELECT (up and down do nothing); START picks. CONTINUE
-  with nothing saved starts World 1. On the ST (`menu` in `password.s`) up/down move it, fire, Space or
+  with a slot saved this power-on goes on from it (`continue_load`, bank 1 `$A109`); with none it opens
+  "ENTER SACRED WORDS" (see below). On the ST (`menu` in `password.s`) up/down move it, fire, Space or
   Return pick, Q leaves; CONTINUE goes back to the last stage begun. The title picture is not done.
 - **Score and skill** (`score` `$0131`, `skill` `$0134`, 3 bytes, low first; held at 9,999,999): an enemy
   ended adds the points of its hearts' worth (`$7E30[type]` through `$E2E5`: under 3 -> 100, 3-4 -> 300,
@@ -168,11 +169,14 @@ damage, a table), read it from the disassembly rather than guessing.
   `$0760`/`$0761`, the chunk `$0766` of `$EAA8`): the score goes into `total_score` 100 a frame, then 10,
   then 1 (`$9360`, numbers redrawn by `$9411` on NT rows 7 and 8, 7 digits from column 17); then
   `$921F` moves skill into `total_skill` at once and works out the containers (`$0767`: 20,000, 50,000,
-  100,000, 200,000 of `total_score`); if they grow, `$04E2` = `$0D` runs an 80-frame picture (bank 6
-  `$96xx`), then `health_bars` takes them. At x `$F8` (`$91AA`) Pit is put at 255 and a frame later the next
+  100,000, 200,000 of `total_score`); if they grow, `$9458` sets `$04E2` = `$0D`: the chambers' text writes
+  "POWER UP!" on name table 2's row 14 from column 13 (about 80 frames), and when it has ended
+  `health_bars` takes them. At x `$F8` (`$91AA`) Pit is put at 255 and a frame later the next
   stage starts. The words are background tiles on name table 2, rows 7-8. On the ST in `corridor.s`; a
   check build (`--defsym CORRTEST=1 --defsym FCSET=254`, a score of 12,345 set) writes Pit's y, x and the
-  low bytes of score and total to `C:\CORR.BIN`, which matched the NES for all 464 frames.
+  low bytes of score and total to `C:\CORR.BIN`, which matched the NES for all 464 frames (a total of 49,900:
+  the containers grow, so this covers "POWER UP!"; `FCSET` is the NES's `$14` at Pit's first corridor
+  frame minus one).
 - **Doors**: the chamber doors come from a table in the fixed bank at `$F001` (via `$7F56`; entries stage,
   screen, position, door); the game writes `$50` at the position and the door number (`$20-$2F`) one row
   below. Pit goes in when a side sample (`$04D5`/`$04D6`) is `$2x` (`$CD5C`). The stage exit is door `$29`,
@@ -315,9 +319,10 @@ damage, a table), read it from the disassembly rather than guessing.
 - The ST shows NES lines 32-231. `st_colour` keeps NES greys grey (white was pale green). Colours: 1-1's background, Pit, the status and the snakes' blue fill the 16;
   other NES colours are shown as the nearest of those (`tools/make_w1.py` prints which).
 - **Sprites on the shown screen**: when the camera has not moved, sprites are redrawn on the buffer being
-  shown, so `show` first waits until the video counter has passed the lowest line any sprite covers, this
-  frame or the last (`wait_beam`, `sprites_bottom`), and `wait_frame` lets that drawing run into the next
-  frame's top border. Pieces that sit side by side on the NES are drawn as one 16-pixel-wide picture (the
+  shown, so `show` first waits (`wait_beam`) until no band of 8 lines a sprite covers, this frame or the last
+  (`sprite_bands`, a bit a band), lies between the beam and where it will be when the drawing ends (`V_DRAWC`
+  lines later): sprites the beam has passed are redrawn behind it, the rest ahead of it. `wait_frame` lets
+  that drawing run into the next frame's top border. Pieces that sit side by side on the NES are drawn as one 16-pixel-wide picture (the
   jumper's rows, a flyer of the flock), made by `compose` in `tools/make_w1.py`; `draw_sprite`'s plane
   loop is unrolled. A crowded screen (jumper, flock, four flyers, Pit shooting) still loses about one frame
   in three on the ST; the NES lags there too. Pit is drawn first; the walkers last
@@ -336,8 +341,10 @@ damage, a table), read it from the disassembly rather than guessing.
   frames in 100 to none, the platform scene from 31 in 190 to 12. Drawing band by band behind the beam was
   tried and was slower than one wait for the lowest sprite. `wait_beam` does not wait at all when the beam is
   far enough above the highest sprite (this frame or the last) to finish the drawing first, by the time the
-  last such drawing took (`V_DRAWC`): racing ahead of the beam instead of behind it. The platform scene still
-  loses 12 frames in 190: Pit at the top with platforms below spans the whole picture.
+  last such drawing took (`V_DRAWC`): racing ahead of the beam instead of behind it. The band test (above)
+  replaced the wait for the lowest sprite: with Pit at the top and platforms below, the drawing now starts
+  with the beam between them; the platform scene went from 13 lost frames in 190 to 9. `PROF=4` runs
+  leave the profile in `build/PROF.BIN`.
 - **Test against the NES**: `tools/pit_test.py ext/KidIcarus.nes tools/scripts/pit_walk.txt --tos <etos512k.img>`
   plays the script on the NES runner and on a test build in Hatari (`make -C atari_st test`: scripted pad,
   log written to a GEMDOS drive) and compares Pit's x, y and the camera every frame, and counts frames that
