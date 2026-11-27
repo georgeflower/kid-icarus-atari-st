@@ -255,7 +255,8 @@ damage, a table), read it from the disassembly rather than guessing.
 - **The god's chamber** (`$24`, `$8A5B`): with skill 10,000 or more, strength under 4 and `$0137` clear (set
   then: once a world), the points of 16, "GLAD YOU CAME, PIT HERE, TAKE THIS!" and a gift at (136, 120): touching
   it raises strength (5 at most). Otherwise an empty room. Strength sets an arrow's harm (`$DD0E`: 1-6) and Pit's
-  colours (`$C3E0`, not done). `tools/make_room_state.py ... 24 --skill 10000 --out build/w1_room24g.pkl`
+  colours (`$C3E0`: 4 at most; colours 1 and 3 from `$C409`, the nearest of ST colours 0-7, made by `pit_recol`
+  as the hurt palettes are). `tools/make_room_state.py ... 24 --skill 10000 --out build/w1_room24g.pkl`
   and `STATE=build/w1_room24g.pkl FCADJ=1 CHAMST=0x80 tools/room_test.py 24 5 room24 600` match.
 - **Healing and harming map numbers** (`$CF9E`, in Pit's frame): the sample `$04D5` in `$38-$3F` gives one
   health every 32 frames up to the cells' top; `$30-$37` takes one every 32 frames even through the hurt
@@ -309,7 +310,10 @@ damage, a table), read it from the disassembly rather than guessing.
   a 16 x 16 sprite took about 10,000 cycles; `draw_sprite` now shifts by 9-15 as 7-1 to the left and leaves
   plane 3 out (sprites use colours 0-7; `make_w1.py` checks it), which brought the hopper scene from 26 lost
   frames in 100 to none, the platform scene from 31 in 190 to 12. Drawing band by band behind the beam was
-  tried and was slower than one wait for the lowest sprite.
+  tried and was slower than one wait for the lowest sprite. `wait_beam` does not wait at all when the beam is
+  far enough above the highest sprite (this frame or the last) to finish the drawing first, by the time the
+  last such drawing took (`V_DRAWC`): racing ahead of the beam instead of behind it. The platform scene still
+  loses 12 frames in 190: Pit at the top with platforms below spans the whole picture.
 - **Test against the NES**: `tools/pit_test.py ext/KidIcarus.nes tools/scripts/pit_walk.txt --tos <etos512k.img>`
   plays the script on the NES runner and on a test build in Hatari (`make -C atari_st test`: scripted pad,
   log written to a GEMDOS drive) and compares Pit's x, y and the camera every frame, and counts frames that

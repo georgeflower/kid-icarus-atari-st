@@ -360,15 +360,23 @@ def main():
                 if [pairs.get(c, c) if (l0[0] >> (15 - x)) & 1 else c for x, c in enumerate(px0)] != pxp:
                     raise SystemExit("Pit's palette %d differs from a recoloured palette 0" % pp)
         recol.append(sorted(pairs.items()))
-    # pit_recol (d0 = palette 1-3, a0 = a frame of palette 0 -> a0 = pit_scratch): palette 0 uses ST colours 1-3
-    # (planes 0 and 1 only), so per line m1 = p0 & ~p1, m2 = ~p0 & p1, m3 = p0 & p1, and each new plane is the
-    # OR of the masks whose colour turns into one with that plane's bit: a few instructions a line
+    # Pit's strength colours ($C3E0: strength & 7, 4 at most, picks colours 1 and 3 from $C409; 2 stays $26)
+    fx = lambda a: w1.prg[7 * 0x4000 + a - 0xC000]
+    for st in range(1, 5):
+        c1, c3 = fx(0xC409 + 2 * st), fx(0xC40A + 2 * st)
+        recol.append([(base.index(nes_pal[17]), base.index(c1)), (base.index(nes_pal[18]), base.index(0x26)),
+                      (base.index(nes_pal[19]), base.index(c3))])
+    # pit_recol (d0 = 1-3 a hurt palette, 4-7 strength 1-4; a0 = a frame of palette 0 -> a0 = pit_scratch):
+    # palette 0 uses ST colours 1-3 (planes 0 and 1 only), so per line m1 = p0 & ~p1, m2 = ~p0 & p1,
+    # m3 = p0 & p1, and each new plane is the OR of the masks whose colour turns into one with that plane's
+    # bit: a few instructions a line
     if any(sorted(dict(r)) != [1, 2, 3] for r in recol):
         raise SystemExit("Pit's palette 0 is not ST colours 1-3: pit_recol needs another way")
     nl = len(frames[0])
-    R = ["| Pit in a hurt palette, made by tools/make_w1.py (palette 0's colours 1-3 into palette d0's)", "pit_recol:", "        lea     pit_scratch(%pc),%a2", "        move.l  %a2,-(%sp)",
-          "        moveq   #%d,%%d7" % (nl - 1), "        subq.w  #2,%d0", "        bmi.s   71f", "        beq.s   72f",
-          "        bra.s   73f"]
+    R = ["| Pit in another palette, made by tools/make_w1.py (palette 0's colours 1-3 into palette d0's)", "pit_recol:",
+         "        lea     pit_scratch(%pc),%a2", "        move.l  %a2,-(%sp)", "        moveq   #%d,%%d7" % (nl - 1),
+         "        subq.w  #1,%d0", "        add.w   %d0,%d0", "        move.w  70f(%pc,%d0.w),%d0",
+         "        jmp     70f(%pc,%d0.w)", "70:     .word   " + ",".join("7%df-70b" % (k + 1) for k in range(len(recol)))]
     L_, L = L, R
     for k, r in enumerate(recol):
         dst = dict(r)
@@ -386,7 +394,7 @@ def main():
                 for rg in regs[1:]:
                     L.append("        or.w    %s,%%d6" % rg)
                 L.append("        move.w  %d6,(%a2)+")
-        L += ["        clr.w   (%a2)+", "        dbra    %%d7,7%db" % (k + 1)] + (["        bra.s   79f"] if k < 2 else [])
+        L += ["        clr.w   (%a2)+", "        dbra    %%d7,7%db" % (k + 1)] + (["        bra     79f"] if k < len(recol) - 1 else [])
     L += ["79:     move.l  (%sp)+,%a0", "        rts"]
     open(os.path.join(args.outdir, "recol.s"), "w").write("\n".join(L) + "\n")
     L = L_

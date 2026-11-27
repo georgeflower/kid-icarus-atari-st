@@ -177,7 +177,9 @@ V_GIFT          = 1182                  | .w  the god's chamber: a gift this vis
 V_GOT           = 1184                  | .b  the gift taken in this world ($0137)
 V_WKIND         = 1186                  | 4: the weapons' list ($0141, 3 places)
 V_WON           = 1190                  | .b  weapons_on ($A5): a bit per working weapon
-V_SIZE          = 1192
+V_MINY          = 1192                  | .w  the highest sprite line of the frame before (wait_beam)
+V_DRAWC         = 1194                  | .w  beam lines the last drawing on the shown buffer took
+V_SIZE          = 1196
 SAVESIZE        = 2*SLOTS*SLOT                  | two areas: only two buffers have sprites at a time
 .ifdef TEST
 TESTSIZE        = TEST_FRAMES*74                | as REC in test.s
@@ -1130,9 +1132,23 @@ show:
 .ifndef NOBEAM
         bsr     wait_beam                       | the sprites move on the screen being shown, so only once
 .endif
+        bsr     beam_line                       | how long the drawing takes (for wait_beam next time)
+        move.w  %d0,-(%sp)
         move.w  V_K(%a5),%d0                    | the beam has passed the lowest of them
         bsr     restore_sprites
-        bra     draw_sprites
+        bsr     draw_sprites
+        bsr     beam_line
+        move.w  (%sp)+,%d1
+        cmp.w   #300,%d1                        | (started after a VBL: no measure)
+        beq.s   3f
+        sub.w   %d1,%d0
+        bpl.s   1f
+        move.w  #200,%d0                        | (a VBL came: as long as possible)
+1:      cmp.w   #200,%d0
+        bls.s   2f
+        move.w  #200,%d0
+2:      move.w  %d0,V_DRAWC(%a5)
+3:      rts
 
 
 | d0 = the window line the shifter is on now (0 above the window, 200 below it, 300 after a new VBL)
@@ -1164,13 +1180,28 @@ beam_line:
 | Wait until the shifter has shown the last line of the window (the video counter, $FF8205-09, passes it)
 | or a VBL has come. Then there are about 60 lines of border (some 30,000 cycles) before the next picture.
 wait_beam:
-        bsr     sprites_bottom                  | the lowest line a sprite covers, this frame or the last
+        bsr     sprites_bottom                  | the lowest and highest lines sprites cover, this frame or the last
         move.w  V_MAXY(%a5),%d1
         move.w  %d0,V_MAXY(%a5)
         cmp.w   %d1,%d0
         bcc.s   2f
         move.w  %d1,%d0
-2:      add.w   V_CAM(%a5),%d0                  | NES line -> line in the picture (as nes_row)
+2:      move.w  V_MINY(%a5),%d1
+        move.w  %d4,V_MINY(%a5)
+        cmp.w   %d1,%d4
+        bcs.s   21f
+        move.w  %d1,%d4
+21:     add.w   V_CAM(%a5),%d4                  | the top as a line in the picture: if the beam is far enough
+        sub.w   V_DISP(%a5),%d4                 | above it to draw everything before it gets there (the time the
+        move.w  %d0,-(%sp)                      | drawing took last time, V_DRAWC), there is no need to wait
+        bsr     beam_line
+        move.w  (%sp)+,%d1
+        add.w   V_DRAWC(%a5),%d0
+        addq.w  #4,%d0
+        cmp.w   %d4,%d0
+        blt.s   9f
+        move.w  %d1,%d0
+        add.w   V_CAM(%a5),%d0                  | NES line -> line in the picture (as nes_row)
         sub.w   V_DISP(%a5),%d0
         cmp.w   #32,%d0                         | at least below the status
         bge.s   3f
@@ -1198,11 +1229,12 @@ wait_beam:
         bcs.s   1b
 9:      rts
 
-| The lowest NES line any sprite covers now (+10 for the tallest pieces), for wait_beam: objects not in
-| use or below the picture ($F0 and over) do not count.
+| The lowest NES line any sprite covers now (+10 for the tallest pieces) in d0, and the highest (-26) in d4,
+| for wait_beam: objects not in use or below the picture ($F0 and over) do not count.
 sprites_bottom:
         moveq   #0,%d0
         move.b  PY(%a5),%d0
+        move.w  %d0,%d4
         lea     V_ARR(%a5),%a0                  | arrows: y, flags
         moveq   #1,%d2
 1:      tst.b   1(%a0)
@@ -1222,19 +1254,25 @@ sprites_bottom:
         moveq   #16,%d3
         bsr.s   8f
         add.w   #10,%d0
-        rts
+        sub.w   #26,%d4
+        bpl.s   5f
+        moveq   #0,%d4
+5:      rts
 8:      tst.b   1(%a0)                          | d2+1 objects d3 bytes apart
         beq.s   7f
         bsr.s   9f
 7:      add.w   %d3,%a0
         dbra    %d2,8b
         rts
-9:      move.b  (%a0),%d1                       | d0 = max(d0, y) for y below $F0
+9:      move.b  (%a0),%d1                       | d0 = max(d0, y), d4 = min(d4, y) for y below $F0
         cmp.b   #0xF0,%d1
         bcc.s   6f
         cmp.b   %d1,%d0
-        bcc.s   6f
+        bcc.s   61f
         move.b  %d1,%d0
+61:     cmp.b   %d1,%d4
+        bls.s   6f
+        move.b  %d1,%d4
 6:      rts
 
 | ---- sprites: the arrows and Pit ------------------------------------------------------------------
@@ -1319,8 +1357,15 @@ draw_pit:
         add.l   %d0,%a0
         moveq   #3,%d0                          | hurt: his palette cycles ($DD16)
         and.w   V_INV(%a5),%d0
+        bne.s   1f
+        moveq   #7,%d0                          | else his colours by strength ($C3E0: 4 at most)
+        and.w   V_STR(%a5),%d0
         beq.s   0f
-        bsr     pit_recol
+        cmp.w   #5,%d0
+        bcs.s   2f
+        moveq   #4,%d0
+2:      addq.w  #3,%d0
+1:      bsr     pit_recol
 0:
         move.w  V_PY(%a5),%d3
         sub.w   #16,%d3
