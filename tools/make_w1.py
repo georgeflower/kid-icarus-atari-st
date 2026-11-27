@@ -336,7 +336,55 @@ def main():
     for glyph in font:
         L.append("        .byte " + ",".join("0x%02X" % b for b in glyph))
     L.append("        .even")
-    words(L, "pit_frames", frames, "4 palettes x poses, 25 lines of mask, planes (the stages follow)")
+    # only palette 0's frames are kept; the hurt palettes 1-3 ($DD16) are made at drawing time by turning
+    # each of palette 0's three ST colours into the other palette's (pit_recolour)
+    npose = len(POSES) + 1
+    recol = []
+    for pp in range(1, 4):
+        pairs = {}
+        for c in (1, 2, 3):
+            s_, d_ = base.index(nes_pal[16 + c]), base.index(nes_pal[16 + pp * 4 + c])
+            if pairs.get(s_, d_) != d_:
+                raise SystemExit("Pit's palette %d cannot be made from palette 0" % pp)
+            pairs[s_] = d_
+        for f0, fp in zip(frames[:npose], frames[pp * npose:(pp + 1) * npose]):
+            for l0, lp in zip(f0, fp):
+                px0 = [sum(((l0[1 + q] >> (15 - x)) & 1) << q for q in range(4)) for x in range(16)]
+                pxp = [sum(((lp[1 + q] >> (15 - x)) & 1) << q for q in range(4)) for x in range(16)]
+                if [pairs.get(c, c) if (l0[0] >> (15 - x)) & 1 else c for x, c in enumerate(px0)] != pxp:
+                    raise SystemExit("Pit's palette %d differs from a recoloured palette 0" % pp)
+        recol.append(sorted(pairs.items()))
+    # pit_recol (d0 = palette 1-3, a0 = a frame of palette 0 -> a0 = pit_scratch): palette 0 uses ST colours 1-3
+    # (planes 0 and 1 only), so per line m1 = p0 & ~p1, m2 = ~p0 & p1, m3 = p0 & p1, and each new plane is the
+    # OR of the masks whose colour turns into one with that plane's bit: a few instructions a line
+    if any(sorted(dict(r)) != [1, 2, 3] for r in recol):
+        raise SystemExit("Pit's palette 0 is not ST colours 1-3: pit_recol needs another way")
+    nl = len(frames[0])
+    R = ["| Pit in a hurt palette, made by tools/make_w1.py (palette 0's colours 1-3 into palette d0's)", "pit_recol:", "        lea     pit_scratch(%pc),%a2", "        move.l  %a2,-(%sp)",
+          "        moveq   #%d,%%d7" % (nl - 1), "        subq.w  #2,%d0", "        bmi.s   71f", "        beq.s   72f",
+          "        bra.s   73f"]
+    L_, L = L, R
+    for k, r in enumerate(recol):
+        dst = dict(r)
+        L += ["7%d:     move.w  (%%a0)+,(%%a2)+" % (k + 1), "        move.w  (%a0)+,%d1", "        move.w  (%a0)+,%d2",
+              "        addq.w  #4,%a0", "        move.w  %d1,%d5", "        and.w   %d2,%d5",
+              "        move.w  %d1,%d3", "        eor.w   %d5,%d3", "        move.w  %d2,%d4", "        eor.w   %d5,%d4"]
+        for q in range(3):
+            regs = ["%%d%d" % (2 + c) for c in (1, 2, 3) if dst[c] >> q & 1]
+            if not regs:
+                L.append("        clr.w   (%a2)+")
+            elif len(regs) == 1:
+                L.append("        move.w  %s,(%%a2)+" % regs[0])
+            else:
+                L.append("        move.w  %s,%%d6" % regs[0])
+                for rg in regs[1:]:
+                    L.append("        or.w    %s,%%d6" % rg)
+                L.append("        move.w  %d6,(%a2)+")
+        L += ["        clr.w   (%a2)+", "        dbra    %%d7,7%db" % (k + 1)] + (["        bra.s   79f"] if k < 2 else [])
+    L += ["79:     move.l  (%sp)+,%a0", "        rts"]
+    open(os.path.join(args.outdir, "recol.s"), "w").write("\n".join(L) + "\n")
+    L = L_
+    words(L, "pit_frames", frames[:npose], "palette 0's poses, 25 lines of mask, planes (the stages follow)")
     report = []
     stage_buf = 0
     for stage in range(3):

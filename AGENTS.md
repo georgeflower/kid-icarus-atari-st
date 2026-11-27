@@ -312,7 +312,12 @@ damage, a table), read it from the disassembly rather than guessing.
   each uses: 21 KB) come to about 375 KB of the 406 KB free (EmuTOS 512k leaves less:
   at 55 KB of slots, and again at a 102 KB program, it refused to start there). So each stage's blocks
   and maps are packed (LZ4, `tools/lzpack.py`) and unpacked into `stage_buf` when the stage starts (37 KB
-  down to 11 KB plus a 15 KB buffer); check a play build on a 512 KB machine after anything large. Save-slot addresses pass 32 KB, so they are added as longs.
+  down to 11 KB plus a 15 KB buffer); check a play build on a 512 KB machine after anything large. Pit's
+  frames are kept in palette 0 only (8 KB instead of 33 KB): his three hurt palettes are made while drawing
+  by `pit_recol`, which `make_w1.py` writes into `recol.s` (palette 0 is ST colours 1-3, so a line is a few
+  ANDs and ORs of planes 0 and 1); the program is about 77 KB. Generated code goes into its own included file:
+  a `.text` inside `w1.s` puts the listing out of step with the symbols and `check_reach.py` then reports
+  false branches. After a failed link, delete `build/icarus.elf` (make would take the old one). Save-slot addresses pass 32 KB, so they are added as longs.
 - Emulator: Hatari 2.4 or later with EmuTOS 512k (never committed; the nes2st repo has a copy). A headless
   check: `SDL_VIDEODRIVER=dummy hatari --tos etos512k.img --machine st --memsize 0 --disk-a KID001.ST
   --auto 'A:\ICARUS.PRG' --fast-forward true --sound off --avirecord --avi-file out.avi --run-vbls 1500`,

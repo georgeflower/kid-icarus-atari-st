@@ -205,6 +205,7 @@ _start:
         .even
 vars:           .space  V_SIZE
 pause_save:     .space  8*LINE
+pit_scratch:    .space  PIT_LINES*10            | Pit in a hurt palette (pit_recol)
 basepage:       .long   0
 old_ssp:        .long   0
         .section .stack,"aw"
@@ -1305,12 +1306,14 @@ draw_sprites:
 
 draw_pit:
         lea     pit_frames(%pc),%a0             | Pit's head (the top 8 lines, shifted in the air)
-        move.w  V_INV(%a5),%d0                  | hurt: his palette cycles ($DD16)
-        and.w   #3,%d0
-        mulu    #POSES_PER_PAL,%d0
-        add.w   V_POSE(%a5),%d0
+        move.w  V_POSE(%a5),%d0
         mulu    #PIT_LINES*10,%d0
         add.l   %d0,%a0
+        moveq   #3,%d0                          | hurt: his palette cycles ($DD16)
+        and.w   V_INV(%a5),%d0
+        beq.s   0f
+        bsr     pit_recol
+0:
         move.w  V_PY(%a5),%d3
         sub.w   #16,%d3
         bsr     nes_row
@@ -1333,6 +1336,8 @@ draw_pit:
         moveq   #PIT_LINES-8,%d6
         moveq   #1,%d1
         bra     draw_sprite
+
+        .include "recol.s"                      | pit_recol (made by tools/make_w1.py)
 
 | d3 = NES screen line -> ST line in the window (the view starts at NES line 32; lag of the display)
 nes_row:
