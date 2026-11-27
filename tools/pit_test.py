@@ -85,7 +85,8 @@ def run_nes(rom, steps, frames, start=None, state=None):
             flk = tuple(nes.ram[0x7A0 + 8 * k + i] for k in range(4) for i in range(4))
             g2 = tuple(nes.ram[0x760 + 16 * k + i] for k in range(4) for i in range(4))
             sc = tuple(nes.ram[0x131:0x137])
-            out.append((nes.ram[0x723], nes.ram[0x720], fd, arr, en, extra, flk, g2, sc))
+            fl = tuple(nes.ram[0x740 + i] for i in range(16))
+            out.append((nes.ram[0x723], nes.ram[0x720], fd, arr, en, extra, flk, g2, sc, fl))
             RNG.append(prev_rng)
             prev_rng = nes.ram[0x26]
     return fc0, out[:frames]
@@ -133,7 +134,7 @@ def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
     if not os.path.exists(log):
         raise SystemExit("the ST test wrote no log (did it run? is --tos right?)")
     d = open(log, "rb").read()
-    return [struct.unpack(">4H8B16B2BH16B16B6B", d[i:i + 74]) for i in range(0, len(d), 74)]
+    return [struct.unpack(">4H8B16B2BH16B16B6B16B", d[i:i + 90]) for i in range(0, len(d), 90)]
 
 
 def main():
@@ -165,7 +166,7 @@ def main():
     cam_st0 = st[0][2]
     bad = 0
     for i, (a, b) in enumerate(zip(nes, st)):
-        nx, ny, nfd, narr, nen, nextra, nflk, ng2, nsc = a
+        nx, ny, nfd, narr, nen, nextra, nflk, ng2, nsc, nfl = a
         sx, sy, scam, vbl = b[:4]
         sarr = b[4:12]
         sen = b[12:28]
@@ -173,22 +174,24 @@ def main():
         sflk = b[31:47]
         sg2 = b[47:63]
         ssc = tuple(b[63:69])
+        sfl = b[69:85]
         # camera: NES FD/$1A count down as the ST's world line does
         dn = (cam_nes0 - nfd) if nfd <= cam_nes0 else None
         ds = cam_st0 - scam
-        def arrows(arr):     # (y, x) of each arrow in flight
-            return [(arr[k], arr[k + 3]) if arr[k + 1] & 0x80 else None for k in (0, 4)]
+        def arrows(arr):     # (y, x) of each arrow (flame, crystal) in flight
+            return [(arr[k], arr[k + 3]) if arr[k + 1] & 0x80 else None for k in range(0, len(arr), 4)]
         def enemies(en):     # (y, flags, x) of the walkers in use
             return [(en[k], en[k + 1], en[k + 3]) if en[k + 1] else None for k in range(0, 16, 4)]
         same = (nx == sx and ny == sy and (dn is None or dn == ds) and arrows(narr) == arrows(sarr)
+                and arrows(nfl) == arrows(sfl)
                 and enemies(nen) == enemies(sen) and tuple(nextra) == tuple(sextra)
                 and enemies(nflk) == enemies(sflk) and enemies(ng2) == enemies(sg2) and tuple(nsc) == ssc)
         if not same:
             bad += 1
             if bad <= 15:
-                print("frame %4d  NES x %3d y %3d cam -%d %s %s %s %s %s\n            ST  x %3d y %3d cam -%d %s %s %s %s %s"
-                      % (i, nx, ny, dn or 0, arrows(narr), enemies(nen), nextra, enemies(nflk), str(enemies(ng2)) + " score/skill %s" % (nsc,),
-                         sx, sy, ds, arrows(sarr), enemies(sen), sextra, enemies(sflk), str(enemies(sg2)) + " score/skill %s" % (ssc,)))
+                print("frame %4d  NES x %3d y %3d cam -%d %s %s %s %s %s fl %s\n            ST  x %3d y %3d cam -%d %s %s %s %s %s fl %s"
+                      % (i, nx, ny, dn or 0, arrows(narr), enemies(nen), nextra, enemies(nflk), str(enemies(ng2)) + " score/skill %s" % (nsc,), arrows(nfl),
+                         sx, sy, ds, arrows(sarr), enemies(sen), sextra, enemies(sflk), str(enemies(sg2)) + " score/skill %s" % (ssc,), arrows(sfl)))
     vbl = [b[3] for b in st]
     slow = ((vbl[-1] - vbl[0]) & 0xFFFF) - (len(vbl) - 1)    # VBLs more than frames: frames lost
     late = [i for i in range(1, len(vbl)) if (vbl[i] - vbl[i - 1]) & 0xFFFF > 1]

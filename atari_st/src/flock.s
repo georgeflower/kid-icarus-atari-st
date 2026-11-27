@@ -112,11 +112,7 @@ f_dive:
 
 | $9274: arrows, Pit, then move and draw
 f_move:
-        lea     V_ARR(%a5),%a0                  | $D9C8
-        bsr     arrow_hit
-        beq.s   1f
-        addq.w  #4,%a0
-        bsr     arrow_hit
+        bsr     hit_all         | $D9C8, $DA1F
         bne.s   2f
 1:      move.b  #0xF8,(%a0)                     | hit: state 3, timer $FF
         and.b   #0xF8,E_FL(%a2)

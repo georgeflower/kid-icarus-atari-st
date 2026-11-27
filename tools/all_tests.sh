@@ -16,6 +16,9 @@ run hopper    $T tools/scripts/hopper.txt --state build/w1_hopper.pkl --frames 1
 run platform  $T tools/scripts/platform.txt --state build/w1_platform.pkl --frames 190
 run feather   $T tools/scripts/feather.txt --state build/w1_hopper.pkl --poke 150=1 --frames 350
 run bow       $T tools/scripts/bow.txt --start 110,60 --poke 13F=1,A6=27,AA=3
+run fire      $T tools/scripts/pit_kill.txt --start 110,60 --poke 13E=1,A6=27,AA=3
+run crystals  $T tools/scripts/pit_kill.txt --start 110,60 --poke 140=1,A6=31,AA=3
+run weapons   $T tools/scripts/jumper.txt --state build/w1_jumper.pkl --poke 13E=1,13F=1,140=1,A6=31,AA=3
 printf '%-10s ' room20; python3 tools/room_test.py 20 274 room20 520 1 2>&1 | grep differ
 printf '%-10s ' room22; FCADJ=1 CHAMST=0x80 python3 tools/room_test.py 22 4 room22 700 2>&1 | grep differ
 printf '%-10s ' room25; FCADJ=1 CHAMST=0x80 HEARTS=500 python3 tools/room_test.py 25 5 room25 700 2>&1 | grep differ

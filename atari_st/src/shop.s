@@ -851,11 +851,7 @@ train_one:
         bcc     9f
         cmp.b   #0xF8,E_Y(%a2)
         bcc 9f
-        lea     V_ARR(%a5),%a0                  | $D9C8
-        bsr     arrow_hit
-        beq.s   1f
-        addq.w  #4,%a0
-        bsr     arrow_hit
+        bsr     hit_arrows      | $D9C8
         bne.s   3f
 1:      move.b  #0xF8,(%a0)                     | $88E7
         tst.b   8(%a2)                          | $DCE1: nothing while it flashes

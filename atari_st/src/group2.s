@@ -129,11 +129,7 @@ flyer40:
 
 | $852B: arrows, Pit, move, pose ($8619: $56 going left, $57 right), the flash timer ($DD16)
 g_move:
-        lea     V_ARR(%a5),%a0                  | $D9C8
-        bsr     arrow_hit
-        beq.s   1f
-        addq.w  #4,%a0
-        bsr     arrow_hit
+        bsr     hit_all         | $D9C8, $DA1F
         bne.s   2f
 1:      move.b  #0xF8,(%a0)
         tst.b   G_FL(%a2)                       | $DCE1: no harm while it flashes
@@ -242,11 +238,7 @@ crawler:
         bsr     move_obj
         moveq   #4,%d0                          | pose $54
         bra     c_pose
-3:      lea     V_ARR(%a5),%a0                  | $D9C8
-        bsr     arrow_hit
-        beq.s   5f
-        addq.w  #4,%a0
-        bsr     arrow_hit
+3:      bsr     hit_all                         | $D9C8, $DA1F
         bne.s   6f
 5:      move.b  #0xF8,(%a0)
         tst.b   G_FL(%a2)                       | $DCE1
@@ -352,11 +344,7 @@ hopper:
         beq     h_wait
         cmp.w   #1,%d0
         bne     dying_noscroll                  | $8748: the end ($DD9D)
-        lea     V_ARR(%a5),%a0                  | $D9C8
-        bsr     arrow_hit
-        beq.s   1f
-        addq.w  #4,%a0
-        bsr     arrow_hit
+        bsr     hit_all         | $D9C8, $DA1F
         bne.s   2f
 1:      move.b  #0xF8,(%a0)
         tst.b   G_FL(%a2)                       | $DCE1

@@ -68,7 +68,9 @@ pit_update:
         bcs.s   0f
         tst.b   V_ITEMS+1(%a5)
         bne     feather_start
-0:      tst.w   V_FLY(%a5)                      | a feather: flying ($CD76)
+0:
+pit_body:
+        tst.w   V_FLY(%a5)                      | a feather: flying ($CD76)
         bne     pit_fly
         bsr     take_samples
         bsr     on_platform                     | $E0E3
@@ -146,6 +148,7 @@ pose_select:
         cmp.b   #0x10,%d1
         bne.s   3f
         bsr     shoot
+        bsr     flame_shoot                     | $D419: the fire arrows' flame
 3:      or.w    #0x10,%d0
 4:      move.w  %d0,V_POSE(%a5)
         rts
@@ -158,7 +161,11 @@ shoot:
         addq.w  #4,%a0
         tst.b   1(%a0)
         bmi.s   9f
-1:      move.b  PX(%a5),%d2
+1:      bsr.s   aim_arrow
+        bra     skill_arrow                     | each arrow costs 10 skill
+| $D44A, $D407: the arrow at a0 from Pit by pose d0 (kept)
+aim_arrow:
+        move.b  PX(%a5),%d2
         move.w  %d0,%d1
         and.w   #0x0F,%d1
         cmp.w   #0x0E,%d1
@@ -181,8 +188,163 @@ shoot:
         btst    #1,V_WON(%a5)                   | (weapons_on bit 1; not in a chamber of $3A >= $10)
         beq.s   6f
         move.b  #0x7F,2(%a0)
-6:
-        bra     skill_arrow                     | each arrow costs 10 skill
+6:      rts
+9:      rts
+
+| $D419 (weapons_on bit 0, the fire arrows) on a shot's first frame: a flame in the first free of two
+| slots (V_FLM, as $0740/$0744: y, flags, a turn, x), placed by $D482: to the side at Pit's y - 8 (x - 8 to
+| the left), or up from y - $18 turned a quarter; the second also aims the second arrow again ($D43F).
+| Keeps d0.
+flame_shoot:
+        btst    #0,V_WON(%a5)
+        beq.s   9f
+        lea     V_FLM(%a5),%a1
+        tst.b   1(%a1)
+        bpl.s   1f
+        addq.w  #4,%a1
+        tst.b   1(%a1)
+        bmi.s   9f
+        lea     V_ARR+4(%a5),%a0
+        bsr     aim_arrow
+1:      move.w  %d0,%d1                         | $D482
+        and.w   #0x0F,%d1
+        move.b  PY(%a5),%d2
+        cmp.w   #0x0E,%d1
+        bcc.s   2f
+        cmp.w   #0x0C,%d1
+        bcc.s   4f
+2:      subq.b  #8,%d2
+        move.b  %d2,(%a1)
+        clr.b   2(%a1)
+        move.b  PX(%a5),%d2
+        btst    #0,%d1
+        bne.s   3f
+        move.b  #0x8C,1(%a1)                    | left
+        subq.b  #8,%d2
+        move.b  %d2,3(%a1)
+        rts
+3:      move.b  #0x84,1(%a1)                    | right
+        move.b  %d2,3(%a1)
+        rts
+4:      sub.b   #0x18,%d2                       | up
+        move.b  %d2,(%a1)
+        move.b  #0x80,1(%a1)
+        move.b  #0x40,2(%a1)
+        move.b  PX(%a5),3(%a1)
+9:      rts
+
+| $D8EF (weapons_on bit 2, the protective crystals): two crystals (V_CRY, as $0748/$074C: y, flags, angle,
+| x) circle Pit, a step of 24 every second frame (`$D948`: (dy, dx) per step), starting 16 above (step 0)
+| and 16 below (step 12) him ($D8BF). Without the crystals working they go (`$D514`, with the arrows).
+crystals:
+        btst    #2,V_WON(%a5)
+        beq.s   9f
+        lea     V_CRY(%a5),%a2
+        tst.b   1(%a2)
+        bmi.s   1f
+        moveq   #-16,%d1                        | $D8BF: placed; the second then turns as usual
+        moveq   #0,%d2
+        bsr.s   5f
+        addq.w  #4,%a2
+        moveq   #16,%d1
+        moveq   #12,%d2
+        bsr.s   5f
+        bra.s   2f
+1:      bsr.s   2f
+        addq.w  #4,%a2
+2:      btst    #0,V_FC+1(%a5)                  | $D90A: odd frames turn
+        beq.s   3f
+        addq.b  #1,2(%a2)
+3:      moveq   #0,%d0
+        move.b  2(%a2),%d0
+        cmp.b   #0x18,%d0
+        bcs.s   4f
+        moveq   #0,%d0
+        clr.b   2(%a2)
+4:      add.w   %d0,%d0
+        lea     crystal_steps(%pc),%a0
+        move.b  PY(%a5),%d1
+        add.b   0(%a0,%d0.w),%d1
+        subq.b  #8,%d1
+        move.b  %d1,(%a2)
+        move.b  PX(%a5),%d1
+        add.b   1(%a0,%d0.w),%d1
+        move.b  %d1,3(%a2)
+9:      rts
+5:      add.b   PY(%a5),%d1
+        subq.b  #8,%d1
+        move.b  %d1,(%a2)
+        move.b  %d2,2(%a2)
+        move.b  PX(%a5),3(%a2)
+        move.b  #0x80,1(%a2)
+        rts
+crystal_steps:                                  | $D948
+        .byte   -16,0, -16,5, -14,8, -12,11, -8,14, -4,16, 0,16, 4,16, 8,14, 12,13, 14,8, 16,4
+        .byte   16,0, 15,-5, 14,-8, 11,-11, 8,-14, 4,-15, 0,-16, -5,-15, -8,-14, -12,-11, -14,-8, -16,-4
+
+| $D4DA/$D758: after the arrows: without the fire arrows no flames; else each flame ($D763) goes with its
+| arrow, at the edges, and otherwise wiggles ($D838: a turn of four quarters, 4 lines and 2 pixels each, $10 a
+| frame) and moves on as its arrow, 3 pixels a frame or 4 with the sacred bow ($D7EA)
+flames:
+        btst    #2,V_WON(%a5)                   | $D514: no crystals
+        bne.s   0f
+        move.l  #0xF8000000,V_CRY(%a5)
+        move.l  #0xF8000000,V_CRY+4(%a5)
+0:      lea     V_FLM(%a5),%a2
+        lea     V_ARR(%a5),%a3
+        btst    #0,V_WON(%a5)
+        bne.s   flame
+        bsr.s   8f
+        addq.w  #4,%a2
+8:      clr.b   1(%a2)                          | ($D51B)
+        move.b  #0xF8,(%a2)
+        rts
+flame:
+        bsr.s   1f
+        addq.w  #4,%a2
+        addq.w  #4,%a3
+1:      tst.b   1(%a2)
+        bpl.s   9f
+        tst.b   1(%a3)
+        bpl.s   8b
+        cmp.b   #0xF8,3(%a2)
+        bcc.s   8b
+        cmp.b   #0xF0,(%a2)
+        bcc.s   8b
+        moveq   #-4,%d1                         | $D838: by the turn's quarter
+        moveq   #2,%d2
+        move.b  2(%a2),%d0
+        cmp.b   #0x40,%d0
+        bcs.s   2f
+        moveq   #4,%d1
+        cmp.b   #0x80,%d0
+        bcs.s   2f
+        moveq   #-2,%d2
+        cmp.b   #0xC0,%d0
+        bcs.s   2f
+        moveq   #-4,%d1
+2:      add.b   %d1,(%a2)
+        add.b   %d2,3(%a2)
+        add.b   #0x10,2(%a2)
+        moveq   #3,%d1                          | $D7EA
+        btst    #1,V_WON(%a5)
+        beq.s   3f
+        moveq   #4,%d1
+3:      moveq   #15,%d0
+        and.b   1(%a2),%d0
+        cmp.b   #3,%d0
+        bcs.s   5f
+        cmp.b   #7,%d0
+        bcs.s   4f
+        cmp.b   #0x0B,%d0
+        bcs.s   9f
+        cmp.b   #0x0E,%d0
+        bcc.s   5f
+        sub.b   %d1,3(%a2)                      | left
+        rts
+4:      add.b   %d1,3(%a2)                      | right
+        rts
+5:      sub.b   %d1,(%a2)                       | up
 9:      rts
 
 | $D698/$D6A3: each arrow: gone past the edge, out of range or into a block; else it moves 3 pixels
@@ -190,6 +352,8 @@ arrows:
         lea     V_ARR(%a5),%a2
         bsr.s   arrow
         addq.w  #4,%a2
+        bsr.s   arrow
+        bra     flames
 arrow:
         move.b  1(%a2),%d0
         bpl.s   9f
@@ -522,7 +686,7 @@ camera:
         addq.b  #1,PY(%a5)
         subq.w  #1,V_CAM(%a5)
         move.w  #1,V_SCROLLED(%a5)
-9:      rts
+9:      bra     crystals                        | ($D8EF: as the NES has them, with Pit's line after the camera)
 
 | $CF9E: the map at Pit's side ($04D5): $38-$3F heals one every 32 frames up to the cells' top, $30-$37 harms
 | one every 32 frames (the hurt counter set, but harming even so; a bottle or death as from an enemy)

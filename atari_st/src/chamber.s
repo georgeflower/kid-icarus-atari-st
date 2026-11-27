@@ -140,6 +140,7 @@ r_frame:
         bsr     cham_rng
 .endif
         bsr     pit_update
+        bsr     crystals                        | ($D8EF)
         tst.b   V_INV+1(%a5)                    | the hurt counter ($DD16; in the stages `camera` does it)
         beq.s   6f
         subq.b  #1,V_INV+1(%a5)
@@ -247,6 +248,7 @@ room_frame:
 | $80B2: Pit's frame in a room ($CD3C), his hurt counter; Z set when he is at the room's door ($80DB)
 room_pit:
         bsr     pit_update
+        bsr     crystals                        | ($D8EF)
         tst.b   V_INV+1(%a5)
         beq.s   1f
         subq.b  #1,V_INV+1(%a5)
@@ -748,11 +750,7 @@ l_puff:                                         | $88A7
         move.b  %d1,2(%a3)
         rts
 l_alive:                                        | $871D
-        lea     V_ARR(%a5),%a0                  | $D9C8: an arrow ends it
-        bsr     arrow_hit
-        beq.s   1f
-        addq.w  #4,%a0
-        bsr     arrow_hit
+        bsr     hit_arrows      | $D9C8: an arrow ends it
         bne.s   2f
 1:      move.b  #0xF8,(%a0)
         addq.b  #1,E_FL(%a2)

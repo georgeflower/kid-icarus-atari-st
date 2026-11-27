@@ -75,7 +75,8 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Done: Pit's colours by strength; the sprites on the shown buffer are drawn at once when the beam is far
   enough above them (no wait).
 - Done: the sacred bow's longer, faster arrows (checked against the NES).
-- Next: `$27` (not in World 1); the fire arrows and the crystals; hammers; an inventory screen;
+- Done: the fire arrows' flames and the protective crystals, as on the NES frame by frame.
+- Next: `$27` (not in World 1); hammers; an inventory screen;
   the title picture; where the NES takes a password in (not on the menu: to find), the
   chamber doors (shops, treasure rooms: their own screens and logic), items in the record.
 - Speed: crowded screens (the flock diving with four hoppers or platforms) lose one frame in three or four.

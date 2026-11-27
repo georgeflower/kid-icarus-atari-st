@@ -39,7 +39,7 @@ test_random:
         move.b  0(%a0,%d0.w),V_RNG+1(%a5)
 9:      rts
 
-REC     = 74                            | bytes logged a frame
+REC     = 90                            | bytes logged a frame
 
 | the NES's enemies, counter, health, hurt counter and hearts at the start (from tools/pit_test.py)
 test_init:
@@ -129,6 +129,10 @@ test_log:
         moveq   #5,%d1
 4:      move.b  (%a1)+,(%a0)+
         dbra    %d1,4b
+        move.l  V_FLM(%a5),(%a0)+               | the fire arrows' flames
+        move.l  V_FLM+4(%a5),(%a0)+
+        move.l  V_CRY(%a5),(%a0)+               | the crystals
+        move.l  V_CRY+4(%a5),(%a0)+
         addq.w  #1,T_FRAME(%a4)
         moveq   #0,%d0
         rts

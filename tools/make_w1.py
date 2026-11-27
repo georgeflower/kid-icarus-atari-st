@@ -337,6 +337,11 @@ def main():
     words(L, "plat_gfx", [compose(w1, [(0x9A, 0, 0, 0), (0x9A, 0, 8, 0)], 8, nes_pal[20:24], base)],
           "the moving platform (type $78, pose $1B): half of it, 16 x 8")
     words(L, "arrow_gfx", arrows, "up, right, left")
+    words(L, "flame_gfx", [compose(w1, [(t, a & 0xC0, 0, 0)], 8, nes_pal[20:24], base)
+                           for t, a in ((0x3B, 0x01), (0x3A, 0xC1), (0x3B, 0xC1), (0x3A, 0x01))],
+          "the fire arrows' flame ($D8B7): four poses, 8 x 8 on the left of 16")
+    words(L, "crystal_gfx", [compose(w1, [(0x99, 0, 0, 0)], 8, nes_pal[16:20], base)],
+          "a protective crystal ($D93D: tile $99, palette 0)")
     words(L, "hud_gfx", hud, "digits, heart, health box")
     L.append("font_gfx:                       | 8 bytes a character, 1 = ink")
     for glyph in font:
@@ -640,7 +645,7 @@ def main():
     L.append("        .space  %d" % stage_buf)
     L.append("        .even")
     # draw_sprite leaves plane 3 of a sprite out (only clears it under the mask): sprites must use ST colours 0-7
-    for lab in ("pit_frames", "spr16_gfx", "spr8_gfx", "jumper_gfx", "flock_gfx", "arrow_gfx", "pot_gfx", "plat_gfx", "shop_gfx"):
+    for lab in ("pit_frames", "spr16_gfx", "spr8_gfx", "jumper_gfx", "flock_gfx", "arrow_gfx", "pot_gfx", "plat_gfx", "shop_gfx", "flame_gfx", "crystal_gfx"):
         i = L.index(lab + ":") + 1 if (lab + ":") in L else None
         words_ = []
         while i is not None and i < len(L) and L[i].strip().startswith(".word"):

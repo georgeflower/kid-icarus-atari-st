@@ -81,7 +81,7 @@ V_PITDEAD       = 336                   | .w  Pit's health ran out
 V_LASTVBL       = 80                    | .w  VBL count when the frame began
 V_SAVEP         = 338                   | .l  save slots (above the screen buffers): two areas of SLOTS, V_AREA says whose
 V_TESTP         = 342                   | .l  the test build's log (after the save slots)
-SLOTS           = 38                    | 0-1 Pit, 2-3 arrows, 4-11 walkers, 12-14 jumper, 18-25 flock, 26-33 second group, 34-36 its jumper, 37 shot
+SLOTS           = 40                    | 0-1 Pit, 2-3 arrows, 4-11 walkers, 12-14 jumper, 15-17 flames, 18-25 flock, 26-33 second group, 34-36 its jumper, 37 shot, 38-39 crystals
 SLOT            = 6+(PIT_LINES-8)*16    | .w lines, .l address, the lines (16 bytes each); the largest is Pit's body
 V_STAGE         = 346                   | .w  0-2: stage 1-1 to 1-3
 V_SPAL          = 348                   | the stage (copied from stage_table): .l palette
@@ -179,7 +179,10 @@ V_WKIND         = 1186                  | 4: the weapons' list ($0141, 3 places)
 V_WON           = 1190                  | .b  weapons_on ($A5): a bit per working weapon
 V_MINY          = 1192                  | .w  the highest sprite line of the frame before (wait_beam)
 V_DRAWC         = 1194                  | .w  beam lines the last drawing on the shown buffer took
-V_SIZE          = 1196
+V_FLM           = 1196                  | 2 flames of 4 bytes, as $0740/$0744 (the fire arrows): y, flags, turn, x
+V_CRY           = 1204                  | 2 crystals of 4 bytes, as $0748/$074C: y, flags, step, x
+V_DUMMY         = 1212                  | 4: where a crystal's hit "removes" nothing
+V_SIZE          = 1216
 SAVESIZE        = 2*SLOTS*SLOT                  | two areas: only two buffers have sprites at a time
 .ifdef TEST
 TESTSIZE        = TEST_FRAMES*74                | as REC in test.s
@@ -801,6 +804,10 @@ start_menu:
         clr.l   V_WEAP(%a5)
         clr.l   V_WKIND(%a5)
         clr.b   V_WON(%a5)
+        move.l  #0xF8000000,V_FLM(%a5)
+        move.l  #0xF8000000,V_FLM+4(%a5)
+        move.l  #0xF8000000,V_CRY(%a5)
+        move.l  #0xF8000000,V_CRY+4(%a5)
         clr.w   V_TORCH(%a5)
         clr.w   V_STR(%a5)
         clr.w   V_DEBT(%a5)
@@ -1344,11 +1351,99 @@ draw_sprites:
 3:      addq.w  #1,%d7
         cmp.w   #2,%d7
         bne.s   1b
+        bsr     draw_flames                     | slots 15-17
+        bsr     draw_crystals                   | slots 38, 39
         bsr     draw_walkers                    | slots 4-11
         bsr     draw_jumper                     | slots 12-14, 34-36
         bsr     draw_shot                       | slot 37
         bsr     draw_flock                      | slots 18-25
         bra     draw_group2                     | slots 26-33
+
+| The fire arrows' flames (slots 15, 16): pose by the turn ($D893); with the fire arrows working and the first
+| flame not flying, a flame beside Pit (slot 17, $D797: by the frame, above him while up is held, else at
+| y - 8 and 10 pixels to the side he faces; none while the pose's tile and arrow_wait share a bit)
+draw_flames:
+        moveq   #0,%d7
+1:      move.w  %d7,%d0
+        lsl.w   #2,%d0
+        lea     V_FLM(%a5),%a2
+        add.w   %d0,%a2
+        tst.b   1(%a2)
+        bpl.s   2f
+        moveq   #0,%d0
+        move.b  2(%a2),%d0
+        lsr.b   #6,%d0
+        moveq   #0,%d3
+        move.b  (%a2),%d3
+        move.b  3(%a2),%d4
+        moveq   #15,%d1
+        add.w   %d7,%d1
+        bsr.s   8f
+2:      addq.w  #1,%d7
+        cmp.w   #2,%d7
+        bne.s   1b
+        btst    #0,V_WON(%a5)
+        beq.s   9f
+        tst.b   V_FLM+1(%a5)
+        bmi.s   9f
+        move.w  V_FC(%a5),%d0
+        lsr.w   #2,%d0
+        and.w   #3,%d0
+        lea     flame_tiles(%pc),%a0
+        move.b  0(%a0,%d0.w),%d1
+        and.b   V_AW+1(%a5),%d1
+        bne.s   9f
+        moveq   #0,%d3
+        move.b  PY(%a5),%d3
+        move.b  PX(%a5),%d4
+        btst    #HELD_U,V_HELD+1(%a5)
+        beq.s   3f
+        tst.b   V_WON(%a5)
+        bmi.s   3f
+        sub.w   #0x18,%d3
+        bra.s   5f
+3:      subq.w  #8,%d3
+        add.b   #10,%d4
+        tst.b   XS(%a5)
+        bpl.s   5f
+        sub.b   #20,%d4
+5:      moveq   #17,%d1
+8:      mulu    #80,%d0                         | picture d0 at NES (d3, d4), slot d1
+        lea     flame_gfx(%pc),%a0
+        add.w   %d0,%a0
+7:      addq.w  #1,%d3
+        bsr     nes_row
+        moveq   #0,%d0
+        move.b  %d4,%d0
+        moveq   #8,%d6
+        movem.l %d7,-(%sp)
+        bsr     draw_sprite
+        movem.l (%sp)+,%d7
+9:      rts
+| the crystals (slots 38, 39; $D93D: tile $99)
+draw_crystals:
+        moveq   #0,%d7
+1:      move.w  %d7,%d0
+        lsl.w   #2,%d0
+        lea     V_CRY(%a5),%a2
+        add.w   %d0,%a2
+        tst.b   1(%a2)
+        bpl.s   2f
+        moveq   #0,%d3
+        move.b  (%a2),%d3
+        move.b  3(%a2),%d4
+        moveq   #38,%d1
+        add.w   %d7,%d1
+        lea     crystal_gfx(%pc),%a0
+        bsr.s   7b
+2:      addq.w  #1,%d7
+        cmp.w   #2,%d7
+        bne.s   1b
+        rts
+
+flame_tiles:                                    | $D8B7: the four poses' tiles
+        .byte   0x3B,0x3A,0x3B,0x3A
+        .even
 
 draw_pit:
         lea     pit_frames(%pc),%a0             | Pit's head (the top 8 lines, shifted in the air)

@@ -267,8 +267,16 @@ damage, a table), read it from the disassembly rather than guessing.
   (`$A5`) gets a bit per working one. On the ST `weapons_frame` in `shop.s`.
 - **The weapons' effects**: bit 1, the sacred bow: arrows have a range of `$7F` (`$D407`; 16 in fortress chambers,
   `$3A` >= `$10`) and move 4 pixels (`$D709` + `$10`); done on the ST, `bow.txt` (`--poke 13F=1,A6=27,AA=3`) matches.
-  Bit 0, the fire arrows: a flame in `$0740`/`$0744` follows each arrow (`$D419`/`$D482`, `$D758`/`$D763`);
-  bit 2, the crystals (`$D4DA`: the jump table by `weapons_on & 7`, `$D500`, `$D574`). Not done yet.
+  Bit 0, the fire arrows (`$D419`/`$D482`): on a shot's first frame a flame in the first free of `$0740`/`$0744`
+  (to the side at y - 8, x - 8 to the left; up from y - `$18` with its turn at `$40`; the second slot aims the second
+  arrow again); each frame after the arrows (`$D763`) it goes with its arrow or at the edges, else wiggles by its
+  turn's quarter (`$D838`: 4 lines and 2 pixels, the turn + `$10`) and moves as its arrow (`$D7EA`); `$D9C8` tests
+  the flames as arrows; with no flame flying one shows beside Pit (`$D797`). Bit 2, the crystals (`$D8EF`, after
+  Pit's frame, with his line after the camera): two at steps 0 and 12 of `$D948` around Pit, one step every second
+  frame; each enemy tests them after the arrows (`$DA1F`) and a hit is an arrow's hit that uses nothing up;
+  `$D4DA` clears the flames and crystals not working. On the ST in `pit.s` (`flame_shoot`, `flames`,
+  `crystals`), hits through `hit_all` (`enemies.s`); the test logs flames and crystals too: `pit_kill.txt
+  --poke 13E=1,A6=27,AA=3` (fire), `--poke 140=1,A6=31,AA=3` (crystals) and the jumper with all three match.
 - **Pit's death in a room**: with health out and no bottle `$0721` gets `$40` and no enemy touches him any
   more (`$DA4C`); the ST leaves the room and dies in the stage.
 - **Camera** (bank 2 `$9411`): while Pit is above line 128 the camera moves up one line a frame and Pit down

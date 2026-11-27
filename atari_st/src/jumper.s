@@ -146,11 +146,7 @@ j_alive:
         bcc     j_gone
         cmp.b   #0xF8,E_Y(%a2)
         bcc     j_gone
-        lea     V_ARR(%a5),%a0                  | $D9F4: an arrow hits it
-        bsr     arrow_hit6
-        beq.s   1f
-        addq.w  #4,%a0
-        bsr     arrow_hit6
+        bsr     hit_arrows6     | $D9F4: an arrow hits it
         bne.s   2f
 1:      move.b  #0x0D,E_TG(%a2)                 | $8CF3: it turns to Pit
         move.b  E_X(%a2),%d0
@@ -325,6 +321,23 @@ j_pose:
         rts
 
 | $D979 for the arrow at a0: Z set when it hits (|arrow y + 6 - y| < 14, |dx| < 8)
+| $D9F4: the same with $D979 (arrows and flames)
+hit_arrows6:
+        lea     V_ARR(%a5),%a0
+        bsr.s   arrow_hit6
+        beq.s   9f
+        addq.w  #4,%a0
+        bsr.s   arrow_hit6
+        beq.s   9f
+        lea     V_FLM(%a5),%a0
+        bsr.s   arrow_hit6
+        beq.s   9f
+        addq.w  #4,%a0
+        bsr.s   arrow_hit6
+        beq.s   9f
+        bra     hit_crystals                    | $DA1F
+9:      rts
+
 arrow_hit6:
         tst.b   1(%a0)
         bpl.s   8f

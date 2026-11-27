@@ -112,11 +112,7 @@ walker:
         add.b   %d0,E_Y(%a2)
         cmp.b   #0xF8,E_Y(%a2)
         bcc     remove
-        lea     V_ARR(%a5),%a0                  | $D9C8: an arrow hits it
-        bsr     arrow_hit
-        beq.s   1f
-        addq.w  #4,%a0
-        bsr     arrow_hit
+        bsr     hit_all         | $D9C8, $DA1F: an arrow hits it
         bne.s   2f
 1:      move.b  #0xF8,(%a0)                     | the arrow goes
         move.b  E_FL(%a2),%d0                   | hit: state 2, timer $FF
@@ -314,6 +310,42 @@ add_hearts:
         bsr     points
         lea     V_SKILL(%a5),%a0
         bra     add3
+
+| $D9C8: the two arrows, then the two flames of the fire arrows (V_FLM): Z set when one hits the enemy at a2,
+| a0 then that one
+hit_arrows:
+        lea     V_ARR(%a5),%a0
+        bsr.s   arrow_hit
+        beq.s   9f
+        addq.w  #4,%a0
+        bsr.s   arrow_hit
+        beq.s   9f
+        btst    #0,V_WON(%a5)                   | (no flames without the fire arrows)
+        beq.s   8f
+        lea     V_FLM(%a5),%a0
+        bsr.s   arrow_hit
+        beq.s   9f
+        addq.w  #4,%a0
+        bsr.s   arrow_hit
+9:      rts
+8:      moveq   #1,%d0
+        rts
+| ... and then the crystals ($DA1F): a crystal is not used up (a0 = V_DUMMY then)
+hit_all:
+        bsr.s   hit_arrows
+        beq.s   9b
+hit_crystals:
+        btst    #2,V_WON(%a5)                   | (none without the crystals)
+        beq.s   8b
+        lea     V_CRY(%a5),%a0
+        bsr.s   arrow_hit
+        beq.s   1f
+        addq.w  #4,%a0
+        bsr.s   arrow_hit
+        bne.s   9b
+1:      lea     V_DUMMY(%a5),%a0
+        moveq   #0,%d0
+        rts
 
 | $D994 for the arrow at a0 against the enemy at a2: Z set when it hits (|dy| < 12, |dx| < 8, with the
 | NES's one-off absolute value)

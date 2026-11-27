@@ -35,11 +35,7 @@ popup:
         cmp.b   #0x60,%d0
         bcc.s   2f
         bsr     touch_pit                       | $DA41
-        lea     V_ARR(%a5),%a0                  | $D9C8
-        bsr     arrow_hit
-        beq.s   1f
-        addq.w  #4,%a0
-        bsr     arrow_hit
+        bsr     hit_all         | $D9C8, $DA1F
         bne.s   2f
 1:      move.b  #0xF8,(%a0)                     | one arrow ends it: state 2, timer $FF
         and.b   #0xF8,E_FL(%a2)
