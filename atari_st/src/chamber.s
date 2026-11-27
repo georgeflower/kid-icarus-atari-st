@@ -93,10 +93,20 @@ CHAMHEARTS = 50
 .ifdef CHAMCARD
         st      V_ITEMS+3(%a5)
 .endif
+.ifdef CHAMHEALTH
+        move.w  #CHAMHEALTH,V_HEALTH(%a5)
+        move.w  #4,V_BARS(%a5)
+.endif
+.ifdef CHAMSKILL
+        move.l  #CHAMSKILL,%d0
+        lea     V_SKILL(%a5),%a0
+        bsr     put3
+.endif
 .endif
         bsr     pots_setup                      | $8362 (the treasure chamber)
         bsr     lair_setup                      | $86DA (the enemies' chamber)
         bsr     shop_setup                      | $8B5A, $9011 (the shops)
+        bsr     train_setup                     | $87DF (the training room)
         move.l  (%sp)+,%a0                      | the room's colours ($3A = 7: the NES fades in, 48 frames)
         bsr     set_colours
         bsr     r_show
@@ -114,12 +124,13 @@ r_frame:
         bsr     text_step                       | $95D4
         move.w  V_RSTATE(%a5),%d0
         cmp.w   #10,%d0
-        bcc.s   r_end
-        move.w  V_DOOR(%a5),%d1
-        cmp.b   #0x25,%d1
-        beq.s   r_shop
-        cmp.b   #0x26,%d1
-        beq.s   r_shop
+        bcs.s   1f
+        cmp.w   #20,%d0                         | (20, 21: the training room's own)
+        bcs.s   r_end
+1:      move.w  V_DOOR(%a5),%d1
+        sub.b   #0x23,%d1                       | $23-$26: the special rooms
+        cmp.b   #4,%d1
+        bcs     r_shop
         cmp.w   #9,%d0
         beq.s   r_god
         bcc.s   r_end
@@ -157,12 +168,17 @@ r_shop: bsr     read_pad
 .ifdef CHAMBERTEST
         bsr     cham_pad
         bsr     cham_rng
-        cmp.w   #10,V_RSTATE(%a5)
-        bcc     r_end
+        move.w  V_RSTATE(%a5),%d0               | (10-19: the end)
+        sub.w   #10,%d0
+        cmp.w   #10,%d0
+        bcs     r_end
 .endif
-        bsr     shop_frame
+        bsr     room_frame
+        bsr     weapons_frame                   | $E195, $C453
         bsr     text_flush                      | (the NMI clears the words at once, $9556)
-r_draw: bsr     r_show
+r_draw: tst.w   V_PITDEAD(%a5)                  | Pit's health ran out: back to the stage, where he dies
+        bne     r_leave
+        bsr     r_show
         addq.w  #1,V_FC(%a5)
 .ifdef CHAMBERTEST
         bsr     cham_log
@@ -218,6 +234,15 @@ r_show:
         bsr     draw_shop
         move.l  V_WIN(%a5),%a0
         bra     set_base
+
+| the special rooms by door: $23 training, $24 the god, $25/$26 the shops
+room_frame:
+        move.w  V_DOOR(%a5),%d1
+        cmp.b   #0x23,%d1
+        beq     train_frame
+        cmp.b   #0x24,%d1
+        beq     gift_frame
+        bra     shop_frame
 
 | $80B2: Pit's frame in a room ($CD3C), his hurt counter; Z set when he is at the room's door ($80DB)
 room_pit:
@@ -808,15 +833,19 @@ cham_rng:                                       | the NES's random byte, frame b
         bcs.s   9f
         cmp.w   #cham_tab_end-cham_tab,%d0
         bcc.s   9f
-        lea     cham_tab(%pc),%a0
+        lea     stage_table(%pc),%a0            | (the tables are with the data: far)
+        add.l   #cham_tab-stage_table,%a0
         move.b  0(%a0,%d0.w),V_RNG+1(%a5)
 9:
 .endif
         rts
 .ifdef CHAMRNGTAB
+        .section .rodata
 cham_tab:
         .include "chamrng.s"
 cham_tab_end:
+        .even
+        .text
         .even
 .endif
 | check build: idle 274 frames (as build/w1_room20.pkl), then the pad of /tmp/potscript.py a frame late (the
@@ -824,7 +853,7 @@ cham_tab_end:
 | 400-519, left 520-699
 cham_pad:                                       | the script's pad (champad.s), a frame late as the NES
         addq.w  #1,V_CTEST(%a5)
-        cmp.w   #1300,V_CTEST(%a5)              | (ends there in any case)
+        cmp.w   #CHAMEND,V_CTEST(%a5)           | (ends there in any case: the test's frames)
         bcs.s   1f
         move.w  #10,V_RSTATE(%a5)
         move.w  #1,V_RTIME(%a5)
@@ -834,7 +863,8 @@ cham_pad:                                       | the script's pad (champad.s), 
         moveq   #0,%d1
         cmp.w   #cham_pad_end-cham_pad_tab,%d0
         bcc.s   8f
-        lea     cham_pad_tab(%pc),%a0
+        lea     stage_table(%pc),%a0
+        add.l   #cham_pad_tab-stage_table,%a0
         move.b  0(%a0,%d0.w),%d1
 8:      move.w  V_HELD(%a5),%d0                 | pressed: what was not held before
         not.w   %d0
@@ -842,9 +872,12 @@ cham_pad:                                       | the script's pad (champad.s), 
         move.w  %d1,V_HELD(%a5)
         move.w  %d0,V_NEW(%a5)
 9:      rts
+        .section .rodata
 cham_pad_tab:
         .include "champad.s"
 cham_pad_end:
+        .even
+        .text
         .even
 cham_log:                                       | Pit's y, x, the hearts' low byte, the pots' flags and timers
         cmp.w   #CHAMIDLE,V_CTEST(%a5)
@@ -855,16 +888,20 @@ cham_log:                                       | Pit's y, x, the hearts' low by
         move.b  V_HEARTS+1(%a5),(%a0)+
         move.w  V_DOOR(%a5),%d0
         cmp.b   #0x25,%d0
-        beq.s   3f
+        beq     3f
         cmp.b   #0x26,%d0
-        beq.s   3f
+        beq     3f
+        cmp.b   #0x23,%d0
+        beq     5f
+        cmp.b   #0x24,%d0
+        beq     5f
         lea     V_POTS+1(%a5),%a1
         moveq   #POT_N-1,%d0
 1:      move.b  (%a1),(%a0)+
         move.b  1(%a1),(%a0)+
         addq.w  #8,%a1
         dbra    %d0,1b
-        bra.s   4f
+        bra     4f
 3:      move.b  V_RSTATE+1(%a5),(%a0)+          | the shops: as tools/room_test.py logs them
         move.b  V_RTIME+1(%a5),(%a0)+
         move.b  V_TXS+1(%a5),(%a0)+
@@ -881,6 +918,33 @@ cham_log:                                       | Pit's y, x, the hearts' low by
         move.b  V_PIDX+1(%a5),(%a0)+
         move.b  V_H70(%a5),(%a0)+
         move.b  V_H71(%a5),(%a0)+
+        bra.s   4f
+5:      move.w  V_RSTATE(%a5),%d0               | the training room and the god: NES states
+        cmp.w   #20,%d0
+        bcs.s   51f
+        sub.w   #10,%d0
+        bra.s   52f
+51:     cmp.w   #10,%d0
+        bne.s   52f
+        cmp.b   #0x23,V_DOOR+1(%a5)
+        bne.s   52f
+        moveq   #12,%d0
+52:     move.b  %d0,(%a0)+
+        move.b  V_RTIME+1(%a5),(%a0)+
+        move.b  V_TXS+1(%a5),(%a0)+
+        move.b  V_TXI+1(%a5),(%a0)+
+        move.b  V_LAIR+17(%a5),(%a0)+
+        move.b  V_LAIR+33(%a5),(%a0)+
+        move.b  V_LAIR+49(%a5),(%a0)+
+        move.b  V_R726+1(%a5),(%a0)+
+        move.b  V_WEAP(%a5),(%a0)+
+        move.b  V_WEAP+1(%a5),(%a0)+
+        move.b  V_WEAP+2(%a5),(%a0)+
+        move.b  V_STR+1(%a5),(%a0)+
+        move.b  V_HEARTS(%a5),(%a0)+
+        move.b  V_GIFT+1(%a5),(%a0)+
+        move.b  V_GOT(%a5),(%a0)+
+        move.b  V_LAIR+39(%a5),(%a0)+
 4:
         lea     V_LAIR(%a5),%a1                 | and the enemies' y, flags, x
         moveq   #LAIR_N-1,%d0

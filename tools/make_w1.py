@@ -280,6 +280,11 @@ def main():
                          16, rp2, base))                                                                 # mirrored),
     spr16.append(compose(w1, [(0x17, 0x40, 0, 0), (0x16, 0x40, 8, 0), (0x91, 0x40, 0, 8), (0x90, 0x40, 8, 8)],
                          16, rp2, base))                                                                 # 21, 22
+    for parts in ([(0xBD, 0x00, 0, 0), (0xBD, 0x40, 8, 0), (0xBD, 0x80, 0, 8), (0xBD, 0xC0, 8, 8)],   # the training
+                  [(0xBE, 0x00, 0, 0), (0xBE, 0x40, 8, 0), (0xBF, 0x00, 0, 8), (0xBF, 0x40, 8, 8)],   # room's enemies
+                  [(0x2A, 0x00, 0, 0), (0x2A, 0x00, 8, 0), (0x2A, 0x80, 0, 8), (0x2A, 0x80, 8, 8)],   # ($8903: poses
+                  [(0xBF, 0x80, 0, 0), (0xBF, 0xC0, 8, 0), (0xBE, 0x80, 0, 8), (0xBE, 0xC0, 8, 8)]):  # $10-$13): 23-26
+        spr16.append(compose(w1, parts, 16, rp2, base))
     spr8 = [sprite8(w1, e[0], e[2] if len(e) > 2 else 0, nes_pal[16 + e[1] * 4:20 + e[1] * 4], base) for e in SPR8]
     hud = [sprite8(w1, t, 0, hud_pal, base) for t in HUD_TILES]
     font = []                                    # background tiles $00-$2F: 0-9, signs, A-Z ($16-$2F)
@@ -305,7 +310,8 @@ def main():
          "FLYER_HP = %d" % w1.b(0x7E20 + 8),            # type $40: hit points
          "CRAWL_HP = %d" % w1.b(0x7E20 + 5),            # type $28: hit points
          "HOP_HP = %d" % w1.b(0x7E20 + 10),             # type $50: hit points
-         "JUMP_HP = %d" % w1.b(0x7E20 + 13),            # type $68: hit points, hearts it leaves
+         "JUMP_HP = %d" % w1.b(0x7E20 + 13),
+         "TRAIN_HP = %d" % w1.b(0x7E20 + 1),            # type $08 (the training room's): hit points            # type $68: hit points, hearts it leaves
          "stage_doors:                    | per stage, the offset of its chamber doors",
          "        .long   s1_doors-stage_doors, s2_doors-stage_doors, s3_doors-stage_doors",
          "stage_table:                    | per stage, offsets from here: palette, blocks, map, collision, enemy types, jumper places, second group's types and jumper places; rows, cam0",

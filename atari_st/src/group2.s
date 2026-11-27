@@ -138,7 +138,8 @@ g_move:
 1:      move.b  #0xF8,(%a0)
         tst.b   G_FL(%a2)                       | $DCE1: no harm while it flashes
         bne.s   9f
-        subq.b  #1,G_HP(%a2)
+        bsr     arrow_power                     | $DCE1: by strength
+        sub.b   %d0,G_HP(%a2)
         beq.s   3f
         bcs.s   3f
         move.b  #16,G_FL(%a2)
@@ -250,7 +251,8 @@ crawler:
 5:      move.b  #0xF8,(%a0)
         tst.b   G_FL(%a2)                       | $DCE1
         bne.s   9f
-        subq.b  #1,G_HP(%a2)
+        bsr     arrow_power                     | $DCE1: by strength
+        sub.b   %d0,G_HP(%a2)
         beq.s   7f
         bcs.s   7f
         move.b  #16,G_FL(%a2)
@@ -359,7 +361,8 @@ hopper:
 1:      move.b  #0xF8,(%a0)
         tst.b   G_FL(%a2)                       | $DCE1
         bne.s   9f
-        subq.b  #1,G_HP(%a2)
+        bsr     arrow_power                     | $DCE1: by strength
+        sub.b   %d0,G_HP(%a2)
         beq.s   3f
         bcs.s   3f
         move.b  #16,G_FL(%a2)

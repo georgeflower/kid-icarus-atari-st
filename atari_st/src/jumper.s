@@ -204,7 +204,8 @@ j_leap:
 j_struck:
         tst.b   J_FL(%a2)
         bne.s   9f
-        subq.b  #1,J_HP(%a2)
+        bsr     arrow_power                     | $DCE1: by strength
+        sub.b   %d0,J_HP(%a2)
         beq.s   1f
         bcs.s   1f
         move.b  #16,J_FL(%a2)

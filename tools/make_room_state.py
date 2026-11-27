@@ -5,6 +5,7 @@ Pit walks into it, and the state is saved once the room is running ($3A = 8). Wi
 --play frames of random pad in the room, are added to a code/data log (for tools/disasm.py).
 
     tools/make_room_state.py ext/KidIcarus.nes 22 [--hearts 50] [--cdl build/cdl/rooms.cdl --play 3000]
+    tools/make_room_state.py ext/KidIcarus.nes 24 --skill 10000 --out build/w1_room24g.pkl   (with the gift)
 """
 import argparse
 import os
@@ -27,6 +28,8 @@ def main():
     ap.add_argument("rom")
     ap.add_argument("door")
     ap.add_argument("--hearts", type=int, default=50)
+    ap.add_argument("--skill", type=int, default=0, help="skill at the start (the god's gift, $24, wants 10000)")
+    ap.add_argument("--out", help="where to save (default build/w1_roomNN.pkl)")
     ap.add_argument("--cdl")
     ap.add_argument("--play", type=int, default=0)
     ap.add_argument("--seed", type=int, default=1)
@@ -43,6 +46,7 @@ def main():
             nes.cdl[:] = old
     nes.ram[0x14A] = args.hearts & 255
     nes.ram[0x14B] = args.hearts >> 8
+    nes.ram[0x134], nes.ram[0x135], nes.ram[0x136] = args.skill & 255, args.skill >> 8 & 255, args.skill >> 16
     nes.pad = nesrun.parse_buttons("RIGHT")
     for r in (9, 10):
         nes.ram[0x500 + r * 16 + 4] = door
@@ -56,7 +60,7 @@ def main():
         raise SystemExit("the room did not start")
     for _ in range(4):
         nes.frame()
-    out = os.path.join(ROOT, "build", "w1_room%02x.pkl" % door)
+    out = args.out or os.path.join(ROOT, "build", "w1_room%02x.pkl" % door)
     pickle.dump(nes, open(out, "wb"))
     print("saved", out)
     rnd = random.Random(args.seed)

@@ -342,6 +342,8 @@ arrow_hit:
 touch_pit:
         tst.b   INV(%a5)
         bne     9f
+        tst.w   V_PITDEAD(%a5)                  | ($DA4C: not once he is dying)
+        bne     9f
         moveq   #0x0F,%d1                       | $DA30: less height while ducking
         btst    #2,V_HELD+1(%a5)
         beq.s   1f

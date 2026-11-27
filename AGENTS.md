@@ -191,7 +191,7 @@ damage, a table), read it from the disassembly rather than guessing.
   `--cdl` logs the room's code for the disassembly). On the ST in `chamber.s`: the room is drawn into two
   buffers (0 and 1, at display lines 48 and 50, the room drawn 2 lines higher in the second) and the
   sprites go into the one not shown, which then is: no racing the beam. `tools/room_test.py` compares a
-  room on both machines (see the file).
+  room on both machines (see the file; its variables: HEARTS, HEALTH, SKILL, CARD, STATE, FCADJ, CHAMST).
 - **The treasure chamber** (`$20`/`$21`): `$8362` puts eight pots in the object slots `$0760-$07DF` (16 bytes
   apart: y, flags, timer, x) at World 1's places (`$83C7`: y in the high nibble + 9, x in the low * 16 + 5),
   flags ((slot + `$26`) & 7) | `$80`: the content in the low nibble (0-3 a heart worth 5, 4 the god, 5-7 a
@@ -242,8 +242,30 @@ damage, a table), read it from the disassembly rather than guessing.
   a visit: after 16 frames 6 or 7, then the price row is `$EFF2[world*5 + strength (4 at most)] + 1`: World 1
   with strength 0 dearer (2), else cheaper (1). On the ST in `shop.s`. `HEARTS=500 FCADJ=1 CHAMST=0x80
   tools/room_test.py 25 5 room25 700` (and 26, and `CARD=1 HEARTS=100` for credit) match the NES frame by frame
-  (`$04EB` from the state is given to the check build: `CHAMKIND`). Not done: the training room (`$8791`:
-  `$0726` = 60 times 32 frames to endure) and `$24`.
+  (`$04EB` from the state is given to the check build: `CHAMKIND`).
+- **The training room** (`$23`, `$8791`): state 6 puts eight enemies of type `$08` in `$0760-$07DF` (hit points
+  `$7E20[1]` by `$7F3E`); 8: "CAN YOU ENDURE..." with the god (pose 3) at (88, 120), Pit still; 9: `$0726` = 60,
+  one off every 32 frames; the enemies come as the enemies' chamber's (`$8800`, `$88A7`) but fly on their first
+  course (`$DBF8`, no steering), go at the edges (`$DD40`), hurt by touch, flash after a hit that leaves hit
+  points (`$DCE1`: lethal hits do not write the hit points back), end by `$DD9D` and come back again, as type 0.
+  The door or the time's end: state 10, "YOU WEAKLING!" (time left: Pit held still, then the end) or "WELL
+  DONE! TAKE YOUR PICK." and the three weapons at (136, 88/120/156); touching one gives it (`$8A13`, the points
+  of 16). On the ST `train_frame` in `shop.s`, states 20 and 21 for the NES's 10 and 11 (10 is the ST's end).
+  `HEALTH=40 FCADJ=1 CHAMST=0x80 tools/room_test.py 23 5 room23 2700` matches the whole room.
+- **The god's chamber** (`$24`, `$8A5B`): with skill 10,000 or more, strength under 4 and `$0137` clear (set
+  then: once a world), the points of 16, "GLAD YOU CAME, PIT HERE, TAKE THIS!" and a gift at (136, 120): touching
+  it raises strength (5 at most). Otherwise an empty room. Strength sets an arrow's harm (`$DD0E`: 1-6) and Pit's
+  colours (`$C3E0`, not done). `tools/make_room_state.py ... 24 --skill 10000 --out build/w1_room24g.pkl`
+  and `STATE=build/w1_room24g.pkl FCADJ=1 CHAMST=0x80 tools/room_test.py 24 5 room24 600` match.
+- **Healing and harming map numbers** (`$CF9E`, in Pit's frame): the sample `$04D5` in `$38-$3F` gives one
+  health every 32 frames up to the cells' top; `$30-$37` takes one every 32 frames even through the hurt
+  counter (the training room's right side has them). On the ST `health_tiles` in `pit.s`.
+- **The sacred treasures' switch** (each frame, `$E195`/`$E4BB` then `$C453`): `weapon_kind` (`$0141`) lists
+  the weapons had (number + 1; `$90`/`$A0`/`$B0` + state while lost); a weapon works (state 2) while health
+  reaches `$0F`/`$17`/`$1F` for its place in the list, else 1 when Pit has no containers; `weapons_on`
+  (`$A5`) gets a bit per working one. On the ST `weapons_frame` in `shop.s`; the weapons' effects are not done.
+- **Pit's death in a room**: with health out and no bottle `$0721` gets `$40` and no enemy touches him any
+  more (`$DA4C`); the ST leaves the room and dies in the stage.
 - **Camera** (bank 2 `$9411`): while Pit is above line 128 the camera moves up one line a frame and Pit down
   one, until the stage's top. It never moves down. `$FD`/`$1A` count the camera down.
 - Worlds 1 and 3 scroll up; World 2 scrolls sideways; fortresses are flip-screen mazes; the sky world
@@ -356,7 +378,8 @@ atari_st/src/password.s  the "SACRED WORDS" screen and its password, the menu
 atari_st/src/score.s     score and skill
 atari_st/src/corridor.s  the score corridor between stages and its tally
 atari_st/src/chamber.s   the chambers behind the doors: the room, the way in and back, the treasure chamber
-atari_st/src/shop.s      the chambers' text, the shop and the black market
+atari_st/src/shop.s      the chambers' text, the shop and the black market, the training room, the god's
+                         chamber, the sacred treasures' switch
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)
 atari_st/tools/          make_prg.py, make_disk.py, lzpack.py, check_reach.py (from the Zelda port)

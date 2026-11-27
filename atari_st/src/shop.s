@@ -744,3 +744,421 @@ draw_shop:
         cmp.w   #4,%d7
         bne.s   1b
         rts
+
+| $DCE1: an arrow's harm by Pit's strength ($DD0E: 1-6)
+arrow_power:
+        moveq   #7,%d0
+        and.w   V_STR(%a5),%d0
+        move.b  arrow_powers(%pc,%d0.w),%d0
+        rts
+arrow_powers:
+        .byte   1,2,3,4,5,6,6,6
+
+| ---- the training room (door $23, bank 6 $8791) -------------------------------------------------------
+| "CAN YOU ENDURE THIS HARSH TRAINING?" (the god, pose 3, at (88, 120)), then 60 x 32 frames ($0726) of
+| eight enemies of type $08 in V_LAIR, coming back again and again: each waits for its frame ($8800, as the
+| enemies' chamber), puffs in ($88A7), flies on its first course ($DBF8, no steering), hurts Pit by touch, and
+| arrows take its hit points ($DCE1); a slot that ends comes back as type 0 with what hit points it has left
+| (none: one arrow). Leaving by the door before the time is up, or after it: "YOU WEAKLING!" and the end, or
+| "WELL DONE! TAKE YOUR PICK." and the three weapons ($89A1); touching one takes it ($8A13).
+| V_RSTATE: 8 the words, 9 the training, 20 the answer ($3A = 10), 21 the pick (11), 10 the end (12).
+train_setup:
+        cmp.b   #0x24,V_DOOR+1(%a5)             | the god's chamber: its slots empty (y $F8)
+        bne.s   2f
+        lea     V_LAIR(%a5),%a0
+        moveq   #LAIR_N-1,%d0
+1:      move.b  #0xF8,(%a0)
+        lea     16(%a0),%a0
+        dbra    %d0,1b
+        rts
+2:      cmp.b   #0x23,V_DOOR+1(%a5)
+        bne.s   9f
+        lea     V_LAIR(%a5),%a0                 | $87DF
+        moveq   #LAIR_N-1,%d0
+1:      move.b  #0xF8,(%a0)
+        move.b  #0x08,E_FL(%a0)
+        move.b  #TRAIN_HP,7(%a0)                | $7F3E: hit points, no flash
+        clr.b   8(%a0)
+        lea     16(%a0),%a0
+        dbra    %d0,1b
+        clr.b   INV(%a5)
+9:      rts
+
+train_frame:
+        move.w  V_RSTATE(%a5),%d0
+        cmp.w   #20,%d0
+        bcc     train_20
+        cmp.w   #9,%d0
+        beq.s   train_9
+        tst.w   V_RTIME(%a5)                    | $8914: the words
+        bne.s   1f
+        move.w  #1,V_RTIME(%a5)
+        move.w  #2,V_TXS(%a5)
+        rts
+1:      tst.w   V_TXS(%a5)
+        bne     god_pose
+        move.w  #9,V_RSTATE(%a5)
+        clr.w   V_RTIME(%a5)
+        move.w  #0x3C,V_R726(%a5)
+        move.w  #0xFF,V_TXS(%a5)
+        rts
+train_9:                                        | $87BE
+        bsr     room_pit
+        beq.s   8f
+        bsr     arrows
+        moveq   #0x1F,%d0                       | $8864: every 32 frames, 60 times
+        and.w   V_FC(%a5),%d0
+        bne.s   1f
+        subq.w  #1,V_R726(%a5)
+        beq.s   8f
+1:      tst.b   V_LAIR+1(%a5)                   | (the first enemy takes the god's sprites)
+        beq.s   2f
+        moveq   #7,%d0
+        and.b   V_LAIR+1(%a5),%d0
+        beq.s   2f
+        st      V_SPIC(%a5)
+2:      moveq   #0,%d7
+3:      move.w  %d7,%d0
+        lsl.w   #4,%d0
+        lea     V_LAIR(%a5),%a2
+        add.w   %d0,%a2
+        move.w  %d7,%d0
+        lsl.w   #2,%d0
+        lea     V_LPIC(%a5),%a3
+        add.w   %d0,%a3
+        movem.l %d7/%a2-%a3,-(%sp)
+        bsr.s   train_one
+        movem.l (%sp)+,%d7/%a2-%a3
+        addq.w  #1,%d7
+        cmp.w   #LAIR_N,%d7
+        bne.s   3b
+        rts
+8:      move.w  #20,V_RSTATE(%a5)               | $87C9: the time is up, or the door
+        clr.w   V_RTIME(%a5)
+        rts
+
+| $8897: one enemy (a2, pictures a3, d7 its slot)
+train_one:
+        move.l  #0xFFFF0000,(%a3)
+        moveq   #7,%d0
+        and.b   E_FL(%a2),%d0
+        beq     l_wait                          | $8800
+        subq.b  #1,%d0
+        beq     l_puff                          | $88A7
+        subq.b  #1,%d0
+        bne     train_end                       | $8787: $DD9D
+        cmp.b   #0xF8,E_X(%a2)                  | $88CD: $DD40
+        bcc     9f
+        cmp.b   #0xF8,E_Y(%a2)
+        bcc 9f
+        lea     V_ARR(%a5),%a0                  | $D9C8
+        bsr     arrow_hit
+        beq.s   1f
+        addq.w  #4,%a0
+        bsr     arrow_hit
+        bne.s   3f
+1:      move.b  #0xF8,(%a0)                     | $88E7
+        tst.b   8(%a2)                          | $DCE1: nothing while it flashes
+        bne.s   2f
+        bsr     arrow_power
+        move.b  7(%a2),%d1                      | (none left: not written back)
+        sub.b   %d0,%d1
+        beq.s   11f
+        bcs.s   11f
+        move.b  %d1,7(%a2)
+        move.b  #0x10,8(%a2)
+2:      rts
+11:     addq.b  #1,E_FL(%a2)                    | none left: the end ($DD9D), timer $FF
+        st      E_TG(%a2)
+        rts
+3:      bsr     touch_pit                       | $DA41
+        bsr     move_obj                        | $DBF8
+        move.w  %d7,%d0                         | $8903: pose $10-$13 by slot and frame
+        add.w   %d0,%d0
+        add.w   V_FC(%a5),%d0
+        and.w   #0x0C,%d0
+        lsr.w   #2,%d0
+        add.w   #23,%d0
+        tst.b   8(%a2)                          | $DD16: the flash (the ST blinks)
+        beq.s   4f
+        subq.b  #1,8(%a2)
+        btst    #1,8(%a2)
+        bne.s   5f
+4:      move.b  #0xFE,(%a3)
+        move.b  %d0,1(%a3)
+        move.b  E_X(%a2),%d0
+        subq.b  #4,%d0
+        move.b  %d0,2(%a3)
+5:      rts
+9:      bra     j_gone                          | $DD55
+
+| $DD9D for a training enemy (type $08 or 0, which dying_noscroll would end as the flock's)
+train_end:
+        cmp.b   #0xF8,E_Y(%a2)
+        bcc     remove
+        cmp.b   #0xF8,E_X(%a2)
+        bcc     remove
+        move.b  E_TG(%a2),%d0
+        beq.s   1f
+        subq.b  #1,E_TG(%a2)
+        bra     big_end
+1:      clr.b   E_X(%a2)
+        bra     remove
+
+| $8941 ($3A = 10): the answer; Pit moves (held still if the time was not up), the enemies are gone
+train_20:
+        cmp.w   #21,%d0
+        beq     train_21
+        tst.w   V_R726(%a5)
+        beq.s   1f
+        clr.w   V_HELD(%a5)
+        clr.w   V_NEW(%a5)
+1:      bsr     room_pit
+        bsr     arrows
+        tst.w   V_RTIME(%a5)
+        bne.s   3f
+        moveq   #4,%d0                          | "WELL DONE! TAKE YOUR PICK."
+        tst.w   V_R726(%a5)
+        beq.s   2f
+        moveq   #3,%d0                          | "YOU WEAKLING!"
+2:      move.w  %d0,V_TXS(%a5)
+        move.w  #1,V_RTIME(%a5)
+        lea     V_LPIC(%a5),%a0                 | ($8965: their sprites hidden)
+        moveq   #LAIR_N-1,%d0
+21:     move.l  #0xFFFF0000,(%a0)+
+        dbra    %d0,21b
+        rts
+3:      tst.w   V_TXS(%a5)                      | $8975
+        bne     god_pose
+        move.w  #21,V_RSTATE(%a5)
+        tst.w   V_R726(%a5)
+        beq.s   4f
+        move.w  #10,V_RSTATE(%a5)               | the weakling: the end
+4:      move.w  #0xFF,V_RTIME(%a5)
+        lea     V_LAIR+16(%a5),%a1              | $89A1: the three weapons
+        lea     stage_table(%pc),%a0
+        add.l   #item_places-stage_table,%a0
+        moveq   #2,%d1
+5:      move.b  (%a0)+,(%a1)
+        move.b  (%a0)+,E_FL(%a1)
+        move.b  (%a0)+,E_TG(%a1)
+        move.b  (%a0)+,E_X(%a1)
+        lea     16(%a1),%a1
+        dbra    %d1,5b
+        rts
+
+| $898B: the pick: touching a weapon takes it (the points of 16), and the others go; the door ends it
+train_21:
+        bsr     room_pit
+        bne.s   1f
+        move.w  #10,V_RSTATE(%a5)
+        move.w  #0x80,V_RTIME(%a5)
+        rts
+1:      moveq   #0,%d7                          | $89DC
+2:      move.w  %d7,%d0
+        addq.w  #1,%d0
+        lsl.w   #4,%d0
+        lea     V_LAIR(%a5),%a2
+        add.w   %d0,%a2
+        move.b  V_LAIR+17(%a5),%d0              | $8CE1: all three there?
+        and.b   V_LAIR+33(%a5),%d0
+        and.b   V_LAIR+49(%a5),%d0
+        bpl.s   4f
+        bsr     pit_touches
+        beq.s   3f
+        moveq   #3,%d0                          | drawn: $8D20 by the weapon
+        and.b   E_FL(%a2),%d0
+        addq.b  #3,%d0
+        lea     V_SPIC+1(%a5),%a0
+        move.b  %d0,0(%a0,%d7.w)
+        bra.s   5f
+3:      moveq   #3,%d0                          | $8A13: the weapon
+        and.b   E_FL(%a2),%d0
+        movem.l %d7/%a2,-(%sp)
+        bsr     give_item
+        movem.l (%sp)+,%d7/%a2
+4:      clr.b   E_FL(%a2)                       | $8A0B: gone
+        clr.b   E_TG(%a2)
+        clr.b   E_X(%a2)
+        move.b  #0xF8,E_Y(%a2)
+        lea     V_SPIC+1(%a5),%a0
+        st      0(%a0,%d7.w)
+5:      addq.w  #1,%d7
+        cmp.w   #3,%d7
+        bne.s   2b
+        bsr     god_pose
+        bra     arrows
+
+| $8937: the god (pose 3) at (88, 120)
+god_pose:
+        lea     V_LAIR(%a5),%a0
+        move.b  #0x58,(%a0)
+        move.b  #0x78,3(%a0)
+        move.b  #2,V_SPIC(%a5)
+        rts
+
+| ---- the god's chamber (door $24, bank 6 $8A5B) --------------------------------------------------------
+| With skill of 10,000 or more ($0137 not yet set: once a world) and strength under 4, "GLAD YOU CAME, PIT
+| HERE, TAKE THIS!" and a gift at (136, 120) ($89CC's fourth): touching it gives strength + 1 (5 at most).
+| Otherwise an empty room. V_RSTATE: 8 the words, 9 the room, 10 the end.
+gift_frame:
+        cmp.w   #9,V_RSTATE(%a5)
+        beq     gift_9
+        tst.w   V_RTIME(%a5)                    | $8A78
+        bne.s   2f
+        clr.w   V_GIFT(%a5)                     | $8AA0: worth a gift?
+        tst.b   V_GOT(%a5)
+        bne.s   1f
+        lea     V_SKILL(%a5),%a0
+        bsr     get3
+        cmp.l   #10000,%d0
+        bcs.s   1f
+        cmp.w   #4,V_STR(%a5)
+        bcc.s   1f
+        move.w  #1,V_GIFT(%a5)
+        addq.b  #1,V_GOT(%a5)
+        moveq   #0x10,%d0                       | the points of 16 to skill
+        bsr     points
+        lea     V_SKILL(%a5),%a0
+        bsr     add3
+        move.w  #1,V_TXS(%a5)
+        move.w  #1,V_RTIME(%a5)
+        rts
+1:      move.w  #9,V_RSTATE(%a5)                | $8A9D
+        rts
+2:      tst.w   V_TXS(%a5)                      | $8A8B
+        bne     god_pose
+        move.w  #9,V_RSTATE(%a5)
+        clr.w   V_RTIME(%a5)
+        lea     stage_table(%pc),%a0            | $8AE5: the gift
+        add.l   #item_places+12-stage_table,%a0
+        lea     V_LAIR+16(%a5),%a1
+        move.b  (%a0)+,(%a1)
+        move.b  (%a0)+,E_FL(%a1)
+        move.b  (%a0)+,E_TG(%a1)
+        move.b  (%a0)+,E_X(%a1)
+        rts
+gift_9:                                         | $8AD2
+        bsr     room_pit
+        bne.s   1f
+        move.w  #10,V_RSTATE(%a5)               | ($87C9)
+        clr.w   V_RTIME(%a5)
+        rts
+1:      bsr     arrows
+        tst.w   V_GIFT(%a5)
+        beq.s   9f
+        lea     V_LAIR+16(%a5),%a2              | $8AEC
+        tst.b   E_FL(%a2)
+        bpl.s   9f
+        bsr     pit_touches
+        beq.s   2f
+        move.b  #6,V_SPIC+1(%a5)                | drawn ($8D20[3]: pose $35)
+9:      rts
+2:      clr.b   E_FL(%a2)                       | $8AFF: taken
+        clr.b   E_X(%a2)
+        move.b  #0xF8,E_Y(%a2)
+        st      V_SPIC+1(%a5)
+        moveq   #7,%d0
+        and.w   V_STR(%a5),%d0
+        cmp.w   #5,%d0
+        bcc.s   9b
+        addq.w  #1,V_STR(%a5)
+        rts
+
+| ---- the sacred treasures' list and switch (each frame: $E195 -> $E4BB, then $C453) ---------------------
+| V_WKIND ($0141, 3 places) lists the weapons had (weapon + 1, or $90/$A0/$B0 + its state while it is
+| lost); V_WEAP ($013E) is each weapon's state (bit 7 lost, 1 had, 2 working). A weapon works while Pit's
+| health reaches $0F, $17, $1F for the first, second, third place of the list ($C486), and is back to 1 when
+| it does not and he has no health containers; V_WON ($A5) has a bit per working weapon ($C46D).
+weapons_frame:
+        tst.w   V_TXS(%a5)                      | $E19B: not while words are written
+        bne     5f
+        moveq   #0,%d7                          | $E4BB: each weapon
+1:      lea     V_WEAP(%a5),%a0
+        move.b  0(%a0,%d7.w),%d0
+        move.w  %d7,%d1
+        addq.b  #1,%d1                          | its number in the list
+        lea     V_WKIND(%a5),%a1
+        move.w  #0x90,%d2                       | $E59D: $90, $A0, $B0
+        move.w  %d7,%d3
+        lsl.b   #4,%d3
+        add.b   %d3,%d2
+        tst.b   %d0
+        beq.s   2f
+        bpl.s   3f
+2:      moveq   #2,%d3                          | $E4D9: none or lost: marked in its place
+21:     cmp.b   0(%a1,%d3.w),%d1
+        beq.s   22f
+        dbra    %d3,21b
+        bra.s   4f
+22:     and.b   #3,%d0
+        or.b    %d2,%d0
+        move.b  %d0,0(%a1,%d3.w)
+        bra.s   4f
+3:      moveq   #0,%d3                          | $E4FC: had: in the list (back in its place if marked)
+31:     move.b  0(%a1,%d3.w),%d4
+        cmp.b   %d1,%d4
+        beq.s   4f
+        and.b   #0xF0,%d4
+        cmp.b   %d2,%d4
+        beq.s   33f
+        addq.w  #1,%d3
+        cmp.w   #3,%d3
+        bcs.s   31b
+        moveq   #0,%d3
+32:     tst.b   0(%a1,%d3.w)                    | a free place
+        beq.s   34f
+        addq.w  #1,%d3
+        cmp.w   #3,%d3
+        bcs.s   32b
+        bra.s   4f
+33:     moveq   #15,%d4
+        and.b   0(%a1,%d3.w),%d4
+        move.b  %d4,0(%a0,%d7.w)
+34:     move.b  %d1,0(%a1,%d3.w)
+4:      addq.w  #1,%d7
+        cmp.w   #3,%d7
+        bcs     1b
+5:      lea     V_WEAP(%a5),%a0                 | $C46D: the working bits
+        moveq   #0,%d7
+6:      move.b  0(%a0,%d7.w),%d0
+        bmi.s   61f
+        btst    #1,%d0
+        beq.s   61f
+        bset    %d7,V_WON(%a5)
+        bra.s   62f
+61:     bclr    %d7,V_WON(%a5)
+62:     addq.w  #1,%d7
+        cmp.w   #3,%d7
+        bcs.s   6b
+        moveq   #0,%d7                          | $C486: by health, per place in the list
+7:      lea     V_WKIND(%a5),%a1
+        move.b  0(%a1,%d7.w),%d0                | $C4B5: the weapon in that place
+        bmi.s   71f
+        and.w   #3,%d0
+        bra.s   72f
+71:     and.w   #0x30,%d0
+        lsr.w   #4,%d0
+72:     beq.s   8f
+        subq.w  #1,%d0
+        lea     V_WEAP(%a5),%a0
+        add.w   %d0,%a0
+        move.b  health_steps(%pc,%d7.w),%d1
+        cmp.b   HEALTH(%a5),%d1
+        bhi.s   73f
+        moveq   #2,%d1                          | enough health: working
+        bra.s   74f
+73:     tst.w   V_BARS(%a5)
+        bne.s   8f
+        moveq   #1,%d1
+74:     move.b  (%a0),%d0
+        and.b   #0x80,%d0
+        or.b    %d1,%d0
+        move.b  %d0,(%a0)
+8:      addq.w  #1,%d7
+        cmp.w   #3,%d7
+        bcs.s   7b
+        rts
+health_steps:                                   | $C4CA
+        .byte   0x0F,0x17,0x1F
+        .even

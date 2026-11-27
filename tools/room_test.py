@@ -24,6 +24,9 @@ B = {0x01: 'RIGHT', 0x02: 'LEFT', 0x40: 'B', 0x80: 'A', 0x08: 'UP', 0x04: 'DOWN'
 
 HEARTS = int(os.environ.get('HEARTS', '50'))
 SHOP = door in (0x25, 0x26)
+GOD = door in (0x23, 0x24)                      # the training room and the god's chamber
+SKILL = int(os.environ.get('SKILL', '0'))
+HEALTH = int(os.environ.get('HEALTH', '0'))     # Pit's health at the start (with five cells)       # skill at the start (the god's gift wants 10,000)
 CARD = int(os.environ.get('CARD', '0'))         # the card (the black market's credit)
 used = []
 _orig = nesrun.Nes.step
@@ -34,10 +37,17 @@ def _step(self):
 nesrun.Nes.step = _step
 
 def nes_run():
-    n = pickle.load(open(ROOT + '/build/w1_room%02x.pkl' % door, 'rb'))
+    n = pickle.load(open(os.environ.get('STATE') or ROOT + '/build/w1_room%02x.pkl' % door, 'rb'))
     n.ram[0x14A] = HEARTS & 255; n.ram[0x14B] = HEARTS >> 8
     if CARD:
         n.ram[0x14E] = 1
+    if HEALTH:
+        n.ram[0xA6], n.ram[0xAA] = HEALTH, 4
+    global SKILL
+    if not SKILL and os.environ.get('STATE'):
+        SKILL = n.ram[0x134] | n.ram[0x135] << 8 | n.ram[0x136] << 16
+    if SKILL:
+        n.ram[0x134], n.ram[0x135], n.ram[0x136] = SKILL & 255, SKILL >> 8 & 255, SKILL >> 16
     global KIND
     KIND = n.ram[0x4EB]
     fc = n.ram[0x14]
@@ -45,19 +55,22 @@ def nes_run():
     for f in range(frames):
         p = pad(f); n.pad = nesrun.parse_buttons(B[p]) if p else 0
         n.frame()
-        if n.ram[0x3A] not in (8, 9, 10):
+        if n.ram[0x3A] not in ((8, 9, 10, 11, 12) if door == 0x23 else (8, 9, 10)):
             break
         rng.append(used[-1] if used else n.ram[0x26]); used.clear()
         rec = [n.ram[0x720], n.ram[0x723], n.ram[0x14A]]
         if SHOP:                # state, timer, text, its place, items, prices, feathers, bottles, hearts' high byte,
             rec += [n.ram[a] for a in (0x3A, 0x724, 0x4E2, 0x4E4, 0x771, 0x781, 0x791, 0x4F1, 0x4F2, 0x4F3,
                                        0x150, 0x151, 0x14B, 0x4EC, 0x70, 0x71)]    # price row, haggling
-        for i in range(8 if not SHOP else 0):
+        elif GOD:               # state, timer, text, its place, items, time left, weapons, strength, hearts' high
+            rec += [n.ram[a] for a in (0x3A, 0x724, 0x4E2, 0x4E4, 0x771, 0x781, 0x791, 0x726, 0x13E, 0x13F,
+                                       0x140, 0x152, 0x14B, 0x727, 0x137, 0x787)]  # byte, a gift, gift had, an arrow's y
+        for i in range(8 if not (SHOP or GOD) else 0):
             s = 0x760 + 16 * i
             rec += [n.ram[s + 1], n.ram[s + 2]] if door < 0x22 else [0, 0]
         for i in range(8):
             s = 0x760 + 16 * i
-            rec += [n.ram[s], n.ram[s + 1], n.ram[s + 3]] if door == 0x22 or (SHOP and i < 4) else [0, 0, 0]
+            rec += [n.ram[s], n.ram[s + 1], n.ram[s + 3]] if door in (0x22, 0x23) or ((SHOP or GOD) and i < 4) else [0, 0, 0]
         out.append(rec)
     return out, rng, fc
 
@@ -68,8 +81,9 @@ open(ROOT + '/atari_st/build/generated/chamrng.s', 'w').write(
     '\n'.join('        .byte ' + ','.join(str(v) for v in rng[i:i + 32]) for i in range(0, len(rng), 32)) + '\n')
 d = ROOT + '/atari_st'
 syms = ['--defsym', 'CHAMBERTEST=%d' % door, '--defsym', 'CHAMIDLE=%d' % idle,
-        '--defsym', 'CHAMFC=%d' % ((fc - idle + int(os.environ.get('FCADJ', '0'))) & 255), '--defsym', 'CHAMRNGTAB=1', '--defsym', 'CHAMSCRIPT=1']
-syms += ['--defsym', 'CHAMHEARTS=%d' % HEARTS] + (['--defsym', 'CHAMCARD=1'] if CARD else [])
+        '--defsym', 'CHAMFC=%d' % ((fc - idle + int(os.environ.get('FCADJ', '0'))) & 255), '--defsym', 'CHAMRNGTAB=1', '--defsym', 'CHAMSCRIPT=1',
+        '--defsym', 'CHAMEND=%d' % min(2700, frames + idle + 4)]
+syms += ['--defsym', 'CHAMHEARTS=%d' % HEARTS] + (['--defsym', 'CHAMCARD=1'] if CARD else []) + (['--defsym', 'CHAMSKILL=%d' % SKILL] if SKILL else []) + (['--defsym', 'CHAMHEALTH=%d' % HEALTH] if HEALTH else [])
 if SHOP:
     syms += ['--defsym', 'CHAMKIND=%d' % KIND]
 if len(sys.argv) > 5:
@@ -94,9 +108,9 @@ subprocess.run(['timeout', '600', 'hatari', '--confirm-quit', 'false', '--tos',
 data = open(HD + '/CHAM.BIN', 'rb').read()
 R = 43
 st = [list(data[i:i + R]) for i in range(0, len(data) - R + 1, R)]
-if 0x22 <= door < 0x25:
+if door == 0x22:
     for r in st: r[3:19] = [0] * 16
-if SHOP:
+if SHOP or door == 0x24:
     for r in st: r[31:43] = [0] * 12
 bad = [i for i in range(min(len(nes), len(st))) if nes[i] != st[i]]
 print('differ', len(bad), 'lens', len(nes), len(st))

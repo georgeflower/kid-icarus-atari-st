@@ -173,7 +173,11 @@ V_PENCIL        = 1175                  | .b  have_pencil ($013B)
 V_STR           = 1176                  | .w  strength ($0152)
 V_R726          = 1178                  | .w  a chamber's second timer ($0726)
 V_P2            = 1180                  | .w  the second pad's A and B held (the H key: haggling)
-V_SIZE          = 1182
+V_GIFT          = 1182                  | .w  the god's chamber: a gift this visit ($0727)
+V_GOT           = 1184                  | .b  the gift taken in this world ($0137)
+V_WKIND         = 1186                  | 4: the weapons' list ($0141, 3 places)
+V_WON           = 1190                  | .b  weapons_on ($A5): a bit per working weapon
+V_SIZE          = 1192
 SAVESIZE        = 2*SLOTS*SLOT                  | two areas: only two buffers have sprites at a time
 .ifdef TEST
 TESTSIZE        = TEST_FRAMES*74                | as REC in test.s
@@ -182,7 +186,7 @@ TESTSIZE        = TEST_FRAMES*74                | as REC in test.s
 TESTSIZE        = 4096
 .else
 .ifdef CHAMBERTEST
-TESTSIZE        = 57344                         | 1300 records of 43 bytes (cham_log)
+TESTSIZE        = 118784                        | 2700 records of 43 bytes (cham_log)
 .else
 TESTSIZE        = 0
 .endif
@@ -435,6 +439,7 @@ frame:
         bsr     group2                          | $862A
 .endif
         bsr     shot                            | $9175
+        bsr     weapons_frame                   | $E195, $C453: the sacred treasures' list and switch
         tst.w   V_DOOR(%a5)                     | a chamber door: the room, then back here
         beq.s   6f
 .ifndef TEST
@@ -792,9 +797,12 @@ start_menu:
         clr.w   V_HEARTS(%a5)
         clr.l   V_ITEMS(%a5)
         clr.l   V_WEAP(%a5)
+        clr.l   V_WKIND(%a5)
+        clr.b   V_WON(%a5)
         clr.w   V_TORCH(%a5)
         clr.w   V_STR(%a5)
         clr.w   V_DEBT(%a5)
+        clr.b   V_GOT(%a5)
 9:      rts
 
 | ---- the stage ----------------------------------------------------------------------------------

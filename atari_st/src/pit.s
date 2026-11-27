@@ -72,6 +72,7 @@ pit_update:
         bne     pit_fly
         bsr     take_samples
         bsr     on_platform                     | $E0E3
+        bsr     health_tiles                    | $CF9E
         clr.w   V_HSHIFT(%a5)
         tst.b   AW(%a5)                         | $CF80: B starts a shot (16 frames), or count down
         beq.s   1f
@@ -513,6 +514,33 @@ camera:
         addq.b  #1,PY(%a5)
         subq.w  #1,V_CAM(%a5)
         move.w  #1,V_SCROLLED(%a5)
+9:      rts
+
+| $CF9E: the map at Pit's side ($04D5): $38-$3F heals one every 32 frames up to the cells' top, $30-$37 harms
+| one every 32 frames (the hurt counter set, but harming even so; a bottle or death as from an enemy)
+health_tiles:
+        move.b  S5(%a5),%d0
+        and.b   #0xF8,%d0
+        cmp.b   #0x38,%d0
+        beq.s   1f
+        cmp.b   #0x30,%d0
+        bne.s   9f
+        moveq   #0x1F,%d0
+        and.w   V_FC(%a5),%d0
+        bne.s   9f
+        move.b  #0x7F,INV(%a5)
+        subq.b  #1,HEALTH(%a5)
+        bra     health_out
+1:      moveq   #0x1F,%d0
+        and.w   V_FC(%a5),%d0
+        bne.s   9f
+        move.w  V_BARS(%a5),%d0
+        addq.w  #1,%d0
+        lsl.w   #3,%d0
+        subq.w  #1,%d0
+        cmp.b   HEALTH(%a5),%d0
+        bcs.s   9f
+        addq.b  #1,HEALTH(%a5)
 9:      rts
 
 | ---- the feather ($CCB3, $CD76, $CDAA): out at the bottom with a feather, Pit flies up for 255 frames ----

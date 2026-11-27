@@ -70,7 +70,9 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Done: the chambers' words, the shop and the black market (buying, credit with the card, the shop
   restocking, haggling on the H key), checked against the NES frame by frame.
 - Memory: Pit's hurt colours are made while drawing instead of stored (25 KB saved; the program is 77 KB).
-- Next: the training room, `$24`, `$27`; hammers; an inventory screen;
+- Done: the training room and the god's chamber (strength, which arrows now use), the healing and
+  harming map numbers, the sacred treasures' switch by health; all checked against the NES.
+- Next: `$27` (not in World 1); the weapons' effects; Pit's colours by strength; hammers; an inventory screen;
   the title picture; where the NES takes a password in (not on the menu: to find), the
   chamber doors (shops, treasure rooms: their own screens and logic), items in the record.
 - Speed: crowded screens (the flock diving with four hoppers or platforms) lose one frame in three or four.

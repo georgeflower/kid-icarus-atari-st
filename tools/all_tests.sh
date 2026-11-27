@@ -1,6 +1,6 @@
 #!/bin/sh
 # Every comparison with the NES, one line each: tools/all_tests.sh ext/KidIcarus.nes etos512k.img
-# (the states in build/ are made by tools/make_*_state.py; see AGENTS.md)
+# (the states in build/ are made by tools/make_*_state.py; see AGENTS.md; w1_room24g.pkl with --skill 10000)
 ROM=$1; TOS=$2
 T="python3 tools/pit_test.py $ROM"
 run() { printf '%-10s ' "$1"; shift; "$@" --tos "$TOS" 2>&1 | grep -E "frames compared|lost" | tail -1; }
@@ -20,3 +20,6 @@ printf '%-10s ' room22; FCADJ=1 CHAMST=0x80 python3 tools/room_test.py 22 4 room
 printf '%-10s ' room25; FCADJ=1 CHAMST=0x80 HEARTS=500 python3 tools/room_test.py 25 5 room25 700 2>&1 | grep differ
 printf '%-10s ' room26; FCADJ=1 CHAMST=0x80 HEARTS=500 python3 tools/room_test.py 26 5 room26 700 2>&1 | grep differ
 printf '%-10s ' credit; CARD=1 FCADJ=1 CHAMST=0x80 HEARTS=100 python3 tools/room_test.py 26 5 room26 700 2>&1 | grep differ
+printf '%-10s ' room23; HEALTH=40 FCADJ=1 CHAMST=0x80 python3 tools/room_test.py 23 5 room23 2700 2>&1 | grep differ
+printf '%-10s ' room24; FCADJ=1 CHAMST=0x80 python3 tools/room_test.py 24 5 room24 500 2>&1 | grep differ
+printf '%-10s ' gift; STATE=build/w1_room24g.pkl FCADJ=1 CHAMST=0x80 python3 tools/room_test.py 24 5 room24 600 2>&1 | grep differ
