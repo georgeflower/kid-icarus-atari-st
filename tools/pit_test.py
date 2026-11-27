@@ -60,7 +60,8 @@ def run_nes(rom, steps, frames, start=None, state=None):
     fc0 = nes.ram[0x14]
     global START_STATE
     START_STATE = (list(nes.ram[0x7C0:0x7E0]) + [nes.ram[0x40], nes.ram[0xA6], nes.ram[0x728], nes.ram[0x14A]]
-                   + list(nes.ram[0x7A0:0x7C0]) + [nes.ram[0x15]] + list(nes.ram[0x760:0x7A0]) + list(nes.ram[0x7F0:0x7F4]) + list(nes.ram[0x131:0x137]) + list(nes.ram[0x14E:0x152]))
+                   + list(nes.ram[0x7A0:0x7C0]) + [nes.ram[0x15]] + list(nes.ram[0x760:0x7A0]) + list(nes.ram[0x7F0:0x7F4]) + list(nes.ram[0x131:0x137]) + list(nes.ram[0x14E:0x152])
+                   + list(nes.ram[0x13E:0x144]) + [nes.ram[0xA5], nes.ram[0x152], nes.ram[0xAA]])
     out = []
     prev_rng = nes.ram[0x26]                    # a frame's logic uses $26 as the frame before left it
     cam0 = None

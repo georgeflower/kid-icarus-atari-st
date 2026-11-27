@@ -177,7 +177,11 @@ shoot:
         move.b  PY(%a5),%d2
         subq.b  #8,%d2
         move.b  %d2,(%a0)
-        move.b  #0x10,2(%a0)                    | range: 16 frames ($7F with the sacred bow, later)
+        move.b  #0x10,2(%a0)                    | range ($D407): 16 frames, $7F with the sacred bow working
+        btst    #1,V_WON(%a5)                   | (weapons_on bit 1; not in a chamber of $3A >= $10)
+        beq.s   6f
+        move.b  #0x7F,2(%a0)
+6:
         bra     skill_arrow                     | each arrow costs 10 skill
 9:      rts
 
@@ -205,7 +209,10 @@ arrow:
         move.b  1(%a2),%d0                      | $D6E3: move
         and.w   #0x0E,%d0
         lea     arrow_steps(%pc),%a0
-        move.b  0(%a0,%d0.w),%d1
+        btst    #1,V_WON(%a5)                   | the sacred bow: 4 pixels ($D6E3: +$10)
+        beq.s   1f
+        lea     16(%a0),%a0
+1:      move.b  0(%a0,%d0.w),%d1
         add.b   %d1,(%a2)
         move.b  1(%a0,%d0.w),%d1
         add.b   %d1,3(%a2)
@@ -213,8 +220,9 @@ arrow:
 8:      clr.b   1(%a2)
         move.b  #0xF8,(%a2)
         rts
-arrow_steps:                                    | $D709: (dy, dx) by direction
+arrow_steps:                                    | $D709: (dy, dx) by direction, then the sacred bow's
         .byte   -3,0, -3,3, 0,3, 3,3, 3,0, 3,-3, 0,-3, -3,-3
+        .byte   -4,0, -4,4, 0,4, 4,4, 4,0, 4,-4, 0,-4, -4,-4
 
 | $D21D: drop through, jump, or start falling
 d21d:

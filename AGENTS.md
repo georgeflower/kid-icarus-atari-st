@@ -264,7 +264,11 @@ damage, a table), read it from the disassembly rather than guessing.
 - **The sacred treasures' switch** (each frame, `$E195`/`$E4BB` then `$C453`): `weapon_kind` (`$0141`) lists
   the weapons had (number + 1; `$90`/`$A0`/`$B0` + state while lost); a weapon works (state 2) while health
   reaches `$0F`/`$17`/`$1F` for its place in the list, else 1 when Pit has no containers; `weapons_on`
-  (`$A5`) gets a bit per working one. On the ST `weapons_frame` in `shop.s`; the weapons' effects are not done.
+  (`$A5`) gets a bit per working one. On the ST `weapons_frame` in `shop.s`.
+- **The weapons' effects**: bit 1, the sacred bow: arrows have a range of `$7F` (`$D407`; 16 in fortress chambers,
+  `$3A` >= `$10`) and move 4 pixels (`$D709` + `$10`); done on the ST, `bow.txt` (`--poke 13F=1,A6=27,AA=3`) matches.
+  Bit 0, the fire arrows: a flame in `$0740`/`$0744` follows each arrow (`$D419`/`$D482`, `$D758`/`$D763`);
+  bit 2, the crystals (`$D4DA`: the jump table by `weapons_on & 7`, `$D500`, `$D574`). Not done yet.
 - **Pit's death in a room**: with health out and no bottle `$0721` gets `$40` and no enemy touches him any
   more (`$DA4C`); the ST leaves the room and dies in the stage.
 - **Camera** (bank 2 `$9411`): while Pit is above line 128 the camera moves up one line a frame and Pit down

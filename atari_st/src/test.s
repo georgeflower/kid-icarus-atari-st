@@ -73,6 +73,17 @@ test_init:
         move.b  (%a0)+,V_ITEMS+2(%a5)
         move.b  (%a0)+,V_ITEMS+1(%a5)
         move.b  (%a0)+,V_ITEMS(%a5)
+        lea     V_WEAP(%a5),%a1                 | weapons ($013E), their list ($0141), strength, containers
+        move.b  (%a0)+,(%a1)+
+        move.b  (%a0)+,(%a1)+
+        move.b  (%a0)+,(%a1)+
+        lea     V_WKIND(%a5),%a1
+        move.b  (%a0)+,(%a1)+
+        move.b  (%a0)+,(%a1)+
+        move.b  (%a0)+,(%a1)+
+        move.b  (%a0)+,V_WON(%a5)
+        move.b  (%a0)+,V_STR+1(%a5)
+        move.b  (%a0)+,V_BARS+1(%a5)
         lea     test_vars(%pc),%a4
         lea     test_input(%pc),%a0
         move.l  %a0,T_PTR(%a4)
