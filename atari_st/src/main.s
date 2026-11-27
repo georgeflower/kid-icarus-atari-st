@@ -118,7 +118,6 @@ V_SHOTPIC       = 558                   | .w  its picture in spr8_gfx, -1 none
 V_HUDHP         = 560                   | .w  health shown in the status
 V_MSEL          = 562                   | .w  the menu's line: 0 START, 1 CONTINUE
 V_MPREV         = 564                   | .w  up/down held last frame in the menu
-V_CSTAGE        = 566                   | .w  the CONTINUE slot's stage (the last begun)
 V_SCORE         = 568                   | 3 bytes, low first ($0131)
 V_SKILL         = 571                   | 3 bytes ($0134)
 V_TSCORE        = 574                   | 3 bytes: total_score ($0144)
@@ -180,7 +179,21 @@ V_FLM           = 1196                  | 2 flames of 4 bytes, as $0740/$0744 (t
 V_CRY           = 1204                  | 2 crystals of 4 bytes, as $0748/$074C: y, flags, step, x
 V_DUMMY         = 1212                  | 4: where a crystal's hit "removes" nothing
 V_BANDS         = 1216                  | .l  the bands of lines the sprites covered the frame before
-V_SIZE          = 1220
+V_SNAP          = 1220                  | 28: the record at the stage's start ($0157-$016F, $0170, $0171)
+V_PWC           = 1248                  | .w  "ENTER SACRED WORDS": the grid's cursor ($0703, 0-63)
+V_PWP           = 1250                  | .w  the place typed next ($0702, 0-23)
+V_PWR           = 1252                  | .w  buttons pressed or repeated this frame ($0709)
+V_PWH           = 1254                  | .w  the buttons being repeated ($0708)
+V_PWN           = 1256                  | .w  the repeat counter ($070A)
+V_PWB           = 1258                  | .w  the blink counter ($070B)
+V_PWV           = 1260                  | .w  the blink state ($0700)
+V_PWPREV        = 1262                  | .w  buttons held the frame before
+V_PWCH          = 1264                  | 24: the characters typed ($6031)
+V_TU            = 1288                  | .w  the title: lines scrolled (mod 2400; the ST shows it when even)
+V_TS            = 1290                  | .w  the NES's scroll, 0-479 (name table 2 from 240)
+V_TFC           = 1292                  | .w  its frame counter ($14/$15)
+V_TPREV         = 1294                  | .w  fire held the frame before
+V_SIZE          = 1296
 SAVESIZE        = 2*SLOTS*SLOT                  | two areas: only two buffers have sprites at a time
 .ifdef TEST
 TESTSIZE        = TEST_FRAMES*74                | as REC in test.s
@@ -303,13 +316,10 @@ start:
         bsr     wait_vbl
         clr.b   0xffff8260.w                    | low resolution
         bclr    #1,0xffff820a.w                 | 60 Hz
-        clr.w   V_STAGE(%a5)                    | a new game
-        clr.w   V_CSTAGE(%a5)
+        bsr     game_new                        | a new game
 .ifdef START_STAGE
         move.w  #START_STAGE,V_STAGE(%a5)       | make START_STAGE=N: begin in 1-(N+1)
 .endif
-        clr.w   V_HEARTS(%a5)
-        clr.l   V_ITEMS(%a5)
         move.w  #0x5A3C,V_EF(%a5)               | (any start but 0)
 .ifndef TEST
 .ifndef START_STAGE
@@ -317,6 +327,9 @@ start:
 .ifndef CORRTEST
 .ifndef PWSCREEN
 .ifndef CHAMBERTEST
+        bsr     title
+        tst.w   %d0
+        bmi     leave
         bsr     new_stage                       | (the screen and colours set up)
         bsr     start_menu
         tst.w   %d0
@@ -454,6 +467,7 @@ frame:
 .ifndef TEST
         bsr     corridor
 .endif
+        bsr     rec_take                        | $EAC1: the record of the stage's end
         move.w  V_STAGE(%a5),%d0
         addq.w  #1,%d0
         cmp.w   #3,%d0
@@ -474,6 +488,7 @@ frame:
         dbra    %d7,5b
         bsr     password_screen
 .endif
+        bsr     rec_back                        | $EADA: back to the record, health $0F
 0:      bsr     new_stage
         bra     frame
 1:
@@ -739,7 +754,8 @@ draw_text_d3:
         cmp.b   #0xFF,%d0
         beq.s   9f
         lsl.w   #3,%d0
-        lea     font_gfx(%pc),%a3
+        lea     stage_table(%pc),%a3            | (far)
+        add.l   #font_gfx-stage_table,%a3
         add.w   %d0,%a3
         move.l  %a0,%a4
         add.w   %d3,%a4
@@ -768,6 +784,7 @@ draw_text_d3:
 | The menu, and what it picked: START a new game in 1-1 (no hearts), CONTINUE the last stage begun.
 | d0 -1 to leave.
 start_menu:
+1:
 .ifdef PAUSESHOT
         moveq   #0,%d0                          | check build: START at once
 .else
@@ -775,29 +792,29 @@ start_menu:
 .endif
         tst.w   %d0
         bmi.s   9f
-        beq.s   1f
-        move.w  V_CSTAGE(%a5),V_STAGE(%a5)
-        moveq   #0,%d0
-        rts
-1:      clr.w   V_STAGE(%a5)
-        clr.w   V_HEARTS(%a5)
-        clr.l   V_ITEMS(%a5)
-        clr.l   V_WEAP(%a5)
-        clr.l   V_WKIND(%a5)
+        beq.s   game_new
+        bsr     pw_entry                        | CONTINUE: "ENTER SACRED WORDS"
+        tst.w   %d0
+        beq.s   9f
+        move.l  V_SPAL(%a5),%a0                 | Esc there: the menu again
+        bsr     set_colours
+        bra.s   1b
+9:      rts
+| a new game in 1-1: the record of an empty slot, and what is not in a record
+game_new:
+        clr.w   V_STAGE(%a5)
+        bsr     rec_new
+game_clear:
         clr.b   V_WON(%a5)
         move.l  #0xF8000000,V_FLM(%a5)
         move.l  #0xF8000000,V_FLM+4(%a5)
         move.l  #0xF8000000,V_CRY(%a5)
         move.l  #0xF8000000,V_CRY+4(%a5)
-        clr.w   V_TORCH(%a5)
-        clr.w   V_STR(%a5)
-        clr.w   V_DEBT(%a5)
-        clr.b   V_GOT(%a5)
-9:      rts
+        moveq   #0,%d0
+        rts
 
 | ---- the stage ----------------------------------------------------------------------------------
 new_stage:
-        move.w  V_STAGE(%a5),V_CSTAGE(%a5)      | the CONTINUE slot ($C38A at each stage's start)
         lea     stage_table(%pc),%a0            | the stage's blocks and maps unpacked into stage_buf
         add.l   #stage_packs-stage_table,%a0
         move.w  V_STAGE(%a5),%d0
@@ -853,7 +870,6 @@ new_stage:
         move.w  #0xD6,V_PX(%a5)
 1:
 .endif
-        move.w  #7,V_HEALTH(%a5)
         clr.w   V_FLY(%a5)
         bsr     open_doors                      | the chamber doors open again
         bsr.s   stage_objects
@@ -1762,6 +1778,7 @@ clear_hud:                                      | keeps d4-d7
         .include "chamber.s"
         .include "shop.s"
         .include "pause.s"
+        .include "title.s"
         .include "lz.s"
 .ifdef TEST
         .include "test.s"

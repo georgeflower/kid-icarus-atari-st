@@ -1,8 +1,7 @@
 | Pit's death: the "SACRED WORDS" screen with the password (fixed bank $C8A1), then the stage again.
 | The password is the CONTINUE record ($600D-$602A: the 27 bytes kept at each stage's start, area,
 | stage) packed into 18 bytes ($C9A0), summed ($C975) and spread into 24 characters of 6 bits ($C8C6),
-| shown through $CA88. The ST keeps no items yet, so the record is the NES's for a game without any:
-| 26 zeros, health $0F, area 2, the stage, 0.
+| shown through $CA88. The record is V_SNAP (see rec_take below).
 
 PW_REC  = 0                             | 30 bytes: the record, as $600D-$602A
 PW_P    = 30                            | 18 bytes: packed, as $6061-$6072
@@ -15,8 +14,11 @@ make_password:
 1:      clr.b   (%a0)+
         dbra    %d0,1b
         lea     pw_buf(%pc),%a0
-        move.b  V_BARS+1(%a5),PW_REC+25(%a0)    | the record: containers ($0170), health ($0171)
-        move.b  #0x0F,PW_REC+26(%a0)
+        lea     V_SNAP(%a5),%a1                 | the record ($0157-$0171), area 2, the stage
+        moveq   #26,%d0
+5:      move.b  (%a1)+,(%a0)+
+        dbra    %d0,5b
+        lea     pw_buf(%pc),%a0
         move.b  #2,PW_REC+27(%a0)
         move.b  V_STAGE+1(%a5),PW_REC+28(%a0)
         lea     PW_REC(%a0),%a1                 | $C9A0: pack
@@ -301,3 +303,539 @@ start_text:
 continue_text:
         .byte   0x18,0x24,0x23,0x29,0x1E,0x23,0x2A,0x1A,0xFF    | CONTINUE
         .even
+
+| ---- the record ---------------------------------------------------------------------------------
+| The NES keeps $013E-$0155 and the containers and health in $0157-$0171 when a stage ends ($EAC1), puts them
+| back when Pit dies ($EADA, then health $0F: $C44B) and makes the password from them. Both first clear
+| score, skill and $0137-$013D ($EAF3: the god's gift, the torch and the pencil last a stage). V_SNAP is that
+| record on the ST: rec_vars says where each byte lives (-1: the treasures and centurions, kept in V_SNAP only).
+rec_vars:
+        .word   V_WEAP, V_WEAP+1, V_WEAP+2, V_WKIND, V_WKIND+1, V_WKIND+2
+        .word   V_TSCORE, V_TSCORE+1, V_TSCORE+2, V_TSKILL, V_TSKILL+1, V_TSKILL+2
+        .word   V_HEARTS+1, V_HEARTS, V_DEBT+1, V_DEBT, V_ITEMS+3, V_ITEMS+2, V_ITEMS+1, V_ITEMS
+        .word   V_STR+1, -1, -1, -1, -1, V_BARS+1, V_HEALTH+1
+rec_clear:                                      | $EAF3
+        clr.w   V_SCORE(%a5)
+        clr.l   V_SCORE+2(%a5)                  | (score, skill)
+        clr.b   V_GOT(%a5)
+        clr.w   V_TORCH(%a5)                    | (and the pencil)
+        rts
+| $EAC1, at a stage's end
+rec_take:
+        bsr.s   rec_clear
+        lea     rec_vars(%pc),%a0
+        lea     V_SNAP(%a5),%a1
+        moveq   #26,%d1
+1:      move.w  (%a0)+,%d0
+        bmi.s   2f
+        move.b  0(%a5,%d0.w),(%a1)
+2:      addq.w  #1,%a1
+        dbra    %d1,1b
+        rts
+| $EADA and $C44B, when Pit has died; also a new game and a password
+rec_back:
+        bsr.s   rec_clear
+        lea     rec_vars(%pc),%a0
+        lea     V_SNAP(%a5),%a1
+        moveq   #25,%d1
+1:      move.w  (%a0)+,%d0
+        bmi.s   2f
+        move.b  (%a1),0(%a5,%d0.w)
+2:      addq.w  #1,%a1
+        dbra    %d1,1b
+        clr.b   V_HEARTS(%a5)                   | (the high bytes the record keeps 4 bits of)
+        move.b  V_SNAP+13(%a5),V_HEARTS(%a5)
+        move.w  #0x0F,V_HEALTH(%a5)             | cut back to the cells when the status is drawn
+        clr.w   V_STR(%a5)
+        move.b  V_SNAP+20(%a5),V_STR+1(%a5)
+        clr.w   V_BARS(%a5)
+        move.b  V_SNAP+25(%a5),V_BARS+1(%a5)
+        rts
+| a new game: the record of $F0B9's WRAM (26 zeros, health $0F)
+rec_new:
+        lea     V_SNAP(%a5),%a0
+        moveq   #25,%d0
+1:      clr.b   (%a0)+
+        dbra    %d0,1b
+        move.b  #0x0F,(%a0)
+        bra.s   rec_back
+
+| ---- "ENTER SACRED WORDS" -------------------------------------------------------------------------
+| CONTINUE on the menu with nothing saved (bank 1 $A171 on; the NMI's $A5A9 each frame): the 64 characters in
+| a grid, a blinking cursor on it and one on the place typed next. Right/left step through the grid, down/up a
+| row of 12 ($A892, held keys repeat after 48 frames, then every 7: $AA34); A (fire, Space) types the character
+| and moves on, B (Backspace) moves back ($A8FE, 24 places round); START (Return) checks the words ($ABC6):
+| right, the game goes on from the record ($A109, a 1-1 record as a new game: $A1E7); wrong, "ERROR!TRY AGAIN"
+| on a black screen for 128 frames, then the words again as they were. Esc goes back to the menu (the ST's).
+| The ST takes only World 1's records (area 2); others are wrong here. Gives d0: 0 go on, -1 the menu.
+E_ROWS  = 25                                    | NES rows 3-27 in the window
+pw_entry:
+        lea     V_PWC(%a5),%a0                  | $A171: all at 0 (the cursors, the repeat, the words)
+        moveq   #(V_SIZE-V_PWC)/2-1,%d0
+1:      clr.w   (%a0)+
+        dbra    %d0,1b
+        lea     stage_table(%pc),%a0            | the name table into stage_buf, which the stage fills again
+        add.l   #entry_map-stage_table,%a0
+        lea     stage_table(%pc),%a1
+        add.l   #stage_buf-stage_table,%a1
+        move.w  #E_ROWS*32-1,%d0
+2:      move.b  (%a0)+,(%a1)+
+        dbra    %d0,2b
+e_again:
+        bsr     all_black
+        bsr     e_draw
+        move.l  V_WIN(%a5),%a0
+        bsr     set_base
+        lea     stage_table(%pc),%a0
+        add.l   #entry_pal-stage_table,%a0
+        bsr     set_colours
+        move.w  #0x40,V_PWV(%a5)                | (as after a key: the cursors shown at once)
+        move.w  #0xFF,V_PWB(%a5)
+e_loop:
+3:      bsr     wait_vbl
+        bsr     e_pad                           | d0 held, d1 pressed
+        btst    #31,%d0                         | Esc
+        bne     8f
+        btst    #4,%d1                          | START: the words checked
+        bne     e_check
+        bsr     e_repeat                        | $AA34
+        bsr     e_move                          | $A892
+        bsr     e_type                          | $A8FE
+        bsr     e_blink                         | $A9BC
+        bra.s   3b
+8:      moveq   #-1,%d0
+        rts
+
+| the whole picture from stage_buf's copy of the name table, the margins black
+e_draw:
+        move.l  V_WIN(%a5),%a0
+        move.w  #200*LINE/4-1,%d0
+1:      clr.l   (%a0)+
+        dbra    %d0,1b
+        moveq   #0,%d1
+2:      moveq   #0,%d2
+3:      moveq   #0,%d3
+        bsr     e_cell
+        addq.w  #1,%d2
+        cmp.w   #32,%d2
+        bne.s   3b
+        addq.w  #1,%d1
+        cmp.w   #E_ROWS,%d1
+        bne.s   2b
+        rts
+
+| the cell at window row d1, column d2 from the copy of the name table; d3 = 1: with a cursor behind it
+| (sprite tile $0A, palette 1, shown where the tile has colour 0). Keeps d1-d3.
+e_cell:
+        lea     stage_table(%pc),%a0
+        add.l   #stage_buf-stage_table,%a0
+        move.w  %d1,%d0
+        lsl.w   #5,%d0
+        add.w   %d2,%d0
+        moveq   #0,%d4
+        move.b  0(%a0,%d0.w),%d4
+| tile d4 of entry_tiles at window row d1, column d2 (d3 as e_cell). Keeps d1-d3.
+e_tile:
+        lsl.w   #5,%d4
+        lea     stage_table(%pc),%a0
+        add.l   #entry_tiles-stage_table,%a0
+        add.w   %d4,%a0
+        lea     stage_table(%pc),%a2
+        add.l   #entry_cursor-stage_table,%a2
+        move.w  %d1,%d0
+        mulu    #8*LINE,%d0
+        move.l  V_WIN(%a5),%a1
+        add.l   %d0,%a1
+        move.w  %d2,%d0
+        lsr.w   #1,%d0
+        lsl.w   #3,%d0
+        add.w   %d0,%a1
+        move.w  %d2,%d0
+        and.w   #1,%d0
+        lea     PF(%a1,%d0.w),%a1
+        moveq   #7,%d5
+1:      move.b  (%a0)+,%d0                      | the tile's planes
+        move.b  (%a0)+,%d4
+        move.b  (%a0)+,%d6
+        move.b  (%a0)+,%d7
+        tst.w   %d3
+        beq.s   2f
+        swap    %d3                             | where all four are 0, the cursor's pixels
+        move.b  %d0,%d3
+        or.b    %d4,%d3
+        or.b    %d6,%d3
+        or.b    %d7,%d3
+        not.b   %d3
+        move.b  2(%a2),-(%sp)                   | (planes: the high bytes of words 1-4)
+        and.b   %d3,(%sp)
+        or.b    (%sp)+,%d0
+        move.b  4(%a2),-(%sp)
+        and.b   %d3,(%sp)
+        or.b    (%sp)+,%d4
+        move.b  6(%a2),-(%sp)
+        and.b   %d3,(%sp)
+        or.b    (%sp)+,%d6
+        move.b  8(%a2),-(%sp)
+        and.b   %d3,(%sp)
+        or.b    (%sp)+,%d7
+        swap    %d3
+        lea     10(%a2),%a2
+2:      move.b  %d0,(%a1)
+        move.b  %d4,2(%a1)
+        move.b  %d6,4(%a1)
+        move.b  %d7,6(%a1)
+        lea     LINE(%a1),%a1
+        dbra    %d5,1b
+        rts
+
+| d0: keys held in the NES pad's order (0 right, 1 left, 2 down, 3 up, 4 START, 6 B, 7 A; 31 Esc), d1: those
+| pressed since the frame before
+e_pad:
+        lea     V_KEYS(%a5),%a0
+        move.w  V_JOY(%a5),%d2
+        moveq   #0,%d0
+        tst.b   0x4D(%a0)
+        bne.s   1f
+        btst    #3,%d2
+        beq.s   2f
+1:      bset    #0,%d0
+2:      tst.b   0x4B(%a0)
+        bne.s   1f
+        btst    #2,%d2
+        beq.s   2f
+1:      bset    #1,%d0
+2:      tst.b   0x50(%a0)
+        bne.s   1f
+        btst    #1,%d2
+        beq.s   2f
+1:      bset    #2,%d0
+2:      tst.b   0x48(%a0)
+        bne.s   1f
+        btst    #0,%d2
+        beq.s   2f
+1:      bset    #3,%d0
+2:      tst.b   0x1C(%a0)                       | Return or Enter: START
+        bne.s   1f
+        tst.b   0x72(%a0)
+        beq.s   2f
+1:      bset    #4,%d0
+2:      tst.b   0x0E(%a0)                       | Backspace: B
+        beq.s   2f
+        bset    #6,%d0
+2:      tst.b   0x39(%a0)                       | fire, Space or Alt: A
+        bne.s   1f
+        tst.b   0x38(%a0)
+        bne.s   1f
+        btst    #7,%d2
+        beq.s   2f
+1:      bset    #7,%d0
+2:      tst.b   0x01(%a0)
+        beq.s   2f
+        bset    #31,%d0
+2:      move.w  V_PWPREV(%a5),%d1
+        move.w  %d0,V_PWPREV(%a5)
+        not.w   %d1
+        and.w   %d0,%d1
+        rts
+
+| $AA34: a new press counts at once; the same keys held count again after 48 frames, then every 7
+e_repeat:
+        tst.b   %d1
+        bne.s   5f
+        cmp.b   V_PWH+1(%a5),%d0
+        bne.s   5f
+        move.w  V_PWN(%a5),%d2
+        cmp.w   #0x30,%d2
+        bcc.s   1f
+        addq.w  #1,V_PWN(%a5)
+        bra.s   3f
+1:      beq.s   4f
+        addq.w  #1,%d2
+        cmp.w   #0x37,%d2
+        bne.s   2f
+        moveq   #0x30,%d2
+2:      move.w  %d2,V_PWN(%a5)
+3:      clr.w   V_PWR(%a5)
+        rts
+4:      move.w  V_PWH(%a5),V_PWR(%a5)
+        addq.w  #1,V_PWN(%a5)
+        rts
+5:      and.w   #0xFF,%d1
+        move.w  %d1,V_PWH(%a5)
+        move.w  %d1,V_PWR(%a5)
+        clr.w   V_PWN(%a5)
+        rts
+
+| $A892: right, left (64 round), down, up (a row of 12, not past the grid); the first of them counts
+e_move:
+        move.w  V_PWC(%a5),%d2
+        move.w  V_PWR(%a5),%d0
+        btst    #0,%d0
+        beq.s   1f
+        addq.w  #1,%d2
+        cmp.w   #64,%d2
+        bcs.s   5f
+        moveq   #0,%d2
+        bra.s   5f
+1:      btst    #1,%d0
+        beq.s   2f
+        subq.w  #1,%d2
+        bpl.s   5f
+        moveq   #63,%d2
+        bra.s   5f
+2:      btst    #2,%d0
+        beq.s   3f
+        add.w   #12,%d2
+        cmp.w   #64,%d2
+        bcs.s   5f
+        rts
+3:      btst    #3,%d0
+        beq.s   9f
+        sub.w   #12,%d2
+        bcs.s   9f
+5:      move.w  V_PWC(%a5),%d0                  | the old place without its cursor
+        move.w  %d2,V_PWC(%a5)
+        bsr.s   e_gridcell
+        moveq   #0,%d3
+        bsr     e_cell
+        bsr     e_reset                         | ($A9B1)
+9:      rts
+
+| the grid's cell of character d0: window row 12 + 2 * (d0 / 12), column 4 + 2 * (d0 mod 12)
+e_gridcell:
+        and.l   #0xFF,%d0
+        divu    #12,%d0
+        move.w  %d0,%d1
+        add.w   %d1,%d1
+        add.w   #15-3,%d1
+        swap    %d0
+        move.w  %d0,%d2
+        add.w   %d2,%d2
+        addq.w  #4,%d2
+        rts
+| the cell of place d0: rows 7 and 9 (12 each), columns 9-14 and 17-22
+e_placecell:
+        moveq   #7-3,%d1
+        cmp.w   #12,%d0
+        bcs.s   1f
+        moveq   #9-3,%d1
+        sub.w   #12,%d0
+1:      moveq   #9,%d2
+        add.w   %d0,%d2
+        cmp.w   #6,%d0
+        bcs.s   2f
+        addq.w  #2,%d2
+2:      rts
+e_reset:                                        | $A9B1: the cursors shown again from the next frame
+        move.w  #0x40,V_PWV(%a5)
+        move.w  #0xFF,V_PWB(%a5)
+        rts
+
+| $A8FE: A types the character into the place (its tile into the name table) and moves on; B moves back
+e_type:
+        move.w  V_PWR(%a5),%d0
+        btst    #7,%d0
+        beq.s   4f
+        move.w  V_PWP(%a5),%d0                  | $A947
+        lea     V_PWCH(%a5),%a0
+        move.b  V_PWC+1(%a5),0(%a0,%d0.w)
+        bsr     e_placecell
+        lea     stage_table(%pc),%a0
+        add.l   #entry_chars-stage_table,%a0
+        move.w  V_PWC(%a5),%d0
+        move.b  0(%a0,%d0.w),%d4
+        lea     stage_table(%pc),%a0
+        add.l   #stage_buf-stage_table,%a0
+        move.w  %d1,%d0
+        lsl.w   #5,%d0
+        add.w   %d2,%d0
+        move.b  %d4,0(%a0,%d0.w)
+        moveq   #0,%d3
+        bsr     e_cell
+        move.w  V_PWP(%a5),%d0                  | $A929
+        addq.w  #1,%d0
+        cmp.w   #24,%d0
+        bcs.s   3f
+        moveq   #0,%d0
+        bra.s   3f
+4:      btst    #6,%d0
+        beq.s   9f
+        move.w  V_PWP(%a5),%d0                  | $A93B: the old place without its cursor
+        bsr     e_placecell
+        moveq   #0,%d3
+        bsr     e_cell
+        move.w  V_PWP(%a5),%d0
+        subq.w  #1,%d0
+        bpl.s   3f
+        moveq   #23,%d0
+3:      move.w  %d0,V_PWP(%a5)
+        bra     e_reset
+9:      rts
+
+| $A9BC: every 8th frame the cursors go off or on (on at once after a key, $A9B1)
+e_blink:
+        addq.b  #1,V_PWB+1(%a5)
+        tst.w   V_PWV(%a5)
+        beq.s   1f
+        moveq   #7,%d0
+        and.b   V_PWB+1(%a5),%d0
+        bne.s   9f
+        btst    #7,V_PWV+1(%a5)
+        beq.s   1f
+        move.w  #0x40,V_PWV(%a5)                | off
+        moveq   #0,%d3
+        bra.s   2f
+1:      move.w  #0xC0,V_PWV(%a5)                | on
+        moveq   #1,%d3
+2:      move.w  V_PWC(%a5),%d0
+        bsr     e_gridcell
+        bsr     e_cell
+        move.w  V_PWP(%a5),%d0
+        bsr     e_placecell
+        bra     e_cell
+9:      rts
+
+| $ABC6: the 24 characters' low six bits, first bit first, make 18 bytes ($ABD0); $ACB7 unpacks them into
+| the record and $AC36 checks the sum
+e_check:
+        lea     pw_buf(%pc),%a0
+        moveq   #PW_A-1,%d0
+1:      clr.b   (%a0)+
+        dbra    %d0,1b
+        lea     pw_buf+PW_P(%pc),%a0
+        lea     V_PWCH(%a5),%a1
+        moveq   #0,%d2                          | the bit's place
+        moveq   #23,%d3
+2:      move.b  (%a1)+,%d0
+        moveq   #5,%d4
+3:      lsr.b   #1,%d0
+        bcc.s   4f
+        move.w  %d2,%d1
+        lsr.w   #3,%d1
+        move.w  %d2,%d5
+        and.w   #7,%d5
+        bset    %d5,0(%a0,%d1.w)
+4:      addq.w  #1,%d2
+        dbra    %d4,3b
+        dbra    %d3,2b
+        moveq   #0,%d0                          | $AC36: the sum of 17 bytes (the top nibble of the tenth is
+        moveq   #0,%d1                          | the sum's)
+        moveq   #16,%d2
+5:      move.b  (%a0)+,%d1
+        cmp.w   #7,%d2
+        bne.s   6f
+        and.b   #0x0F,%d1
+6:      add.w   %d1,%d0
+        dbra    %d2,5b
+        cmp.b   (%a0),%d0
+        bne     e_wrong
+        lsr.w   #8,%d0
+        and.b   #0x0F,%d0
+        move.b  pw_buf+PW_P+9(%pc),%d1
+        lsr.b   #4,%d1
+        cmp.b   %d1,%d0
+        bne     e_wrong
+        lea     pw_buf+PW_P(%pc),%a0            | $ACB7
+        lea     pw_buf+PW_REC(%pc),%a1
+        moveq   #2,%d2
+7:      move.b  0(%a0,%d2.w),%d0
+        move.b  %d0,%d1                         | weapon_state: bits 0-1 and 7 (from bit 2)
+        and.b   #3,%d1
+        move.b  %d0,%d3
+        lsl.b   #5,%d3
+        and.b   #0x80,%d3
+        or.b    %d3,%d1
+        move.b  %d1,0(%a1,%d2.w)
+        move.b  %d0,%d1                         | weapon_kind: bits 3-4 as 0-1, 5-6 as 4-5, 7
+        lsr.b   #3,%d1
+        and.b   #3,%d1
+        move.b  %d0,%d3
+        lsr.b   #1,%d3
+        and.b   #0x30,%d3
+        or.b    %d3,%d1
+        and.b   #0x80,%d0
+        or.b    %d0,%d1
+        move.b  %d1,3(%a1,%d2.w)
+        dbra    %d2,7b
+        move.b  3(%a0),6(%a1)                   | total_score
+        move.b  4(%a0),7(%a1)
+        move.b  5(%a0),8(%a1)
+        move.b  6(%a0),12(%a1)                  | hearts, low
+        move.b  7(%a0),%d0
+        move.b  %d0,%d1
+        and.b   #0x0F,%d1
+        move.b  %d1,13(%a1)                     | hearts, high
+        lsr.b   #4,%d0
+        move.b  %d0,15(%a1)                     | debt, high
+        move.b  8(%a0),14(%a1)                  | debt, low
+        moveq   #1,%d0
+        and.b   9(%a0),%d0
+        move.b  %d0,16(%a1)                     | the card
+        move.b  10(%a0),17(%a1)                 | hammers, feathers, bottles
+        move.b  11(%a0),18(%a1)
+        move.b  12(%a0),19(%a1)
+        move.b  13(%a0),%d0
+        move.b  %d0,%d1
+        lsr.b   #4,%d1
+        move.b  %d1,20(%a1)                     | strength
+        and.b   #0x0F,%d0
+        move.b  %d0,25(%a1)                     | containers
+        move.b  14(%a0),%d0                     | treasures, two bits each
+        moveq   #2,%d2
+        lea     21(%a1),%a2
+8:      moveq   #3,%d1
+        and.b   %d0,%d1
+        move.b  %d1,(%a2)+
+        lsr.b   #2,%d0
+        dbra    %d2,8b
+        move.b  15(%a0),24(%a1)                 | centurions
+        move.b  16(%a0),%d0                     | area, stage
+        move.b  %d0,%d1
+        lsr.b   #4,%d1
+        cmp.b   #2,%d1                          | (World 1 only, here)
+        bne.s   e_wrong
+        and.w   #7,%d0
+        cmp.w   #3,%d0
+        bcc.s   e_wrong
+        move.w  %d0,V_STAGE(%a5)
+        lea     V_SNAP(%a5),%a2                 | $A109: the record in, health $0F; $A1E7: 1-1 as a new game
+        moveq   #25,%d1
+9:      move.b  (%a1)+,(%a2)+
+        dbra    %d1,9b
+        move.b  #0x0F,(%a2)
+        tst.w   %d0
+        bne.s   10f
+        bsr     rec_new
+        bra.s   11f
+10:     bsr     rec_back
+11:     bsr     game_clear
+        moveq   #0,%d0
+        rts
+
+| $AC71: "ERROR!TRY AGAIN" on row 16 from column 8 of a black screen for 128 frames, then the words again
+e_wrong:
+        move.l  V_WIN(%a5),%a0
+        move.w  #200*LINE/4-1,%d0
+1:      clr.l   (%a0)+
+        dbra    %d0,1b
+        moveq   #16-3,%d1
+        moveq   #8,%d2
+        moveq   #0,%d3
+        moveq   #0,%d7
+2:      lea     stage_table(%pc),%a0
+        add.l   #entry_error-stage_table,%a0
+        moveq   #0,%d4
+        move.b  0(%a0,%d7.w),%d4
+        move.w  %d7,-(%sp)
+        bsr     e_tile
+        move.w  (%sp)+,%d7
+        addq.w  #1,%d2
+        addq.w  #1,%d7
+        cmp.w   #15,%d7
+        bne.s   2b
+        move.w  #127,%d7
+3:      bsr     wait_vbl
+        dbra    %d7,3b
+        bsr     e_draw
+        bsr     e_reset
+        bra     e_loop

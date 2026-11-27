@@ -312,6 +312,149 @@ def pause_screen(rom, L):
     return [p for p in pics]
 
 
+def title_screen(rom, L):
+    """The title (bank 1 $A05A, area 0): name tables 0 and 2 one above the other (480 lines), scrolled up one
+    line every second frame and held 128 frames whenever one of them reaches the top ($A209); the sparkle
+    on the logo ($A5CA/$A602: sprite tiles $92/$94/$93/$AE, palette 1, behind the background) moves with
+    it, so it is part of the picture here. From build/title.pkl (power-on + 700 frames, made if missing).
+    Packed into title_pack; unpacked into stage_buf: 60 rows of 32 tiles, then the tiles (8 lines of 4
+    plane bytes). Gives the unpacked size."""
+    import pickle
+    import __main__
+    __main__.Nes, __main__.Rom = nesrun.Nes, nesrun.Rom
+    here = os.path.dirname(os.path.abspath(__file__))
+    state = os.path.join(os.path.dirname(here), "build", "title.pkl")
+    if os.path.exists(state):
+        n = pickle.load(open(state, "rb"))
+    else:
+        n = nesrun.Nes(nesrun.Rom(rom))
+        n.reset()
+        for _ in range(700):
+            n.frame()
+        os.makedirs(os.path.dirname(state), exist_ok=True)
+        pickle.dump(n, open(state, "wb"))
+    pal, chrram = list(n.pal), bytes(n.chrram)
+    bgbase = 0x1000 if n.ppuctrl & 0x10 else 0
+    spbase = 0x1000 if n.ppuctrl & 0x08 else 0
+
+    def tile(base, t):
+        return [[(chrram[base + t * 16 + y] >> (7 - x) & 1) | (chrram[base + t * 16 + 8 + y] >> (7 - x) & 1) << 1
+                 for x in range(8)] for y in range(8)]
+    sp = Palette()
+    sp.mapped = {}
+    img = [[0] * 256 for _ in range(480)]
+    raw = [[0] * 256 for _ in range(480)]       # the NES colour number (0: the background shows)
+    for k, nt in enumerate((0x2000, 0x2800)):
+        for r in range(30):
+            for c in range(32):
+                q = n.vread(nt + 0x3C0 + (r // 4) * 8 + c // 4) >> ((r & 2) * 2 + (c & 2)) & 3
+                for y, row in enumerate(tile(bgbase, n.vread(nt + r * 32 + c))):
+                    for x, v in enumerate(row):
+                        raw[k * 240 + r * 8 + y][c * 8 + x] = v
+                        img[k * 240 + r * 8 + y][c * 8 + x] = sp.index(pal[q * 4 + v]) if v else 0
+    for t, dx, dy in ((0x92, 0, 0), (0x94, 8, 0), (0x93, 0, 8), (0xAE, 8, 8)):    # the sparkle: (57, 240 + 72)
+        for y, row in enumerate(tile(spbase, t)):
+            for x, v in enumerate(row):
+                Y, X = 240 + 72 + dy + y, 57 + dx + x
+                if v and not raw[Y][X]:
+                    img[Y][X] = sp.index(pal[16 + 4 + v])
+    tiles, tindex, cells = [], {}, []
+    for R in range(60):
+        for c in range(32):
+            data = tuple(sum((img[R * 8 + y][c * 8 + x] >> pl & 1) << (7 - x) for x in range(8))
+                         for y in range(8) for pl in range(4))
+            if data not in tindex:
+                tindex[data] = len(tiles)
+                tiles.append(data)
+            cells.append(tindex[data])
+    if len(tiles) > 256:
+        raise SystemExit("title: too many tiles")
+    unpacked = bytes(cells) + b"".join(bytes(t) for t in tiles)
+    packed = lzpack.pack(unpacked)
+    assert lzpack.unpack(packed) == unpacked
+    print("title: %d tiles, %d bytes packed to %d, colours %s" % (len(tiles), len(unpacked), len(packed),
+                                                                 " ".join("%02X" % c for c in sp.nes)))
+    L.append("title_pal:                      | the title's ST colours")
+    L.append("        .word " + ",".join("0x%03X" % st_colour(c) for c in (sp.nes + [0x0F] * 16)[:16]))
+    L.append("title_pack:                     | 60 rows of 32 tiles, then the tiles: packed (tools/lzpack.py)")
+    for i in range(0, len(packed), 32):
+        L.append("        .byte " + ",".join("%d" % b for b in packed[i:i + 32]))
+    L.append("title_pack_end:")
+    L.append("        .even")
+    return len(unpacked)
+
+
+def entry_screen(rom, L):
+    """bank 1's "ENTER SACRED WORDS" screen (CONTINUE on the menu with nothing saved): run into it from power-on
+    (build/entry.pkl, made if missing) and keep its name table rows 3-27, colours and tiles, the 64 characters'
+    tiles for the places typed (palette 0, as rows 7 and 9), "ERROR!TRY AGAIN" ($AC98) and the cursor (sprite
+    tile $0A, palette 1, $AA79). password.s does the rest."""
+    import pickle
+    import __main__
+    __main__.Nes, __main__.Rom = nesrun.Nes, nesrun.Rom
+    here = os.path.dirname(os.path.abspath(__file__))
+    state = os.path.join(os.path.dirname(here), "build", "entry.pkl")
+    if os.path.exists(state):
+        n = pickle.load(open(state, "rb"))
+    else:
+        n = nesrun.Nes(nesrun.Rom(rom))
+        n.reset()
+        for f, b in ((300, "-"), (5, "START"), (60, "-"), (5, "SELECT"), (10, "-"), (5, "START"), (150, "-")):
+            n.pad = nesrun.parse_buttons(b)
+            for _ in range(f):
+                n.frame()
+        os.makedirs(os.path.dirname(state), exist_ok=True)
+        pickle.dump(n, open(state, "wb"))
+    prg = open(rom, "rb").read()[16:]
+    pal, chrram = list(n.pal), bytes(n.chrram)
+    bgbase = 0x1000 if n.ppuctrl & 0x10 else 0
+    spbase = 0x1000 if n.ppuctrl & 0x08 else 0
+
+    def tile(base, t):
+        return [[(chrram[base + t * 16 + y] >> (7 - x) & 1) | (chrram[base + t * 16 + 8 + y] >> (7 - x) & 1) << 1
+                 for x in range(8)] for y in range(8)]
+    sp = Palette()
+    sp.mapped = {}
+    attr = lambda r, c: n.vread(0x23C0 + (r // 4) * 8 + c // 4) >> ((r & 2) * 2 + (c & 2)) & 3
+    tiles, tindex = [], {}
+
+    def bg(t, q):
+        if (t, q) not in tindex:
+            tindex[(t, q)] = len(tiles)
+            data = []
+            for row in tile(bgbase, t):
+                px = [sp.index(pal[q * 4 + v]) if v else 0 for v in row]
+                data.append([sum((px[x] >> pl & 1) << (7 - x) for x in range(8)) for pl in range(4)])
+            tiles.append(data)
+        return tindex[(t, q)]
+    rows = [[bg(n.vread(0x2000 + r * 32 + c), attr(r, c)) for c in range(32)] for r in range(3, 28)]
+    chars = [bg(t, 0) for t in prg[0x1C000 + 0xCA88 - 0xC000:0x1C000 + 0xCA88 - 0xC000 + 64]]
+    err = [bg(t, 0) for t in prg[0x4000 + 0xAC98 - 0x8000:0x4000 + 0xAC98 - 0x8000 + 15]]
+    cur = tile(spbase, 0x0A)
+    lines = []
+    for y in range(16):
+        row = cur[y] + [0] * 8 if y < 8 else [0] * 16
+        mask, planes = planar16([sp.index(pal[16 + 4 + v]) if v else 0 for v in row], [v != 0 for v in row])
+        lines.append([mask] + planes)
+    print("entry screen: %d tiles, colours %s" % (len(tiles), " ".join("%02X" % c for c in sp.nes)))
+    L.append("entry_pal:                      | \"ENTER SACRED WORDS\": its ST colours")
+    L.append("        .word " + ",".join("0x%03X" % st_colour(c) for c in (sp.nes + [0x0F] * 16)[:16]))
+    L.append("entry_map:                      | name table rows 3-27: tiles of entry_tiles")
+    for row in rows:
+        L.append("        .byte " + ",".join("%d" % v for v in row))
+    L.append("entry_chars:                    | the 64 characters ($CA88) as tiles of entry_tiles")
+    L.append("        .byte " + ",".join("%d" % v for v in chars))
+    L.append("entry_error:                    | ERROR!TRY AGAIN ($AC98)")
+    L.append("        .byte " + ",".join("%d" % v for v in err))
+    L.append("        .even")
+    L.append("entry_tiles:                    | 8 lines of 4 plane bytes")
+    for t in tiles:
+        L.append("        .byte " + ",".join("0x%02X" % b for row in t for b in row))
+    if len(tiles) > 255:
+        raise SystemExit("entry screen: too many tiles")
+    words(L, "entry_cursor", [lines], "the cursors: sprite tile $0A, palette 1, behind the background")
+
+
 def words(L, label, pictures, comment=""):
     L.append(label + ":" + ("          | " + comment if comment else ""))
     for lines in pictures:
@@ -450,6 +593,7 @@ def main():
           "the fire arrows' flame ($D8B7): four poses, 8 x 8 on the left of 16")
     PL = []                                     # (far data: at the end, past what the code reaches pc-relative)
     pause_screen(args.rom, PL)
+    entry_screen(args.rom, PL)
     words(L, "crystal_gfx", [compose(w1, [(0x99, 0, 0, 0)], 8, nes_pal[16:20], base)],
           "a protective crystal ($D93D: tile $99, palette 0)")
     words(L, "hud_gfx", hud, "digits, heart, health box")
@@ -751,7 +895,8 @@ def main():
 
     L.append("stage_packs:                    | per stage: its packed data and end, from here")
     L.append("        .long   " + ", ".join("s%d_pack-stage_packs, s%d_pack_end-stage_packs" % (n, n) for n in (1, 2, 3)))
-    L.append("stage_buf:                      | the stage being played, unpacked")
+    stage_buf = max(stage_buf, title_screen(args.rom, PL))
+    L.append("stage_buf:                      | the stage being played, unpacked (at the title: the title)")
     L.append("        .space  %d" % stage_buf)
     L.append("        .even")
     L += PL

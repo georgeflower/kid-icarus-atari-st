@@ -81,9 +81,12 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Speed: the beam wait now only keeps the drawing out of the bands of lines between the beam and where it
   will be; the platform scene loses 9 frames in 190 (was 13).
 - Done: "POWER UP!" in the score corridor when a container is gained (checked against the NES).
-- Next: `$27` (not in World 1); hammers;
-  the title picture; where the NES takes a password in (not on the menu: to find), the
-  chamber doors (shops, treasure rooms: their own screens and logic), items in the record.
+- Done: passwords carry everything the NES's do (the record taken at each stage's end, put back when Pit
+  dies), and CONTINUE opens "ENTER SACRED WORDS" to type one in (World 1's stages for now). Health now
+  carries over from stage to stage, and the torch, pencil and the god's gift last one stage, as on the NES.
+- Done: the title, scrolling through the logo and the clouds as on the NES.
+- Next: World 1's fortress (its maze, enemies, the centurions, Twinbellows) with the hammers and the torch,
+  pencil and map it uses; `$27` (not in World 1).
 - Speed: crowded screens (the flock diving with four hoppers or platforms) lose one frame in three or four.
 - Later: the NES's death (a fall, the game over and the password screen), score and skill points, bottles,
   sounds.

@@ -140,7 +140,14 @@ damage, a table), read it from the disassembly rather than guessing.
   `feather.txt` (`--poke 150=1` on the hopper state) matches the NES for 350 frames.
 - **Death** (seen on the NES from 1-2, no bottles): about 78 frames after Pit falls out (or his health ends)
   bank 4 shows the "SACRED WORDS" screen with a password of 24 characters (name table rows 20 and 22);
-  START there continues from the same stage's start with health 7 and the hearts kept.
+  START there continues from the same stage's start. `area_lost` (`$C0A0`) first puts the record back
+  (`$EADA`: `$013E-$0155`, containers and health from `$0157-$0171`) and sets health `$0F` (`$C44B`), which
+  the health bar cuts back to the cells.
+- **The record** (`$0157-$0171`): taken when a stage ends, after the corridor (`$EAC1`, bank 2 `$80B5`):
+  `$013E-$0155` (weapons, totals, hearts, debt, card, hammers, feathers, bottles, strength, treasures), the
+  containers and health. Both `$EAC1` and `$EADA` first clear `$0131-$013D` (`$EAF3`: score, skill, the god's
+  flag `$0137`, the torch, the pencil: they last one stage). Health is kept from one stage to the next.
+  On the ST `V_SNAP` with `rec_take`, `rec_back`, `rec_new` in `password.s`.
 - **The password** (fixed bank `$C8A1`): `save_slot` (`$C38A`) keeps the 27 bytes from `$0157` (weapons
   and items, containers `$0170`, health `$0171`: 26 zeros and `$0F` in a new game) at `$600D`, the area at
   `$6028`, the stage at `$6029`. `$C9A0` packs `$600D-$602A` into 17 bytes at `$6061` (with
@@ -149,12 +156,33 @@ damage, a table), read it from the disassembly rather than guessing.
   six, by rotating the whole row through carry), shown through the table at `$CA88` on name table rows 20
   and 22 from columns 9 and 17. On the ST in `password.s`; checked against the NES's own routine on 20
   random records (in py65) and the ST's against that (`--defsym PWTEST=1`, a check build that writes one
-  password to `C:\PW.BIN`; `PWSCREEN=1` opens the screen at once).
+  password to `C:\PW.BIN`; `PWSCREEN=1` opens the screen at once). `tools/password.py` makes and reads
+  passwords as the NES does (`encode 2 1 12=64` is 1-2 with 100 hearts); a password from it typed on the
+  NES's entry screen starts there.
+- **"ENTER SACRED WORDS"** (bank 1 `$A171` on, the NMI's `$A5A9` each frame; `$B1` = 2): the 64 characters
+  in a grid (rows 15-25, columns 4-26, 12 a row), the words on rows 7 and 9 (columns 9-14, 17-22). The grid's
+  cursor `$0703` and the place `$0702` are sprite tile `$0A` (palette 1, behind the background), both
+  blinking every 8 frames (`$A9BC`). `$A892`: right/left step (64 round), down/up a row of 12 (not past the
+  grid); `$A8FE`: A writes the character into `$6031` + place and its tile, and moves on; B moves back (24
+  round); `$AA34` repeats held keys after 48 frames, then every 7. START or SELECT: `$ABC6` gathers the 24
+  characters' six bits into 18 bytes (`$ABD0`), unpacks them (`$ACB7`) and checks the sum (`$AC36`); right:
+  `continue_load` (`$A109`; a record of area 2 stage 0 is cleared first, `$A1E7`), with health `$0F`; wrong:
+  "ERROR!TRY AGAIN" (`$AC98`) on name table 2, row 16, column 8 for 128 frames, then the words as they
+  were. On the ST `pw_entry` in `password.s`: `make_w1.py` keeps rows 3-27 of the NES's screen (run into it
+  from power-on, `build/entry.pkl`); Return is START, Backspace B, fire or Space A, Esc back to the menu; only
+  World 1's records are taken for now.
+- **The title** (area 0, bank 1 `$A05A`; its NMI `$A577`): name table 0 ("PUSH START BUTTON" on row 15) above
+  name table 2 (the logo and clouds), 480 lines in a loop; `$A209` moves `$FD` one line on even frames once the
+  frame counter has passed 127, and at 240 starts the other table and clears the counter (held 128 frames at
+  each top); the sparkle on the logo (`$A5CA`/`$A602`, tiles `$92 $94 $93 $AE`, palette 1, behind the
+  background) moves with the picture. START: the menu. On the ST in `title.s`: `make_w1.py` keeps the 480
+  lines (sparkle drawn in) as tiles, packed, unpacked into `stage_buf`; the four scroll buffers hold it as a
+  stage (two-line steps); fire, Space or Return goes on, Q leaves.
 - **The menu** (area 1): START on name table row 12 and CONTINUE on row 14 from column 13; the cursor is
   sprite tile 9 at x 80 beside the line, moved by SELECT (up and down do nothing); START picks. CONTINUE
   with a slot saved this power-on goes on from it (`continue_load`, bank 1 `$A109`); with none it opens
-  "ENTER SACRED WORDS" (see below). On the ST (`menu` in `password.s`) up/down move it, fire, Space or
-  Return pick, Q leaves; CONTINUE goes back to the last stage begun. The title picture is not done.
+  "ENTER SACRED WORDS" (see below). The ST shows the menu only at start, so its CONTINUE always opens it. On the ST (`menu` in `password.s`) up/down move it, fire, Space or
+  Return pick, Q leaves.
 - **Score and skill** (`score` `$0131`, `skill` `$0134`, 3 bytes, low first; held at 9,999,999): an enemy
   ended adds the points of its hearts' worth (`$7E30[type]` through `$E2E5`: under 3 -> 100, 3-4 -> 300,
   5-15 -> 500, 16-31 -> 1000, 32-63 -> 2000, 64-127 -> 4000, 128+ -> 8000) to both (`$E319`, `$E328`); a
@@ -257,7 +285,7 @@ damage, a table), read it from the disassembly rather than guessing.
   of 16). On the ST `train_frame` in `shop.s`, states 20 and 21 for the NES's 10 and 11 (10 is the ST's end).
   `HEALTH=40 FCADJ=1 CHAMST=0x80 tools/room_test.py 23 5 room23 2700` matches the whole room.
 - **The god's chamber** (`$24`, `$8A5B`): with skill 10,000 or more, strength under 4 and `$0137` clear (set
-  then: once a world), the points of 16, "GLAD YOU CAME, PIT HERE, TAKE THIS!" and a gift at (136, 120): touching
+  then; cleared at each stage's end by `$EAF3`), the points of 16, "GLAD YOU CAME, PIT HERE, TAKE THIS!" and a gift at (136, 120): touching
   it raises strength (5 at most). Otherwise an empty room. Strength sets an arrow's harm (`$DD0E`: 1-6) and Pit's
   colours (`$C3E0`: 4 at most; colours 1 and 3 from `$C409`, the nearest of ST colours 0-7, made by `pit_recol`
   as the hurt palettes are). `tools/make_room_state.py ... 24 --skill 10000 --out build/w1_room24g.pkl`
@@ -372,9 +400,13 @@ damage, a table), read it from the disassembly rather than guessing.
   down to 11 KB plus a 15 KB buffer); check a play build on a 512 KB machine after anything large. Pit's
   frames are kept in palette 0 only (8 KB instead of 33 KB): his three hurt palettes are made while drawing
   by `pit_recol`, which `make_w1.py` writes into `recol.s` (palette 0 is ST colours 1-3, so a line is a few
-  ANDs and ORs of planes 0 and 1); the program is about 86 KB. Generated code goes into its own included file:
+  ANDs and ORs of planes 0 and 1); the program is about 95 KB (it starts on EmuTOS 512k). Generated code goes into its own included file:
   a `.text` inside `w1.s` puts the listing out of step with the symbols and `check_reach.py` then reports
   false branches. After a failed link, delete `build/icarus.elf` (make would take the old one). Save-slot addresses pass 32 KB, so they are added as longs.
+- Far data: `w1.s` is `.rodata`, after all the code, and a PC-relative operand reaches 32 KB; tables used by
+  code far from the start go through `stage_table` (`lea stage_table(%pc),%a0` then `add.l #x-stage_table,%a0`),
+  as the font, the pause, entry and title data do. The link fails with "relocation truncated" when one
+  is out of reach.
 - Emulator: Hatari 2.4 or later with EmuTOS 512k (never committed; the nes2st repo has a copy). A headless
   check: `SDL_VIDEODRIVER=dummy hatari --tos etos512k.img --machine st --memsize 0 --disk-a KID001.ST
   --auto 'A:\ICARUS.PRG' --fast-forward true --sound off --avirecord --avi-file out.avi --run-vbls 1500`,
@@ -392,6 +424,7 @@ tools/world1.py          World 1's stages from the ROM (screens, chunks, metatil
 tools/make_w1.py         ROM -> atari_st/build/generated/w1.s: ST palette, blocks, stage map, Pit's poses (built
                          by the game's own routine in py65), status digits
 tools/pit_test.py        the same pad script on the NES and the ST, compared frame by frame
+tools/password.py        passwords made and read as the NES does
 tools/make_*_state.py    NES states for the enemy tests (jumper, flock, jumper2, crawler, hopper, platform) and
                          the chambers (make_room_state.py)
 tools/room_test.py       a chamber on the NES and a check build, compared (scripts tools/scripts/roomNN.py)
@@ -409,13 +442,15 @@ atari_st/src/jumper.s    the jumper (type $68) and its probes
 atari_st/src/flock.s     the flock (type $08) the jumper's probes wake
 atari_st/src/group2.s    the second enemy group: flyer ($40), crawler ($28), hopper ($50), platform ($78), placing
 atari_st/src/popup.s     the pop-up (type $18) and its shot
-atari_st/src/password.s  the "SACRED WORDS" screen and its password, the menu
+atari_st/src/password.s  the "SACRED WORDS" screen and its password, the menu, the record, "ENTER SACRED
+                         WORDS"
 atari_st/src/score.s     score and skill
 atari_st/src/corridor.s  the score corridor between stages and its tally
 atari_st/src/chamber.s   the chambers behind the doors: the room, the way in and back, the treasure chamber
 atari_st/src/shop.s      the chambers' text, the shop and the black market, the training room, the god's
                          chamber, the sacred treasures' switch
 atari_st/src/pause.s     the pause screen: numbers, bars, the items' pictures
+atari_st/src/title.s     the title
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)
 atari_st/tools/          make_prg.py, make_disk.py, lzpack.py, check_reach.py (from the Zelda port)

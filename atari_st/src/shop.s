@@ -211,7 +211,8 @@ draw_cell:
         add.w   %d1,%a0
         and.w   #0xFF,%d0
         lsl.w   #3,%d0
-        lea     font_gfx(%pc),%a1
+        lea     stage_table(%pc),%a1            | (far)
+        add.l   #font_gfx-stage_table,%a1
         add.w   %d0,%a1
         moveq   #7,%d4
 2:      move.b  (%a1)+,%d0
