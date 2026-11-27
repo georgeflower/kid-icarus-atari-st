@@ -112,7 +112,13 @@ pause:
         tst.w   %d1
         bne.s   6b
         bsr     all_black                       | back: the stage drawn again
-        bsr     stage_view
+        cmp.w   #3,V_STAGE(%a5)
+        bne.s   7f
+        bsr     fort_view                       | (a fortress room and its words)
+        bsr     fort_status
+        bra.s   71f
+7:      bsr     stage_view
+71:
         move.l  V_SPAL(%a5),%a0
         bsr     set_colours
         moveq   #0,%d0

@@ -185,7 +185,9 @@ aim_arrow:
         subq.b  #8,%d2
         move.b  %d2,(%a0)
         move.b  #0x10,2(%a0)                    | range ($D407): 16 frames, $7F with the sacred bow working
-        btst    #1,V_WON(%a5)                   | (weapons_on bit 1; not in a chamber of $3A >= $10)
+        btst    #1,V_WON(%a5)                   | (weapons_on bit 1; not in a chamber of $3A >= $10: the
+        beq.s   6f                              | fortress)
+        cmp.w   #3,V_STAGE(%a5)
         beq.s   6f
         move.b  #0x7F,2(%a0)
 6:      rts

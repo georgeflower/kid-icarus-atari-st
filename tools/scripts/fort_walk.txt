@@ -1,0 +1,7 @@
+# The fortress (from build/f1_start.pkl, made by make_w1.py): along room $1B's ledge, down to the floor,
+# up onto the right ledge and through its door into $1C, then on.
+130 RIGHT
+1 -
+30 A+RIGHT
+150 RIGHT
+60 LEFT

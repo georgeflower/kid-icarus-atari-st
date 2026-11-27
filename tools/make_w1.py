@@ -29,6 +29,7 @@ import lzpack  # noqa: E402
 
 POSES = list(range(0x20))      # $10-$1F: the same poses while shooting
 DUCK = 0x20                     # pose number of the duck picture in pit_frames
+CLIMB = [0x70, 0x71]            # the fortress's climbing poses ($9896): pit_frames $21, $22
 ARROWS = [(0x4C, 0x00), (0x3C, 0x40), (0x3C, 0x00)]   # up, right, left ($D748: tile, attributes)
 HUD_PAL = 1                     # sprite palette of the hearts counter
 HUD_TILES = [0x60 + i for i in range(10)] + [0x27] + [0x80 + i for i in range(8)]   # digits, heart, health $80-$87
@@ -55,7 +56,7 @@ def run_pose_builder(rom_path):
     nes.wram[0x1F00:0x1F5A] = prg[2 * 0x4000:2 * 0x4000 + 0x5A]   # its JMP row and tables at $7F00
     out = {}
     c = nes.cpu
-    for pose in POSES + [DUCK]:
+    for pose in POSES + [DUCK] + CLIMB:
         nes.ram[0x720], nes.ram[0x722], nes.ram[0x723] = 0x80, 0, 0x80
         for i in range(0x220, 0x238):
             nes.ram[i] = 0xF8
@@ -384,6 +385,86 @@ def title_screen(rom, L):
     return len(unpacked)
 
 
+def fortress_data(rom, L, base):
+    """World 1's fortress (tools/fortress.py): its 35-odd blocks in the fortress's colours, packed, and each
+    room's map of blocks and map numbers (16 x 15, sides opened), packed one by one; fort_rooms gives each
+    room's pack (from fort_rooms, 0: none). The colours are the NES's at the fortress (build/f1_start.pkl:
+    tools/scripts/area_3.txt without its fuzz, made if missing). Gives the largest unpacked size."""
+    import pickle
+    import subprocess
+    import __main__
+    import fortress
+    __main__.Nes, __main__.Rom = nesrun.Nes, nesrun.Rom
+    here = os.path.dirname(os.path.abspath(__file__))
+    state = os.path.join(os.path.dirname(here), "build", "f1_start.pkl")
+    if not os.path.exists(state):
+        script = os.path.join(os.path.dirname(here), "build", "f1_start.txt")
+        lines = [ln for ln in open(os.path.join(here, "scripts", "area_3.txt")) if "fuzz" not in ln]
+        open(script, "w").write("".join(ln for ln in lines if not ln.startswith("shot")))
+        subprocess.run([sys.executable, os.path.join(here, "nesrun.py"), rom, "--input", script, "--save", state],
+                       check=True)
+    n = pickle.load(open(state, "rb"))
+    fpal = list(n.pal)
+    f = fortress.Fortress(rom)
+    pal = Palette()
+    pal.nes = list(base.nes)
+    pal.mapped = {}
+    pal.cap = 16
+    blocks, gfx, packs = {}, [], {}
+    for r in f.rooms():
+        mt, attr = f.room(r)
+        out = bytearray()
+        for i in range(240):
+            y, x = i // 16, i % 16
+            a = attr[(y // 2) * 8 + x // 2]
+            q = (a >> (2 * (((y & 1) << 1) | (x & 1)))) & 3
+            key = (mt[i], q)
+            if key not in blocks:
+                blocks[key] = len(gfx)
+                gfx.append(block_gfx(f, mt[i], fpal, q, pal))
+            out.append(blocks[key])
+        raw = bytes(out)                                # the blocks (their map numbers: fort_mt)
+        packs[r] = lzpack.pack(raw)
+        assert lzpack.unpack(packs[r]) == raw
+    braw = bytearray()
+    for lines in gfx:
+        for planes in lines:
+            for q in planes:
+                braw += bytes([q >> 8, q & 255])
+    bpack = lzpack.pack(bytes(braw))
+    assert lzpack.unpack(bpack) == bytes(braw)
+    st_pal = [st_colour(c) for c in pal.nes] + [0] * (16 - len(pal.nes))
+    print("fortress: %d rooms, %d blocks, %d colours, packed %d + %d bytes, near: %s" % (
+        len(packs), len(gfx), len(pal.nes), len(bpack), sum(len(v) for v in packs.values()),
+        " ".join("%02X->%02X" % kv for kv in sorted(pal.mapped.items())) or "none"))
+    L.append("FORT_BLOCKS = %d                | bytes of blocks; then a room: 240 blocks, 272 map numbers" % len(braw))
+    mts = [0] * len(gfx)
+    for (m, q), i in blocks.items():
+        mts[i] = m
+    L.append("fort_mt:                        | each block's map number")
+    L.append("        .byte " + ",".join("%d" % v for v in mts))
+    L.append("        .even")
+    L.append("fort_pal:")
+    L.append("        .word " + ",".join("0x%03X" % c for c in st_pal))
+    L.append("fort_rooms:                     | per room ($46): its pack's offset from here and end, 0: none")
+    for r in range(64):
+        if r in packs:
+            L.append("        .long   fort_room%02X-fort_rooms, fort_room%02X_end-fort_rooms" % (r, r))
+        else:
+            L.append("        .long   0, 0")
+    L.append("fort_bpack:")
+    for i in range(0, len(bpack), 32):
+        L.append("        .byte " + ",".join("%d" % b for b in bpack[i:i + 32]))
+    L.append("fort_bpack_end:")
+    for r, pk in sorted(packs.items()):
+        L.append("fort_room%02X:" % r)
+        for i in range(0, len(pk), 32):
+            L.append("        .byte " + ",".join("%d" % b for b in pk[i:i + 32]))
+        L.append("fort_room%02X_end:" % r)
+    L.append("        .even")
+    return len(braw) + 240 + 272
+
+
 def entry_screen(rom, L):
     """bank 1's "ENTER SACRED WORDS" screen (CONTINUE on the menu with nothing saved): run into it from power-on
     (build/entry.pkl, made if missing) and keep its name table rows 3-27, colours and tiles, the 64 characters'
@@ -479,7 +560,7 @@ def main():
     sprite_pal = nes_pal[16:20]
     hud_pal = nes_pal[16 + HUD_PAL * 4:20 + HUD_PAL * 4]
     frames = []
-    for pose_pal, pose in [(pp, pose) for pp in range(4) for pose in POSES + [DUCK]]:
+    for pose_pal, pose in [(pp, pose) for pp in range(4) for pose in POSES + [DUCK] + CLIMB]:
         spal = nes_pal[16 + pose_pal * 4:20 + pose_pal * 4]
         img = [[None] * 16 for _ in range(25)]
         sprites = list(poses[pose])
@@ -603,7 +684,7 @@ def main():
     L.append("        .even")
     # only palette 0's frames are kept; the hurt palettes 1-3 ($DD16) are made at drawing time by turning
     # each of palette 0's three ST colours into the other palette's (pit_recolour)
-    npose = len(POSES) + 1
+    npose = len(POSES) + 1 + len(CLIMB)
     recol = []
     for pp in range(1, 4):
         pairs = {}
@@ -895,7 +976,7 @@ def main():
 
     L.append("stage_packs:                    | per stage: its packed data and end, from here")
     L.append("        .long   " + ", ".join("s%d_pack-stage_packs, s%d_pack_end-stage_packs" % (n, n) for n in (1, 2, 3)))
-    stage_buf = max(stage_buf, title_screen(args.rom, PL))
+    stage_buf = max(stage_buf, title_screen(args.rom, PL), fortress_data(args.rom, PL, base))
     L.append("stage_buf:                      | the stage being played, unpacked (at the title: the title)")
     L.append("        .space  %d" % stage_buf)
     L.append("        .even")

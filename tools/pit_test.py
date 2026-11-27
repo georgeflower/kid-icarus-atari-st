@@ -46,17 +46,26 @@ def nes_state(rom, path=None):
 
 def run_nes(rom, steps, frames, start=None, state=None):
     global CAM_SHIFT, STAGE
+    global ROOM
     if state:                                   # how far up its stage the state's camera is, in lines
         n1 = nes_state(rom, state)
         STAGE = n1.ram[0x130]
-        n0 = nes_state(rom, os.path.join(ROOT, "build", "w1_%d.pkl" % (STAGE + 1)))
-        CAM_SHIFT = (n0.ram[0x1A] * 240 + n0.ram[0xFD]) - (n1.ram[0x1A] * 240 + n1.ram[0xFD])
+        if n1.ram[0xA0] == 3:                   # the fortress (1-4): its room, no camera
+            STAGE, ROOM = 3, n1.ram[0x46]
+        else:
+            n0 = nes_state(rom, os.path.join(ROOT, "build", "w1_%d.pkl" % (STAGE + 1)))
+            CAM_SHIFT = (n0.ram[0x1A] * 240 + n0.ram[0xFD]) - (n1.ram[0x1A] * 240 + n1.ram[0xFD])
     nes = nes_state(rom, state)
     nes.finish_nmi()                            # a whole frame's state, not one cut in the middle of its logic
     if start:
         nes.ram[0x723], nes.ram[0x720] = start
     for a, v in POKES:
         nes.ram[a] = v
+    if STAGE == 3:                              # (the fortress's enemies are not done: none on either)
+        for a in list(range(0x7C0, 0x7E0)) + list(range(0x7A0, 0x7C0)) + list(range(0x760, 0x7A0)):
+            nes.ram[a] = 0
+        for a in (0x7C0, 0x7C8, 0x7D0, 0x7D8, 0x7A0, 0x7A8, 0x7B0, 0x7B8):
+            nes.ram[a] = 0xF8
     fc0 = nes.ram[0x14]
     global START_STATE
     START_STATE = (list(nes.ram[0x7C0:0x7E0]) + [nes.ram[0x40], nes.ram[0xA6], nes.ram[0x728], nes.ram[0x14A]]
@@ -76,6 +85,7 @@ def run_nes(rom, steps, frames, start=None, state=None):
                 LAGS += 1
                 continue
             last_fc = nes.ram[0x14]
+            PADS.append(b)                      # the pad of each frame the NES finished (the fortress's input)
             fd = nes.ram[0xFD] + nes.ram[0x1A] * 240     # $FD counts 239-0 in each screen, $1A the screens
             if cam0 is None:
                 cam0 = fd
@@ -93,6 +103,8 @@ def run_nes(rom, steps, frames, start=None, state=None):
 
 
 CAM_SHIFT = None
+ROOM = None
+PADS = []
 POKES = []                                      # (address, value) put into the NES's RAM at the start
 LAGS = 0
 STAGE = 0
@@ -110,6 +122,11 @@ def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
         L = ["TEST_PX0 = %d" % start[0], "TEST_PY0 = %d" % start[1]] + L
     if CAM_SHIFT is not None:
         L = ["TEST_CAM = S%d_CAM0 - %d" % (STAGE + 1, CAM_SHIFT)] + L
+    if ROOM is not None:
+        L = ["TEST_ROOM = %d" % ROOM] + L
+    if STAGE == 3 and steps:                    # the fortress reads the pad before its logic (bank 5's NMI):
+        steps = [(1, b) for b in PADS[:frames]]     # each frame the NES finished takes that frame's input,
+                                                    # lag frames none (the state's first frame is one)
     for n, b in steps:
         v = 0
         if b != "-":
@@ -186,8 +203,9 @@ def main():
             return [(en[k], en[k + 1], en[k + 3]) if en[k + 1] else None for k in range(0, 16, 4)]
         same = (nx == sx and ny == sy and (dn is None or dn == ds) and arrows(narr) == arrows(sarr)
                 and arrows(nfl) == arrows(sfl)
-                and enemies(nen) == enemies(sen) and tuple(nextra) == tuple(sextra)
-                and enemies(nflk) == enemies(sflk) and enemies(ng2) == enemies(sg2) and tuple(nsc) == ssc)
+                and (STAGE == 3 or enemies(nen) == enemies(sen) and enemies(nflk) == enemies(sflk)
+                     and enemies(ng2) == enemies(sg2))
+                and tuple(nextra) == tuple(sextra) and tuple(nsc) == ssc)
         if not same:
             bad += 1
             if bad <= 15:

@@ -1,0 +1,6 @@
+# Room $25 of the fortress (build/f1_r25.pkl, Pit on the platform under the opening): a jump, up held,
+# through the top into $1D, in from the bottom.
+30 -
+3 A
+30 A+UP
+150 UP

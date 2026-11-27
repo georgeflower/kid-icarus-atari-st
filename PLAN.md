@@ -85,8 +85,12 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   dies), and CONTINUE opens "ENTER SACRED WORDS" to type one in (World 1's stages for now). Health now
   carries over from stage to stage, and the torch, pencil and the god's gift last one stage, as on the NES.
 - Done: the title, scrolling through the logo and the clouds as on the NES.
-- Next: World 1's fortress (its maze, enemies, the centurions, Twinbellows) with the hammers and the torch,
-  pencil and map it uses; `$27` (not in World 1).
+- Done: World 1's fortress, first part: after 1-3 Pit enters 1-4, its 30 rooms drawn from the ROM, through
+  the side doors, up through the tops and down through the floors, Pit's moves and the room changes matching
+  the NES frame by frame.
+- Next in the fortress: its enemies (the eggplant wizard among them), the centurions and the hammers that
+  free them, Twinbellows, the fade between rooms, the map, pencil and torch, the status icons (hammers,
+  centurions). Then `$27` (not in World 1).
 - Speed: crowded screens (the flock diving with four hoppers or platforms) lose one frame in three or four.
 - Later: the NES's death (a fall, the game over and the password screen), score and skill points, bottles,
   sounds.

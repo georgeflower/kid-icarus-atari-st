@@ -170,7 +170,7 @@ damage, a table), read it from the disassembly rather than guessing.
   "ERROR!TRY AGAIN" (`$AC98`) on name table 2, row 16, column 8 for 128 frames, then the words as they
   were. On the ST `pw_entry` in `password.s`: `make_w1.py` keeps rows 3-27 of the NES's screen (run into it
   from power-on, `build/entry.pkl`); Return is START, Backspace B, fire or Space A, Esc back to the menu; only
-  World 1's records are taken for now.
+  World 1's and its fortress's records are taken for now (the fortress's password: area 3, stage 0).
 - **The title** (area 0, bank 1 `$A05A`; its NMI `$A577`): name table 0 ("PUSH START BUTTON" on row 15) above
   name table 2 (the logo and clouds), 480 lines in a loop; `$A209` moves `$FD` one line on even frames once the
   frame counter has passed 127, and at 240 starts the other table and clears the counter (held 128 frames at
@@ -325,6 +325,31 @@ damage, a table), read it from the disassembly rather than guessing.
   more (`$DA4C`); the ST leaves the room and dies in the stage.
 - **Camera** (bank 2 `$9411`): while Pit is above line 128 the camera moves up one line a frame and Pit down
   one, until the stage's top. It never moves down. `$FD`/`$1A` count the camera down.
+- **The fortress** (area 3 = stage 1-4, bank 5; decoded in `tools/fortress.py`, which says where each table is):
+  bank 6 `$98D0` copies `$0F00` bytes from `$B0F9` to WRAM `$7000` (fortresses 2, 3: `$B3ED`, `$B6C1`). Rooms
+  8 a row (`$46`, 64; `$40` and over: out), two bytes each at `$70AF`: the layout (low six bits, `$916F`) and
+  which sides are open (`$955F`: bit 0 the top `$2E $2F`, 1 the right door `$2A`, 2 the floor `$68 $69`, 3 the
+  left door, from bank 5 `$95C3`); a layout is a World 1 screen (`$7027`, chunks `$707B`, metatiles bank 5
+  `$A30E`), built into `$0500`. The CHR is World 1's. Pit's own movement is the stage's, but the map is sampled
+  through `$8B0B` (row (y - 2) / 16; below the map or above line 2: empty) and there is no camera (`$7F0C` is
+  `rts`). Bank 5 `$98B5` is Pit's frame: a side door (`$04D5`/`$04D6` = `$2A`) goes to the room right (x 128 and
+  more) or left; up held at line `$20-$27` with `$2F`/`$2E` beside him climbs out of the top (state 3,
+  `$986C`: 8 frames still, then a line a frame to line 4); down held with `$69`/`$68` under him drops 8 and
+  climbs out of the floor (4, `$9899`, to line `$D0`); poses `$70`/`$71` by frame counter bit 3. Going out
+  (`$9531`: the frame counter goes on two that frame) holds for 47 frames (`$3A` & 15 = 2, the fade `$E173`),
+  then `$911A` builds the room (5 lag frames, Pit at (248, 0)) and `$9807` puts Pit in by `$47`, the way he
+  left (`$9827`: y, x, state, x speed; from the top state 5 down to line `$28`, from the bottom state 6 up to
+  `$AA`). Health is not cut by falling: the floor is solid. The fortress reads the pad before its logic: a
+  state's first frame is the only one late. The bow's range is 16 there. The status words are name table 2,
+  rows 25-26 (`$91C0`). Not done: the fade, the enemies, the centurions and hammers, the boss, the map,
+  pencil and torch, the status icons.
+  On the ST in `fortress.s`: `make_w1.py` packs the 35 blocks and each room's map of blocks (the map numbers
+  come from `fort_mt`); a room is a stage of 15 rows with the camera at -2, drawn into the shown buffer only
+  (`fort_view`, 6 VBLs). 1-3's corridor leads there; `make START_STAGE=3` starts there. Tests (`pit_test.py`
+  with a fortress state gives the ST the NES's input per finished frame): `fort_walk.txt` from
+  `build/f1_start.pkl` (through a door into `$1C`), `fort_down.txt` from `build/f1_r1d.pkl` (down through
+  `$1D`'s floor), `fort_up.txt` from `build/f1_r25.pkl` (up through `$25`'s top), states by
+  `tools/make_fort_states.py`; all match the NES frame by frame (enemies left out on both).
 - Worlds 1 and 3 scroll up; World 2 scrolls sideways; fortresses are flip-screen mazes; the sky world
   ends in a sideways shooter. In the vertical stages the screen wraps left to right.
 
@@ -400,12 +425,12 @@ damage, a table), read it from the disassembly rather than guessing.
   down to 11 KB plus a 15 KB buffer); check a play build on a 512 KB machine after anything large. Pit's
   frames are kept in palette 0 only (8 KB instead of 33 KB): his three hurt palettes are made while drawing
   by `pit_recol`, which `make_w1.py` writes into `recol.s` (palette 0 is ST colours 1-3, so a line is a few
-  ANDs and ORs of planes 0 and 1); the program is about 95 KB (it starts on EmuTOS 512k). Generated code goes into its own included file:
+  ANDs and ORs of planes 0 and 1); the program is about 101 KB (it starts on EmuTOS 512k). Generated code goes into its own included file:
   a `.text` inside `w1.s` puts the listing out of step with the symbols and `check_reach.py` then reports
   false branches. After a failed link, delete `build/icarus.elf` (make would take the old one). Save-slot addresses pass 32 KB, so they are added as longs.
 - Far data: `w1.s` is `.rodata`, after all the code, and a PC-relative operand reaches 32 KB; tables used by
   code far from the start go through `stage_table` (`lea stage_table(%pc),%a0` then `add.l #x-stage_table,%a0`),
-  as the font, the pause, entry and title data do. The link fails with "relocation truncated" when one
+  as the font, Pit's frames, the pause, entry, title and fortress data do. The link fails with "relocation truncated" when one
   is out of reach.
 - Emulator: Hatari 2.4 or later with EmuTOS 512k (never committed; the nes2st repo has a copy). A headless
   check: `SDL_VIDEODRIVER=dummy hatari --tos etos512k.img --machine st --memsize 0 --disk-a KID001.ST
@@ -425,6 +450,8 @@ tools/make_w1.py         ROM -> atari_st/build/generated/w1.s: ST palette, block
                          by the game's own routine in py65), status digits
 tools/pit_test.py        the same pad script on the NES and the ST, compared frame by frame
 tools/password.py        passwords made and read as the NES does
+tools/fortress.py        World 1's fortress: its rooms from the ROM
+tools/make_fort_states.py NES states in the fortress for the tests
 tools/make_*_state.py    NES states for the enemy tests (jumper, flock, jumper2, crawler, hopper, platform) and
                          the chambers (make_room_state.py)
 tools/room_test.py       a chamber on the NES and a check build, compared (scripts tools/scripts/roomNN.py)
@@ -451,6 +478,7 @@ atari_st/src/shop.s      the chambers' text, the shop and the black market, the 
                          chamber, the sacred treasures' switch
 atari_st/src/pause.s     the pause screen: numbers, bars, the items' pictures
 atari_st/src/title.s     the title
+atari_st/src/fortress.s  World 1's fortress: its rooms, Pit going from room to room
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)
 atari_st/tools/          make_prg.py, make_disk.py, lzpack.py, check_reach.py (from the Zelda port)

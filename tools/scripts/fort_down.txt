@@ -1,0 +1,5 @@
+# Room $1D of the fortress (build/f1_r1d.pkl, Pit standing): down through the floor into $25, in from the top.
+30 RIGHT
+140 DOWN
+80 -
+120 UP

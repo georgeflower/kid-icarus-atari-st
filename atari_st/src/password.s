@@ -19,8 +19,13 @@ make_password:
 5:      move.b  (%a1)+,(%a0)+
         dbra    %d0,5b
         lea     pw_buf(%pc),%a0
-        move.b  #2,PW_REC+27(%a0)
+        move.b  #2,PW_REC+27(%a0)               | (the fortress: area 3, stage 0)
         move.b  V_STAGE+1(%a5),PW_REC+28(%a0)
+        cmp.w   #3,V_STAGE(%a5)
+        bne.s   6f
+        move.b  #3,PW_REC+27(%a0)
+        clr.b   PW_REC+28(%a0)
+6:
         lea     PW_REC(%a0),%a1                 | $C9A0: pack
         lea     PW_P(%a0),%a2
         moveq   #2,%d2
@@ -367,7 +372,7 @@ rec_new:
 | and moves on, B (Backspace) moves back ($A8FE, 24 places round); START (Return) checks the words ($ABC6):
 | right, the game goes on from the record ($A109, a 1-1 record as a new game: $A1E7); wrong, "ERROR!TRY AGAIN"
 | on a black screen for 128 frames, then the words again as they were. Esc goes back to the menu (the ST's).
-| The ST takes only World 1's records (area 2); others are wrong here. Gives d0: 0 go on, -1 the menu.
+| The ST takes only World 1's records (areas 2 and 3); others are wrong here. Gives d0: 0 go on, -1 the menu.
 E_ROWS  = 25                                    | NES rows 3-27 in the window
 pw_entry:
         lea     V_PWC(%a5),%a0                  | $A171: all at 0 (the cursors, the repeat, the words)
@@ -792,18 +797,27 @@ e_check:
         move.b  16(%a0),%d0                     | area, stage
         move.b  %d0,%d1
         lsr.b   #4,%d1
-        cmp.b   #2,%d1                          | (World 1 only, here)
-        bne.s   e_wrong
-        and.w   #7,%d0
+        and.w   #7,%d0                          | (World 1 and its fortress only, here)
+                                                | (d2 = 0: a 1-1 record, a new game, $A1E7)
+        cmp.b   #3,%d1
+        bne.s   12f
+        tst.w   %d0
+        bne     e_wrong
+        moveq   #3,%d0
+        moveq   #1,%d2
+        bra.s   13f
+12:     cmp.b   #2,%d1
+        bne     e_wrong
         cmp.w   #3,%d0
-        bcc.s   e_wrong
-        move.w  %d0,V_STAGE(%a5)
+        bcc     e_wrong
+        move.w  %d0,%d2
+13:     move.w  %d0,V_STAGE(%a5)
         lea     V_SNAP(%a5),%a2                 | $A109: the record in, health $0F; $A1E7: 1-1 as a new game
         moveq   #25,%d1
 9:      move.b  (%a1)+,(%a2)+
         dbra    %d1,9b
         move.b  #0x0F,(%a2)
-        tst.w   %d0
+        tst.w   %d2
         bne.s   10f
         bsr     rec_new
         bra.s   11f

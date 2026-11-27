@@ -193,7 +193,14 @@ V_TU            = 1288                  | .w  the title: lines scrolled (mod 240
 V_TS            = 1290                  | .w  the NES's scroll, 0-479 (name table 2 from 240)
 V_TFC           = 1292                  | .w  its frame counter ($14/$15)
 V_TPREV         = 1294                  | .w  fire held the frame before
-V_SIZE          = 1296
+V_ROOM          = 1296                  | .w  the fortress: the room ($46, 8 a row)
+V_FDIR          = 1298                  | .w  the way Pit left the last room ($47: 0 the start, 1 down, 2 left, 3 up, 4 right)
+V_FSTATE        = 1300                  | .w  $3A & 15: 2 going out, 3 the next room, 4, 5 in the room
+V_FT            = 1302                  | .w  $0724: the frames of going out
+V_FPST          = 1304                  | .w  Pit's own state ($0721 & 15): 1, 3 up through the top, 4 down
+                                        |     through the floor, 5 coming in from the top, 6 from the bottom
+V_FPT           = 1306                  | .w  $0724,x ($0704+$20): frames before climbing
+V_SIZE          = 1308
 SAVESIZE        = 2*SLOTS*SLOT                  | two areas: only two buffers have sprites at a time
 .ifdef TEST
 TESTSIZE        = TEST_FRAMES*74                | as REC in test.s
@@ -433,6 +440,8 @@ pwtest_name:
 
 | ---- the frame loop -----------------------------------------------------------------------------
 frame:
+        cmp.w   #3,V_STAGE(%a5)                 | the fortress has its own frame (fortress.s)
+        beq     fort_frame
         bsr     wait_frame
 .ifdef PROF4
         moveq   #0,%d1
@@ -468,15 +477,19 @@ frame:
         bsr     corridor
 .endif
         bsr     rec_take                        | $EAC1: the record of the stage's end
-        move.w  V_STAGE(%a5),%d0
+        move.w  V_STAGE(%a5),%d0                | 1-3 leads into the fortress, 1-4
         addq.w  #1,%d0
-        cmp.w   #3,%d0
+        cmp.w   #4,%d0
         bcs.s   3f
         moveq   #0,%d0
 3:      move.w  %d0,V_STAGE(%a5)
         bra.s   0f
-2:      tst.w   V_PITDEAD(%a5)                  | no health left, or fallen off the bottom: the
+2:
+frame_end:
+        tst.w   V_PITDEAD(%a5)                  | no health left, or fallen off the bottom: the
         bne.s   4f                              | password screen, then the stage again
+        cmp.w   #3,V_STAGE(%a5)                 | (no falling out of the fortress)
+        beq.s   1f
         cmp.w   #0xE8,V_PY(%a5)
         bcs.s   1f
         tst.b   V_ITEMS+1(%a5)                  | (with a feather he flies next frame: pit_update)
@@ -815,6 +828,8 @@ game_clear:
 
 | ---- the stage ----------------------------------------------------------------------------------
 new_stage:
+        cmp.w   #3,V_STAGE(%a5)
+        beq     fort_start
         lea     stage_table(%pc),%a0            | the stage's blocks and maps unpacked into stage_buf
         add.l   #stage_packs-stage_table,%a0
         move.w  V_STAGE(%a5),%d0
@@ -1448,7 +1463,8 @@ flame_tiles:                                    | $D8B7: the four poses' tiles
         .even
 
 draw_pit:
-        lea     pit_frames(%pc),%a0             | Pit's head (the top 8 lines, shifted in the air)
+        lea     stage_table(%pc),%a0            | Pit's head (the top 8 lines, shifted in the air)
+        add.l   #pit_frames-stage_table,%a0
         move.w  V_POSE(%a5),%d0
         mulu    #PIT_LINES*10,%d0
         add.l   %d0,%a0
@@ -1779,6 +1795,7 @@ clear_hud:                                      | keeps d4-d7
         .include "shop.s"
         .include "pause.s"
         .include "title.s"
+        .include "fortress.s"
         .include "lz.s"
 .ifdef TEST
         .include "test.s"
