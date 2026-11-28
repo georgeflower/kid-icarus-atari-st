@@ -1,0 +1,13 @@
+# Kind 5's swords (room $0A, from build/f1_r0a.pkl): Pit walks into them and through them.
+60 -
+70 RIGHT
+60 -
+20 RIGHT
+100 -
+2 A
+30 RIGHT
+90 -
+40 RIGHT
+60 -
+40 LEFT
+60 -

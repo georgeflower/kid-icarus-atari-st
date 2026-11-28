@@ -44,6 +44,12 @@ fort_start:
 .endif
         clr.w   V_FDIR(%a5)
         clr.w   V_EGG(%a5)                      | ($92DD)
+        clr.w   V_HAM(%a5)
+        clr.w   V_CENT(%a5)
+        move.w  #100,V_BOSSHP(%a5)              | ($9142: 100 in World 1)
+        clr.w   V_FRD(%a5)
+        clr.b   V_MAPT(%a5)                     | (the room's tables are fresh)
+        clr.w   V_TXS(%a5)
         clr.w   V_FLY(%a5)
         clr.w   V_SCROLLED(%a5)                 | (no camera)
         bsr     stage_objects
@@ -79,6 +85,15 @@ fort_room:
 2:      clr.l   (%a1)+
         dbra    %d0,2b
         move.w  #F_CAM,V_CAM(%a5)
+        move.w  V_ROOM(%a5),%d0                 | the layout byte: the hospital, a shop
+        and.w   #0x3F,%d0
+        lea     stage_table(%pc),%a0
+        add.l   #fort_lay-stage_table,%a0
+        moveq   #0,%d1
+        move.b  0(%a0,%d0.w),%d1
+        move.w  %d1,V_FLAY(%a5)
+        clr.w   V_FRD(%a5)
+        bsr     text_reset
         clr.l   V_ARR(%a5)                      | no arrows
         clr.l   V_ARR+4(%a5)
         move.b  #0xF8,V_ARR(%a5)
@@ -88,11 +103,41 @@ fort_room:
 fort_draw:
         bsr     fort_view
         bsr     fort_status
+        moveq   #14,%d0                         | the status's centurion (sprites at (46, 192)): for good
+        moveq   #39,%d1
+        moveq   #46,%d2
+        move.w  #199,%d3
+        bsr     f_pic16
+        move.l  V_SAVEP(%a5),%a0
+        add.l   #39*SLOT,%a0
+        clr.w   (%a0)
+        moveq   #-2,%d0                         | the row's numbers: to be drawn
+        move.l  %d0,V_FST(%a5)
+        move.l  %d0,V_FST+4(%a5)
+        move.l  %d0,V_FST+8(%a5)
+        move.l  %d0,V_FST+12(%a5)
+        lea     V_TXD3(%a5),%a0                 | (the third buffer's text: none)
+        moveq   #TXSIZE/4-1,%d0
+0:      move.l  #-1,(%a0)+
+        dbra    %d0,0b
+        move.l  V_SAVEP(%a5),%a0                | (and its save records: none)
+        moveq   #SLOTS-1,%d0
+0:      clr.w   8(%a0)
+        lea     SLOT(%a0),%a0
+        dbra    %d0,0b
         moveq   #3,%d1
         move.w  V_DISP(%a5),%d0
         bsr     window
         move.l  %a0,%a1
         moveq   #2,%d1
+        move.w  V_DISP(%a5),%d0
+        bsr     window
+        bsr.s   1f
+        moveq   #3,%d1
+        move.w  V_DISP(%a5),%d0
+        bsr     window
+        move.l  %a0,%a1
+        moveq   #0,%d1
         move.w  V_DISP(%a5),%d0
         bsr     window
         bsr.s   1f
@@ -122,12 +167,15 @@ fort_restore:
         move.l  V_PWIN(%a5),%d4
         sub.l   %a0,%d4                         | from this buffer's window to the copy's
         move.w  (%sp)+,%d0
-        lea     V_AREA(%a5),%a2
-        move.b  0(%a2,%d0.w),%d0
-        and.w   #1,%d0
-        mulu    #SLOTS*SLOT,%d0
         move.l  V_SAVEP(%a5),%a2
         lea     SLOTS*SLOT(%a2),%a2
+        tst.w   %d0
+        bne.s   0f
+        addq.w  #8,%a2                          | (buffer 0's records)
+0:      lea     V_AREA(%a5),%a3
+        move.b  0(%a3,%d0.w),%d0
+        and.w   #1,%d0
+        mulu    #SLOTS*SLOT,%d0
         add.l   %d0,%a2
         moveq   #SLOTS-1,%d3
 1:      lea     -SLOT(%a2),%a2
@@ -148,22 +196,33 @@ fort_restore:
 3:      dbra    %d3,1b
         rts
 
-| The fortress's picture each frame. The camera never moves there, so the room is kept in two buffers (3, and
-| 2 with its lines 2 lower in the ring, V_BOFF, so that both start on a screen address) shown in turn: the
-| sprites are taken off and drawn in the one not on screen, with no waiting for the beam.
+| The fortress's picture each frame. The camera never moves there, so the room is kept in three buffers (3,
+| and 2 and 0 with their lines lower in the ring, V_BOFF, so that all start on a screen address) shown in
+| turn: the sprites are taken off and drawn in one that is neither on screen nor about to be (a frame that
+| ends late leaves its buffer waiting for the next VBL while the next frame is drawn in the third), with no
+| waiting for the beam.
 fort_show:
-        move.w  V_K(%a5),%d0
-        eor.w   #1,%d0
-        move.w  %d0,V_K(%a5)
+        move.w  V_K(%a5),%d0                    | 3, 2, 0 in turn
+        subq.w  #1,%d0
+        bpl.s   0f
+        moveq   #3,%d0
+0:      cmp.w   #1,%d0
+        bne.s   0f
+        moveq   #0,%d0
+0:      move.w  %d0,V_K(%a5)
         move.w  %d0,V_OLDK(%a5)
+        seq     %d1                             | (buffer 0's save records: 8 bytes into the slots)
+        and.w   #8,%d1
+        move.w  %d1,V_SLOFF(%a5)
         bsr     restore_sprites
         move.w  V_K(%a5),%d1
         move.w  V_DISP(%a5),%d0
         bsr     window
         move.l  %a0,V_WIN(%a5)
-        lea     V_RHUD-4(%a5),%a1               | the status, if this buffer's is out of date
-        add.w   V_K(%a5),%a1
-        add.w   V_K(%a5),%a1
+        bsr     fort_bi
+        add.w   %d0,%d0
+        lea     V_FHUD(%a5),%a1                 | the status, if this buffer's is out of date
+        add.w   %d0,%a1
         move.w  V_HEARTS(%a5),%d0
         lsl.w   #8,%d0
         move.b  V_HEALTH+1(%a5),%d0
@@ -185,11 +244,35 @@ fort_show:
         clr.l   (%a1)+
         clr.l   (%a1)+
         clr.l   (%a1)+
-1:      bsr     draw_sprites
+1:      tst.w   V_FRD(%a5)                      | a statue gone: its map row again, here and (the first
+        beq.s   3f                              | time) in the clean copy
+        move.w  V_FRDROW(%a5),%d6
+        lsl.w   #4,%d6
+        moveq   #15,%d5
+2:      move.w  %d6,%d0
+        move.w  V_K(%a5),%d1
+        bsr     render_line
+        cmp.w   #3,V_FRD(%a5)
+        bne.s   21f
+        move.w  %d6,%d0
+        moveq   #1,%d1
+        bsr     render_line
+21:     addq.w  #1,%d6
+        dbra    %d5,2b
+        subq.w  #1,V_FRD(%a5)
+3:      cmp.w   #0x15,V_FLAY(%a5)
+        bcs.s   4f
+        bsr     fort_text
+4:      bsr     f_status
+        bsr     draw_sprites
         move.l  V_WIN(%a5),%a0
-        bsr     set_base
-        move.w  V_VBL(%a5),V_LASTVBL(%a5)       | the next frame draws in the buffer shown now: not before the
-        rts                                     | VBL that takes this address, even when this frame was late
+        bra     set_base
+| the buffer's number among the three: 0 for buffer 0, 1 for 2, 2 for 3
+fort_bi:
+        move.w  V_K(%a5),%d0
+        beq.s   1f
+        subq.w  #1,%d0
+1:      rts
 | stage_view for a room: the camera does not move, so one buffer is drawn (a quarter of the time); no sprites
 fort_view:
         move.w  V_CAM(%a5),%d0
@@ -201,8 +284,10 @@ fort_view:
         move.w  %d0,V_K(%a5)
         move.w  %d0,V_OLDK(%a5)
         clr.w   V_PRIS(%a5)
-        clr.l   V_BOFF(%a5)                     | buffer 2 holds the same lines 2 lower
-        move.l  #0xFFFE0000,V_BOFF+4(%a5)
+        clr.w   V_SLOFF(%a5)
+        move.l  #0xFFFA0000,V_BOFF(%a5)         | buffer 0 holds the same lines 6 lower in its ring, buffer 2
+        move.l  #0xFFFE0000,V_BOFF+4(%a5)       | 2 lower, so that all three windows start on a screen address
+        clr.b   V_AREA(%a5)
         move.b  #1,V_AREA+2(%a5)                | its sprites in the second save area
         clr.b   V_AREA+3(%a5)
         move.l  V_SAVEP(%a5),%a0                | nothing to put back
@@ -213,8 +298,9 @@ fort_view:
         move.w  V_HEARTS(%a5),%d1               | (the status drawn here goes into both)
         lsl.w   #8,%d1
         move.b  V_HEALTH+1(%a5),%d1
-        move.w  %d1,V_RHUD(%a5)
-        move.w  %d1,V_RHUD+2(%a5)
+        move.w  %d1,V_FHUD(%a5)
+        move.w  %d1,V_FHUD+2(%a5)
+        move.w  %d1,V_FHUD+4(%a5)
         move.l  V_BUF(%a5),%a0                  | that buffer black (margins too)
         mulu    #BUFSIZE/2,%d0
         add.l   %d0,%a0
@@ -319,6 +405,7 @@ fort_frame:
         bsr     test_pad
 .endif
         bsr     random                          | $EB59
+        bsr     text_step                       | ($92C3: the chambers' text, $95D4)
         move.w  V_FSTATE(%a5),%d0
         cmp.w   #5,%d0
         beq.s   1f
@@ -356,11 +443,17 @@ fort_frame:
         move.b  #0xF8,V_ARR+4(%a5)
         clr.b   V_ARR+5(%a5)
         bra.s   7f
-6:      bsr     arrows
+6:      tst.w   V_HAM(%a5)                      | $D698: the arrows, or the hammer in hand
+        bne.s   61f
+        bsr     arrows
+        bra.s   62f
+61:     bsr     f_hammer
+62:     bsr     f_statue                        | $93EF
+        bsr     f_hamsel                        | $909D
 7:
         cmp.w   #5,V_FSTATE(%a5)                | $931F: not once Pit is going out
         bne.s   5f
-        bsr     fort_objs                       | $82EC (fortobj.s)
+        bsr     fort_things                     | $931C, $82EC (fortmore.s, fortobj.s)
 5:
         bsr     weapons_frame                   | $E195, $C453
         bra     frame_end

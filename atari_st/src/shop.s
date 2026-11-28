@@ -748,10 +748,13 @@ draw_shop:
 
 | $DCE1: an arrow's harm by Pit's strength ($DD0E: 1-6)
 arrow_power:
+        moveq   #5,%d0                          | ($DCDD: the hammer)
+        tst.w   V_HAM(%a5)
+        bne.s   1f
         moveq   #7,%d0
         and.w   V_STR(%a5),%d0
         move.b  arrow_powers(%pc,%d0.w),%d0
-        rts
+1:      rts
 arrow_powers:
         .byte   1,2,3,4,5,6,6,6
 

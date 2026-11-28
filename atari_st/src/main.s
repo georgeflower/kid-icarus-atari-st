@@ -210,7 +210,22 @@ V_BOFF          = 1322                  | 4 .w: lines added to a buffer's world 
                                         |     buffer -2, so that two buffers show the same room: fort_show)
 V_PRIS          = 1330                  | .w  the fortress: sprites are put back from a clean copy of the room
 V_PWIN          = 1332                  | .l  that copy's window (buffer 1); no saving under the sprites then
-V_SIZE          = 1336
+V_FLAY          = 1336                  | .w  the fortress: the room's layout byte ($15 the hospital, $16 a shop)
+V_HAM           = 1338                  | .w  the hammer is in hand ($3C)
+V_CENT          = 1340                  | .w  centurions freed ($0156)
+V_FRD           = 1342                  | .w  buffers still to get the map row V_FRDROW drawn again (a statue gone)
+V_FRDROW        = 1344                  | .w
+V_MAPO          = 1346                  | .b x2: the map lying in the room ($0750: y, x; y 0: not there)
+V_MAPT          = 1348                  | .b  the map has been taken from its room ($71BB = $FF)
+V_HAVEMAP       = 1349                  | .b  $013D: Pit has the fortress's map
+V_BOSSHP        = 1350                  | .w  the boss's health ($6B)
+V_FST           = 1352                  | 4 .l: the status row shown in the three buffers and the clean copy
+V_FSTT          = 1368                  | 4 bytes: a number's text
+V_FHUD          = 1372                  | 3 .w: the margin's status shown in the three buffers (hearts, health)
+V_SLOFF         = 1378                  | .w  added to a save slot's address: the fortress's third buffer keeps
+                                        |     its records (lines, address) 8 bytes into the first area's slots
+V_TXD3          = 1380                  | 96: what the fortress's third buffer shows of the text
+V_SIZE          = 1476
 SAVESIZE        = 2*SLOTS*SLOT                  | two areas: only two buffers have sprites at a time
 .ifdef TEST
 TESTSIZE        = TEST_FRAMES*74                | as REC in test.s
@@ -714,6 +729,10 @@ read_pad:
         beq.s   6f
 5:      bset    #7,%d2
 6:      moveq   #0,%d0
+        tst.b   0x1C(%a0)                       | Return: SELECT (the hammer in hand or away)
+        beq.s   61f
+        bset    #5,%d0
+61:
         btst    #3,%d2
         beq.s   7f
         bset    #0,%d0                          | right
@@ -841,6 +860,7 @@ new_stage:
         clr.l   V_BOFF(%a5)
         clr.l   V_BOFF+4(%a5)
         clr.w   V_PRIS(%a5)
+        clr.w   V_SLOFF(%a5)
         lea     stage_table(%pc),%a0            | the enemies' hearts and damage by type
         add.l   #enemy_hearts-stage_table,%a0
         move.l  %a0,V_ETAB(%a5)
@@ -1363,8 +1383,18 @@ draw_sprites:
         move.w  V_DISP(%a5),%d0
         bsr     window
         move.l  %a0,V_WIN(%a5)
-        bsr     draw_pit                        | first, so the time between taking him off and putting him
+        cmp.w   #3,V_STAGE(%a5)                 | (the fortress's swords: behind him)
+        bne.s   0f
+        cmp.w   #0x50,V_FKIND(%a5)
+        bcs.s   0f
+        cmp.w   #0x60,V_FKIND(%a5)
+        bcc.s   0f
+        bsr     draw_swords
+0:      bsr     draw_pit                        | first, so the time between taking him off and putting him
         moveq   #0,%d7                          | back is short (the beam may be on the screen): arrows 2, 3
+        tst.w   V_HAM(%a5)                      | (the hammer in hand: no first arrow; fortmore.s draws it)
+        beq.s   1f
+        moveq   #1,%d7
 1:      move.w  %d7,%d0
         lsl.w   #2,%d0
         lea     V_ARR(%a5,%d0.w),%a2
@@ -1402,9 +1432,11 @@ draw_sprites:
         bsr     draw_walkers                    | slots 4-11
         bsr     draw_jumper                     | slots 12-14, 34-36
         bsr     draw_shot                       | slot 37
-        bsr     draw_flock                      | slots 18-25
         cmp.w   #3,V_STAGE(%a5)
-        beq     draw_fort                       | the fortress's enemies: slots 26-33
+        bne.s   5f
+        bsr     draw_fmore                      | the fortress: the map, the hammer
+        bra     draw_fort                       | its enemies: slots 26-33
+5:      bsr     draw_flock                      | slots 18-25
         bra     draw_group2                     | slots 26-33
 
 | The fire arrows' flames (slots 15, 16): pose by the turn ($D893); with the fire arrows working and the first
@@ -1561,6 +1593,7 @@ draw_sprite:
         mulu    #SLOT,%d1
         move.l  V_SAVEP(%a5),%a3
         add.l   %d1,%a3                         | (over 32 KB: a long add)
+        add.w   V_SLOFF(%a5),%a3
         clr.w   (%a3)
         tst.w   %d3                             | clip to lines 0-199
         bpl.s   1f
@@ -1709,7 +1742,8 @@ draw_hud:
         move.w  %d0,%d6                         | tens
         swap    %d0
         move.w  %d0,%d7                         | ones
-        lea     hud_gfx(%pc),%a1                | 12 characters of 8 lines * 10 bytes
+        lea     stage_table(%pc),%a1
+        add.l   #hud_gfx-stage_table,%a1                | 12 characters of 8 lines * 10 bytes
         lea     HUD_HEART*80(%a1),%a2           | group 0: heart | hundreds
         mulu    #80,%d5
         lea     0(%a1,%d5.w),%a3
@@ -1834,6 +1868,7 @@ clear_hud:                                      | keeps d4-d7
         .include "title.s"
         .include "fortress.s"
         .include "fortobj.s"
+        .include "fortmore.s"
         .include "lz.s"
 .ifdef TEST
         .include "test.s"

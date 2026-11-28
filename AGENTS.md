@@ -341,27 +341,32 @@ damage, a table), read it from the disassembly rather than guessing.
   left (`$9827`: y, x, state, x speed; from the top state 5 down to line `$28`, from the bottom state 6 up to
   `$AA`). Health is not cut by falling: the floor is solid. The fortress reads the pad before its logic: a
   state's first frame is the only one late. The bow's range is 16 there. The status words are name table 2,
-  rows 25-26 (`$91C0`). Not done: the fade, the hospital and the shop, kind 5, the centurions and hammers,
-  the boss, the map, pencil and torch, the status icons.
+  rows 25-26 (`$91C0`). Not done: the fade, the shop, the boss and the centurions' part in his room, the
+  map's screen, pencil and torch.
   On the ST in `fortress.s`: `make_w1.py` packs the 35 blocks and each room's map of blocks (the map numbers
   come from `fort_mt`); a room is a stage of 15 rows with the camera at -2. 1-3's corridor leads there; `make
   START_STAGE=3` starts there (`START_ROOM=0x0B` in that room).
   **The fortress's picture** (`fort_draw`, `fort_show`): the camera never moves, so the room is drawn once
-  into buffer 3 (`fort_view`, 6 VBLs) and copied into buffers 2 and 1. Buffers 3 and 2 are shown in turn:
-  each frame the sprites are taken off and drawn in the one not on screen, so nothing waits for the beam
-  (`V_BOFF` moves buffer 2's lines 2 down in its ring, so that both windows start on a screen address;
-  `window` and `render_line` add it). Buffer 1 stays clean: `fort_restore` puts back what the sprites
-  covered from it, and `draw_sprite` saves nothing (`V_PRIS`); that took the wizards' room from one frame
-  in two lost to 6 in 603. Anything drawn into a room later (the status, a statue broken) must go into all
-  three. A frame that ends late waits for the next VBL (the buffer it would draw in is still on screen).
-  **Save slots**: sprites are put back from the highest slot down, so a sprite drawn later over another
-  must have the higher slot (the eggplants got 27 and 33, the wizards' rows 12-14 and 30-32). Tests (`pit_test.py`
+  into buffer 3 (`fort_view`, 6 VBLs) and copied into buffers 2, 0 and 1 (about 10 VBLs a room in all).
+  Buffers 3, 2 and 0 are shown in turn: each frame the sprites are taken off and drawn in the one that is
+  neither on screen nor waiting to be, so nothing waits for the beam and a late frame costs only its own
+  lateness (`V_BOFF` moves buffer 2's lines 2 and buffer 0's 6 down in their rings, so that all three
+  windows start on a screen address; `window` and `render_line` add it). With two buffers a late frame had
+  to wait a whole VBL (the buffer it would draw in was still on screen): a full room ran at half speed.
+  Buffer 1 stays clean: `fort_restore` puts back what the sprites covered from it, and `draw_sprite` saves
+  nothing (`V_PRIS`), which is a sixth of a sprite's cost; a save slot then holds only lines and address,
+  so a picture may be any height, slots need no order, and the third buffer keeps its records 8 bytes into
+  the first area's slots (`V_SLOFF`). Anything drawn into a room later goes into all four: the margin's
+  status, the status row (`f_status`), the words (`fort_text`), a map row after a statue is broken
+  (`V_FRD`). Outside the fortress sprites are put back from the highest slot down, so there a sprite drawn
+  later over another must have the higher slot. Tests (`pit_test.py`
   with a fortress state gives the ST the NES's input per finished frame): `fort_walk.txt` from
   `build/f1_start.pkl` (through a door into `$1C`), `fort_down.txt` from `build/f1_r1d.pkl` (down through
   `$1D`'s floor), `fort_up.txt` from `build/f1_r25.pkl` (up through `$25`'s top), `fort_fly.txt` from
   `build/f1_r1c.pkl`, `fort_shoot.txt` from `build/f1_r1d.pkl`, `fort_wiz.txt` and `fort_wiz2.txt` from
-  `build/f1_r0b.pkl`, states by `tools/make_fort_states.py`; all match the NES frame by frame, enemies
-  included (`--no-enemies` leaves them out on both). `--avi FILE` records the ST's run: look at it after
+  `build/f1_r0b.pkl`, `fort_hosp.txt` (`f1_r16.pkl`), `fort_swords.txt` (`f1_r0a.pkl`), `fort_hammer.txt`
+  (`f1_r1d.pkl` with `--poke 14F=3,728=7F`), states by `tools/make_fort_states.py`; all match the NES frame
+  by frame, enemies included (`--no-enemies` leaves them out on both). `--avi FILE` records the ST's run: look at it after
   anything that draws (the comparison does not see the picture).
 - **The fortress's enemies** (bank 5 `$82C4` places them when a room is built, `$82EC` runs them after Pit and
   the arrows, but not on the frame Pit leaves, `$931F`): the room's byte at `$712F` gives the kind in the high
@@ -375,7 +380,7 @@ damage, a table), read it from the disassembly rather than guessing.
   frame counter * 16, Pit's x for a jar (sample `$04D5` = `$6F`), keeps it in `$04E0`/`$04E1`, and each of
   the four 8-byte slots `$C0-$D8` appears there in its quarter of 256 frames, then runs as a stage snake;
   6: the eggplant wizards (below);
-  5: `$88C9` (type `$70`, places `$7193`; not done); `$F`: the boss (`$7000`). The pictures
+  5: the swords (below); `$F`: the boss (`$7000` is `jmp $A800`, `$7003` `jmp $A801`: bank 5). The pictures
   are poses at `$7254` (4 sprites each). The statues (`$71BD`: room and kind, position; map numbers
   `$6A-$6D`, palette 3) are put into the room by `$960E` and are solid; the hammer breaks them (`$93EF`).
   On the ST in `fortobj.s`; `fort_fly` (room `$1C`) and `fort_shoot` (`$1D`) match the NES, enemies included.
@@ -390,11 +395,41 @@ damage, a table), read it from the disassembly rather than guessing.
   `$7243[1]`) sets `pit_eggplant` (`$6F`) and the eggplant goes. **Pit as an eggplant**: no shooting
   (`$98CD` skips `$CF80`), his arrows go each frame (`$9312`), and `$99AA` swaps the tiles of his top
   four sprites for the eggplant (`$35-$37`, palette 1; facing by his x speed's sign; with down held it
-  sits a row lower and his legs are blank). `$92DD` clears it when the fortress starts. The cure is the
-  hospital, room `$16` (layout byte `$15`, `$933E`: bank 6 `$8BBF`, text 12, cured once the text has ended
-  with Pit left of the middle); layout `$16` (rooms `$04`, `$1F`) is the fortress's shop (`$8B92`): both
-  not done. On the ST in `fortobj.s` (`f_wiz`, `f_egg`, `draw_egg`); `fort_wiz` and `fort_wiz2` (from
+  sits a row lower and his legs are blank). `$92DD` clears it when the fortress starts.
+  On the ST in `fortobj.s` (`f_wiz`, `f_egg`, `draw_egg`); `fort_wiz` and `fort_wiz2` (from
   `build/f1_r0b.pkl`: the room number poked while Pit goes through the first room's door) match the NES.
+- **The hospital** (room `$16`: layout byte `$70AF` = `$15`; `$931C` runs `$933E` there instead of the
+  enemies): only for an eggplant: bank 6 `$8BBF` shows the nurse (pose `$16` of `$C667` at (88, 120), slot
+  `$60`); `$0724` 0: text 12 starts ("LET ME REMOVE THE EGGPLANT CURSE.", name table 2's rows 6 and 8, shown
+  2 lines lower) and `$0724` = 1; once the text has ended and Pit is left of the middle, he is cured. The
+  text runs each frame before the room's code (`$92C3`). Layout `$16` (rooms `$04`, `$1F`) is the fortress's
+  shop (`$8B92`, then state 6 `$9369`): not done. On the ST `f_hosp`, `fort_text` in `fortmore.s`.
+- **Kind 5, the swords** (`$88C9`, slots `$60-$90`, type `$70`; byte 2 the direction 0 up, 1 down, 2 left,
+  3 right; byte 6 the length): a slot starts when (slot - `$60` + frame counter) & `$7F` is 0, at its place
+  of `$7193` (per list four of place, direction: y high nibble + 4, x low nibble * 16 + 4); the length
+  grows a pixel a frame to 32 (state 1), shrinks again (2), then `$DD55` takes the slot away. It hurts Pit
+  without pushing him (`$DA8B`) when its length crosses him (`$8A1D`: his x - 4 to x + 8, y - 19 to y + 8,
+  or y - 8 with down held). Drawn by `$C667` poses `$10-$13`: a tip and three shafts spread along the
+  length, palette 2, behind the background. On the ST `f_k5`, `draw_swords`: one picture of tip and shaft,
+  drawn before Pit, then the base's block copied again from the clean buffer (only the base's own block
+  hides the sword; other background does not).
+- **The hammer** (`$3C` = in hand): `$909D` SELECT with hammers (`$014F`) toggles it (Return on the ST);
+  in hand, `$D698` runs `$D62C` instead of the arrows: the first arrow slot is the hammer (flags `$80`),
+  held up at (y - 22, x -/+ 6) or, while its byte 2 counts down from 16 (set by B, `$D3AC`, not in the
+  aiming poses), swung at (y - 8, x -/+ 16) by the sign of Pit's x speed. Enemies test it only when the
+  count is 4 (`$D9E1`), harm 5 (`$DCDD`; the boss too, `$AB31`), and a hit uses a hammer up (`$DA0D`; none
+  left: `$3C` = 0). `$93EF`: with the count 1-7, a statue (`$6A-$6D`) at the hammer's (y + 6, x + 4) goes
+  from the map and the picture, a hammer is used, `centurions` (`$0156`) goes up, and slot `$A0` gets
+  flags `$80` (`$6A`, `$6B`: a centurion), `$90` (`$6C`: a drink, pose `$36`: Pit's health is 7 when he
+  touches it) or `$A0` (`$6D`: pose `$3A`, and 10 hearts are lost); all World 1's are `$6A`. `$94AB` runs
+  the slot: a puff for 24 frames (`$4B`, `$5A`, `$4A`), then the centurion flies up and away by `$DBF8`
+  (target `$A7`/`$A8`, poses `$64-$67`), gone above line 4. On the ST in `fortmore.s`.
+- **The map** (`$89CE`, slot `$50`): in room `$71BB` & `$3F` at place `$71BC` (room `$1D`, (160, 208)), pose
+  `$63`, until Pit touches it: `$013D` = 1 and `$71BB` = `$FF`. Its screen is not done.
+- **The fortress's status row** (`$8FF6`, name table 2 row 26, not while text runs): the hammers from
+  column 3 (blank unless the hammer is in hand), the centurions from column 6, the boss's health from column
+  27, each with its leading zeros blank; sprites: the arrow or the hammer at (24, 195) (`$90CA`), a
+  centurion at (46, 192) (`$92AC`). `boss_health` (`$6B`) is 100 from the fortress's start (`$9142`).
 - Worlds 1 and 3 scroll up; World 2 scrolls sideways; fortresses are flip-screen mazes; the sky world
   ends in a sideways shooter. In the vertical stages the screen wraps left to right.
 
@@ -428,7 +463,8 @@ damage, a table), read it from the disassembly rather than guessing.
 - **Controls (decided by the author)**: up jumps (NES A, held for height), fire shoots (NES B), down ducks
   or drops through. Up pushed while fire is held aims upward (NES up) until up is let go. Keys: cursor keys,
   Space or Alt = fire. Esc or Tab opens the NES's pause screen (`pause.s`); in it, Esc or Tab goes back
-  (the stage is drawn again by `stage_view`), Q leaves the game. `read_pad` in `main.s` turns this into NES pad bits.
+  (the stage is drawn again by `stage_view`), Q leaves the game. Return is SELECT (the hammer in hand or
+  away, in the fortress). `read_pad` in `main.s` turns this into NES pad bits.
 - **Timing**: `pit_test.py` lists the frames that took more than a VBL. A Hatari profile was tried but gave
   no data with the debugger's breakpoints. Variables for the test build (given to `pit_test.py` through the
   environment, so its own `make` uses them): `NOBEAM=1` skips the wait for the beam, `PROF=1` draws no
@@ -525,6 +561,7 @@ atari_st/src/pause.s     the pause screen: numbers, bars, the items' pictures
 atari_st/src/title.s     the title
 atari_st/src/fortress.s  World 1's fortress: its rooms, Pit going from room to room
 atari_st/src/fortobj.s   the fortress's enemies: flyers, walkers, snakes, the eggplant wizards; Pit as an eggplant
+atari_st/src/fortmore.s  the hospital, kind 5's swords, the hammer, statues and centurions, the map, the status row
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)
 atari_st/tools/          make_prg.py, make_disk.py, lzpack.py, check_reach.py (from the Zelda port)

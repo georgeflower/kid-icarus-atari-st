@@ -1,0 +1,22 @@
+# The hammer (room $1D, build/f1_r1d.pkl with --poke 14F=3,728=7F: three hammers, Pit still flashing): in
+# hand with SELECT, the statue on his left broken, the centurion flying off; swings at the walkers; put away.
+4 -
+1 SELECT
+30 LEFT
+2 B
+40 -
+2 B
+60 -
+40 RIGHT
+2 B
+30 -
+2 B
+30 -
+1 SELECT
+10 -
+2 B
+30 -
+1 SELECT
+60 RIGHT
+2 B
+40 -

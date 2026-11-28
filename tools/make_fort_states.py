@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """NES states in World 1's fortress for tools/pit_test.py, from build/f1_start.pkl (made by make_w1.py):
   build/f1_r1c.pkl   room $1C (its flyers), Pit just in through the left door
-  build/f1_r0b.pkl   room $0B (the eggplant wizards), Pit just in through the left door
+  build/f1_r0b.pkl   room $0B (the eggplant wizards), Pit just in through the left door; likewise
+  build/f1_r16.pkl   the hospital (Pit an eggplant), build/f1_r0a.pkl (the swords), build/f1_r37.pkl (the boss)
   build/f1_r1d.pkl   room $1D, Pit standing on its floor (through $1B and $1C)
   build/f1_r25.pkl   room $25, Pit on the platform under the opening in its top (down through $1D's floor)
 
@@ -34,25 +35,36 @@ def main():
     c = pickle.loads(pickle.dumps(n))
     run(c, [(30, "-")])
     pickle.dump(c, open(os.path.join(ROOT, "build", "f1_r1c.pkl"), "wb"))
-    w = pickle.load(open(os.path.join(ROOT, "build", "f1_start.pkl"), "rb"))
-    run(w, [(130, "RIGHT"), (1, "-"), (30, "A+RIGHT")])     # the wizards' room $0B: the room number poked
-    w.pad = nesrun.parse_buttons("RIGHT")                   # while Pit goes through the first room's door
-    k = 0
-    while w.ram[0x3A] & 15 != 2:
-        w.frame()
-        k += 1
-        assert k < 600, "no way out of the first room"
-    w.ram[0x46] = 0x0B
-    run(w, [(56, "-")])
-    assert w.ram[0x46] == 0x0B and w.ram[0x3A] & 15 == 5, "not in room $0B"
-    pickle.dump(w, open(os.path.join(ROOT, "build", "f1_r0b.pkl"), "wb"))
+    for name, room, pokes, settle in (("f1_r0b", 0x0B, (), 8),       # the wizards
+                                      ("f1_r16", 0x16, ((0x6F, 1),), 40),      # the hospital, as an eggplant
+                                      ("f1_r0a", 0x0A, (), 8),       # kind 5: the swords
+                                      ("f1_r37", 0x37, (), 8)):      # the boss
+        w = pickle.load(open(os.path.join(ROOT, "build", "f1_start.pkl"), "rb"))
+        run(w, [(130, "RIGHT"), (1, "-"), (30, "A+RIGHT")])     # the room number poked while Pit goes
+        w.pad = nesrun.parse_buttons("RIGHT")                   # through the first room's door
+        k = 0
+        while w.ram[0x3A] & 15 != 2:
+            w.frame()
+            k += 1
+            assert k < 600, "no way out of the first room"
+        w.ram[0x46] = room
+        for a, v in pokes:
+            w.ram[a] = v
+        w.pad = 0
+        while w.ram[0x3A] & 15 != 5:
+            w.frame()
+            k += 1
+            assert k < 1200, "no room"
+        run(w, [(settle, "-")])
+        assert w.ram[0x46] == room and w.ram[0x3A] & 15 == 5, "not in room $%02X" % room
+        pickle.dump(w, open(os.path.join(ROOT, "build", name + ".pkl"), "wb"))
     run(n, [(100, "RIGHT"), (1, "-"), (30, "A+RIGHT"), (150, "RIGHT"), (40, "-")])
     assert n.ram[0x46] == 0x1D, "not in room $1D"
     pickle.dump(n, open(os.path.join(ROOT, "build", "f1_r1d.pkl"), "wb"))
     run(n, [(30, "RIGHT"), (140, "DOWN"), (80, "-")])
     assert n.ram[0x46] == 0x25, "not in room $25"
     pickle.dump(n, open(os.path.join(ROOT, "build", "f1_r25.pkl"), "wb"))
-    print("build/f1_r1c.pkl, build/f1_r0b.pkl, build/f1_r1d.pkl, build/f1_r25.pkl")
+    print("build/f1_r1c.pkl, f1_r0b, f1_r16, f1_r0a, f1_r37, f1_r1d, f1_r25")
 
 
 if __name__ == "__main__":

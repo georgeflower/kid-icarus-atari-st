@@ -314,6 +314,8 @@ add_hearts:
 | $D9C8: the two arrows, then the two flames of the fire arrows (V_FLM): Z set when one hits the enemy at a2,
 | a0 then that one
 hit_arrows:
+        tst.w   V_HAM(%a5)
+        bne     ham_hit                         | ($D9E1, fortmore.s)
         lea     V_ARR(%a5),%a0
         bsr.s   arrow_hit
         beq.s   9f
@@ -400,6 +402,7 @@ touch_pit:
 5:      subq.b  #4,PX(%a5)
         addq.b  #4,E_X(%a2)
 6:      clr.b   E_VX(%a2)
+hurt_pit:                                       | $DA8B: hurt without the push (a2: whose damage)
         move.b  #0x7F,INV(%a5)
         bsr     skill_hurt                      | $DA99
         moveq   #0,%d0                          | $DB4E

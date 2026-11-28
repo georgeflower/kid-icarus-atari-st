@@ -89,6 +89,18 @@ test_init:
         move.b  (%a0)+,V_JAR(%a5)               | the fortress: the snakes' jar ($04E0, $04E1)
         move.b  (%a0)+,V_JAR+1(%a5)
         move.b  (%a0)+,V_EGG+1(%a5)             | Pit an eggplant ($6F)
+        move.b  (%a0)+,V_HAM+1(%a5)             | the hammer in hand ($3C), the centurions, the map had,
+        move.b  (%a0)+,V_CENT+1(%a5)            | $0724, the boss's health
+        move.b  (%a0)+,V_HAVEMAP(%a5)
+        move.b  (%a0)+,V_FPT+1(%a5)
+        move.b  (%a0)+,V_BOSSHP+1(%a5)
+        move.b  (%a0)+,V_TXS+1(%a5)             | the chambers' text ($04E2-$04E6, $0105)
+        move.b  (%a0)+,V_TXC+1(%a5)
+        move.b  (%a0)+,V_TXI+1(%a5)
+        move.b  (%a0)+,V_TXN+1(%a5)
+        move.b  (%a0)+,V_TXM+1(%a5)
+        move.b  (%a0)+,V_TXA(%a5)
+        move.b  (%a0)+,V_TXA+1(%a5)
         cmp.w   #3,V_STAGE(%a5)                 | the fortress: $0760-$07DF are its eight slots
         bne.s   6f
         lea     V_LAIR(%a5),%a1

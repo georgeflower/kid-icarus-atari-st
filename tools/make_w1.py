@@ -386,7 +386,7 @@ def title_screen(rom, L):
 
 
 FORT_POSES = 10                                 # the enemies' poses at $7254
-FORT_WIZ = 13                                   # 16 x 16 pictures before the wizards' (see fortress_data)
+FORT_WIZ = 27                                   # 16 x 16 pictures before the wizards' (see fortress_data)
 
 
 def fortress_data(rom, L, base):
@@ -449,6 +449,20 @@ def fortress_data(rom, L, base):
     pics.append(compose(f, [(0xA8, 0, 4, 8)], 16, p1, base))            # 10: a wizard's eggplant ($8861)
     pics.append(compose(f, [(0x35, 0, 8, 0), (0x36, 0, 0, 8), (0x37, 0, 8, 8)], 16, p1, base))   # 11, 12: Pit
     pics.append(compose(f, [(0x35, 0x40, 0, 0), (0x37, 0x40, 0, 8), (0x36, 0x40, 8, 8)], 16, p1, base))  # ($99E2)
+    p0, p2 = spal[16:20], spal[24:28]
+    pics.append(compose(f, [(0x5D, 0, 0, 0), (0x5D, 0x40, 8, 0), (0x5E, 0, 0, 8), (0x5E, 0x40, 8, 8)], 16, p0, base))  # 13: the nurse
+    for tl, tr in ((0xB8, 0xB9), (0xB8, 0xBA)):     # 14-17: a centurion flying, poses $64-$67 of $C4CD
+        pics.append(compose(f, [(tl, 0, 0, 0), (tr, 0, 8, 0), (0xBB, 0, 0, 8), (0xBC, 0, 8, 8)], 16, p0, base))
+        pics.append(compose(f, [(tr, 0x40, 0, 0), (tl, 0x40, 8, 0), (0xBC, 0x40, 0, 8), (0xBB, 0x40, 8, 8)], 16, p0, base))
+    pics.append(compose(f, [(0x48, 0, 0, 0), (0x58, 0, 0, 8)], 16, p1, base))            # 18: pose $36
+    pics.append(compose(f, [(0x43, 0, 0, 0), (0x44, 0, 0, 8)], 16, p1, base))            # 19: pose $3A
+    pics.append(compose(f, [(0xAA, 0, 4, 0), (0xAB, 0, 4, 8)], 16, p1, base))            # 20, 21: the hammer held
+    pics.append(compose(f, [(0xAA, 0x40, 4, 0), (0xAB, 0x40, 4, 8)], 16, p1, base))      # (from x - 4, y + 1)
+    pics.append(compose(f, [(0xAC, 0, 0, 0), (0xAD, 0, 8, 0)], 16, p1, base))            # 22: swung left (x, y + 1)
+    pics.append(compose(f, [(0xAD, 0x40, 0, 0), (0xAC, 0x40, 8, 0)], 16, p1, base))      # 23: right (x - 8, y + 1)
+    pics.append(compose(f, [(0x52, 0x40, 0, 0), (0x53, 0x40, 0, 8)], 16, p0, base))      # 24: the map, pose $63
+    pics.append(compose(f, [(0x3F, 0, 0, 0), (0x4F, 0, 0, 8)], 16, p0, base))            # 25: the status's arrow
+    pics.append(compose(f, [(0xAA, 0, 0, 0), (0xAB, 0, 0, 8)], 16, p1, base))            # 26: its hammer
     assert len(pics) == FORT_WIZ
     for pose in range(4):                           # then the wizards' poses $20-$23 ($C4CD), 16 x 24
         bottom = (0xA4, 0xA5) if pose < 2 else (0xA6, 0xA7)
@@ -458,10 +472,19 @@ def fortress_data(rom, L, base):
             parts += [(a, 0, 0, 8 * r), (b, 0, 8, 8 * r)] if pose % 2 == 0 else \
                 [(b, 0x40, 0, 8 * r), (a, 0x40, 8, 8 * r)]
         pics.append(compose(f, parts, 24, p1, base))
+    fsw = sum(len(q) for q in pics) * 10            # the swords of kind 5 ($C667's poses $10-$13, palette 2):
+    pics.append(compose(f, [(0x88, 0, 0, 0)] + [(0x89, 0, 0, 8 * k) for k in range(1, 5)], 40, p2, base))        # up
+    pics.append(compose(f, [(0x89, 0x80, 0, 8 * k) for k in range(4)] + [(0x88, 0x80, 0, 32)], 40, p2, base))    # down
+    pics.append(compose(f, [(0x97, 0, 0, 0), (0x98, 0, 8, 0)], 8, p2, base))             # left: the tip's end,
+    pics.append(compose(f, [(0x98, 0, 0, 0), (0x98, 0, 8, 0)], 8, p2, base))             # its shaft
+    pics.append(compose(f, [(0x98, 0x40, 0, 0), (0x97, 0x40, 8, 0)], 8, p2, base))       # right
+    pics.append(compose(f, [(0x98, 0x40, 0, 0), (0x98, 0x40, 8, 0)], 8, p2, base))
     for lines in pics:
         for ln in lines:
             for q in ln:
                 braw += bytes([q >> 8, q & 255])
+    blank = [i for (m, q), i in blocks.items() if m == 0]
+    assert blank, "no empty block"
     bpack = lzpack.pack(bytes(braw))
     assert lzpack.unpack(bpack) == bytes(braw)
     st_pal = [st_colour(c) for c in pal.nes] + [0] * (16 - len(pal.nes))
@@ -477,6 +500,13 @@ def fortress_data(rom, L, base):
     L.append("FORT_WIZ = %d                   | the pictures before the wizards' four (240 bytes each)" % FORT_WIZ)
     L.append("fort_wiz:                       | $71B3: the two wizards' places per list")
     L.append("        .byte " + ",".join("%d" % f.b(0x71B3 + i) for i in range(16)))
+    L.append("FORT_SW = %d                    | the swords' pictures from V_FPIC: up, down (400 bytes each), four of 80" % fsw)
+    L.append("FORT_BLANK = %d                 | an empty block" % blank[0])
+    L.append("fort_lay:                       | $70AF: each room's layout byte ($15 the hospital, $16 a shop)")
+    L.append("        .byte " + ",".join("%d" % f.b(0x70AF + 2 * i) for i in range(64)))
+    L.append("fort_k5:                        | $7193: kind 5's four swords per list: place, direction")
+    L.append("        .byte " + ",".join("%d" % f.b(0x7193 + i) for i in range(32)))
+    L.append("FORT_MAP = %d                   | $71BB: the map's room and place" % (f.b(0x71BB) << 8 | f.b(0x71BC)))
     L.append("fort_etab:                      | by type / 8: hearts left ($7232), damage ($7243), hit points ($7221)")
     L.append("        .byte " + ",".join("%d" % f.b(0x7232 + i) for i in range(16)))
     L.append("        .byte " + ",".join("%d" % f.b(0x7243 + i) for i in range(16)))

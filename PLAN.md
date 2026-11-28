@@ -95,9 +95,13 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   NES (`fort_wiz`, `fort_wiz2`).
 - Done: the fortress shown from two buffers in turn, sprites put back from a clean third copy: no flicker,
   and the crowded rooms keep their speed (`fort_shoot` and `fort_wiz` lose 6 frames each, the room's build).
-- Next in the fortress: the hospital that cures the eggplant curse (room `$16`) and the shop (`$04`, `$1F`),
-  kind 5, the centurions and the hammers that free them from the statues, the map item, Twinbellows, the fade
-  between rooms, the pencil and torch, the status icons (hammers, centurions). Then `$27` (not in World 1).
+- Done: the hospital (the nurse cures the eggplant curse), kind 5's swords, the hammer (Return), statues
+  broken and centurions freed, the map picked up, the status row's numbers and icons; all matching the NES
+  (`fort_hosp`, `fort_swords`, `fort_hammer`).
+- Done: three buffers in turn in the fortress: a room too full for one VBL now loses a frame in ten
+  instead of every second one.
+- Next in the fortress: Twinbellows and the centurions' part in his room, the shop (`$04`, `$1F`), the
+  map's screen with pencil and torch, the fade between rooms. Then `$27` (not in World 1).
 - Speed: the stages could put sprites back from a clean copy too when the camera stands still (needs a
   fifth buffer or a smaller one: no memory for it now). The chambers flip buffers without waiting after a
   late frame (as the fortress did at first): check for flicker there.

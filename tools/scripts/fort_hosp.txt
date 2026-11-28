@@ -1,0 +1,15 @@
+# The hospital (room $16, from build/f1_r16.pkl: Pit an eggplant): he cannot shoot while the nurse speaks,
+# is cured when she has ended, and shoots again.
+2 B
+40 -
+2 B
+60 RIGHT
+2 B
+150 -
+30 LEFT
+2 B
+20 -
+2 B
+30 RIGHT
+2 B
+30 -

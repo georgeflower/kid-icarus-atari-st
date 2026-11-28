@@ -21,7 +21,7 @@ sys.path.insert(0, HERE)
 import nesrun  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
-ST_BITS = {"RIGHT": 0x01, "LEFT": 0x02, "DOWN": 0x04, "UP": 0x08, "B": 0x40, "A": 0x80}
+ST_BITS = {"RIGHT": 0x01, "LEFT": 0x02, "DOWN": 0x04, "UP": 0x08, "B": 0x40, "A": 0x80, "SELECT": 0x20, "START": 0x10}
 
 
 def parse(path):
@@ -71,7 +71,9 @@ def run_nes(rom, steps, frames, start=None, state=None):
     START_STATE = (list(nes.ram[0x7C0:0x7E0]) + [nes.ram[0x40], nes.ram[0xA6], nes.ram[0x728], nes.ram[0x14A]]
                    + list(nes.ram[0x7A0:0x7C0]) + [nes.ram[0x15]] + list(nes.ram[0x760:0x7A0]) + list(nes.ram[0x7F0:0x7F4]) + list(nes.ram[0x131:0x137]) + list(nes.ram[0x14E:0x152])
                    + list(nes.ram[0x13E:0x144]) + [nes.ram[0xA5], nes.ram[0x152], nes.ram[0xAA]]
-                   + [nes.ram[0x4E0], nes.ram[0x4E1], nes.ram[0x6F]])
+                   + [nes.ram[0x4E0], nes.ram[0x4E1], nes.ram[0x6F]]
+                   + [nes.ram[0x3C], nes.ram[0x156], nes.ram[0x13D], nes.ram[0x724], nes.ram[0x6B]]
+                   + list(nes.ram[0x4E2:0x4E7]) + [nes.ram[0x106], nes.ram[0x105]])
     out = []
     prev_rng = nes.ram[0x26]                    # a frame's logic uses $26 as the frame before left it
     cam0 = None

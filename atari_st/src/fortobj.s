@@ -27,6 +27,8 @@ fort_clear:
 3:      move.l  #0xFFFF0000,(%a0)+
         dbra    %d0,3b
         clr.w   V_JAR(%a5)
+        clr.w   V_MAPO(%a5)
+        clr.w   V_FPT(%a5)                      | ($0724)
         rts
 
 | $82C4: the room's enemies placed (the room's last step; the frame after fort_room)
@@ -94,7 +96,10 @@ fort_objs:
 1:      cmp.w   #-3,%d0
         beq     f_snakes                        | 0: $8316: the snakes, the centurions
         cmp.w   #2,%d0
-        beq     f_snakes                        | 5: $837F ($88C9 not done), the snakes
+        bne.s   2f
+        bsr     f_k5                            | 5: $837F: the swords ($88C9, fortmore.s), the snakes
+        bra     f_snakes
+2:
         cmp.w   #3,%d0
         beq.s   f_wiz                           | 6: $838A
         rts
@@ -563,7 +568,7 @@ draw_fort:
         bne     1b
         rts
 6:      moveq   #0,%d0                          | a wizard: three rows of 16 x 8 from line y - 16, in save
-        move.b  1(%a2),%d0                      | slots 12-14 and 30-32
+        move.b  1(%a2),%d0                      | slots 12-14 and 34-36
         mulu    #240,%d0
         add.l   #FORT_WIZ*160,%d0
         move.l  V_FPIC(%a5),%a0
@@ -573,7 +578,7 @@ draw_fort:
         moveq   #12,%d5
         tst.w   %d7
         beq.s   61f
-        moveq   #30,%d5
+        moveq   #34,%d5
 61:     moveq   #2,%d4
 62:     moveq   #0,%d0
         move.b  2(%a2),%d0
