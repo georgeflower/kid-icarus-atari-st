@@ -324,6 +324,7 @@ rec_clear:                                      | $EAF3
         clr.l   V_SCORE+2(%a5)                  | (score, skill)
         clr.b   V_GOT(%a5)
         clr.w   V_TORCH(%a5)                    | (and the pencil)
+        clr.b   V_HAVEMAP(%a5)                  | ($013D: a fortress's map)
         rts
 | $EAC1, at a stage's end
 rec_take:
@@ -376,7 +377,7 @@ rec_new:
 E_ROWS  = 25                                    | NES rows 3-27 in the window
 pw_entry:
         lea     V_PWC(%a5),%a0                  | $A171: all at 0 (the cursors, the repeat, the words)
-        moveq   #(V_SIZE-V_PWC)/2-1,%d0
+        moveq   #(V_TU-V_PWC)/2-1,%d0
 1:      clr.w   (%a0)+
         dbra    %d0,1b
         lea     stage_table(%pc),%a0            | the name table into stage_buf, which the stage fills again

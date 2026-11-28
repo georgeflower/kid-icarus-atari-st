@@ -254,12 +254,17 @@ shop_stock:
         moveq   #3,%d0
         and.b   V_RNG+1(%a5),%d0
         cmp.b   #2,%d0
-        bcs.s   1f
+        bcs.s   0f
         moveq   #2,%d0
+0:      cmp.w   #3,V_STAGE(%a5)                 | $8B86: a fortress's shop: 3 or 4
+        bne.s   1f
+        and.w   #1,%d0
+        addq.w  #3,%d0
 1:
 .ifdef CHAMKIND
         moveq   #CHAMKIND,%d0                   | check build: the kind the NES's state has
 .endif
+shop_kind:
         move.w  %d0,V_SHOPK(%a5)
         clr.b   V_H70(%a5)                      | $8ED6
         clr.b   V_H71(%a5)

@@ -1,0 +1,23 @@
+# the boss's room with 1 left of his health (--poke 6B=1): Pit's arrow ends him, he bursts, the treasure
+4 -
+2 B
+20 -
+2 B
+20 -
+60 RIGHT
+2 B
+30 RIGHT
+10 A+RIGHT
+40 RIGHT
+2 B
+20 -
+2 B
+30 RIGHT
+2 B
+20 LEFT
+2 B
+30 -
+10 A
+2 B
+40 RIGHT
+170 -

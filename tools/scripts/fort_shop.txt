@@ -1,0 +1,8 @@
+# the fortress's shop (build/f1_r04.pkl, --poke 14A=FF: 255 hearts): the welcome, a hammer bought, the
+# thanks, the new stock
+150 -
+80 RIGHT
+20 A+RIGHT
+50 RIGHT
+20 A
+440 -

@@ -225,7 +225,22 @@ V_FHUD          = 1372                  | 3 .w: the margin's status shown in the
 V_SLOFF         = 1378                  | .w  added to a save slot's address: the fortress's third buffer keeps
                                         |     its records (lines, address) 8 bytes into the first area's slots
 V_TXD3          = 1380                  | 96: what the fortress's third buffer shows of the text
-V_SIZE          = 1476
+V_CARR          = 1476                  | the boss room: the three centurions' arrows, as $0740-$074B
+V_BPIC          = 1488                  | .w  the boss's picture: 0-3 his poses, 4 the treasure, -1 none
+V_BPY           = 1490                  | .b  where it is shown: y,
+V_BPX           = 1491                  | .b  x
+V_BDP           = 1492                  | .w  his burst: rounds left ($0174)
+V_BDR           = 1494                  | 2 .w: its two radii, 8.8 ($0712/$0715, $0716/$0719 of his slot)
+V_BDM           = 1498                  | .b  the pieces out ($070E)
+V_BDPC          = 1500                  | 8 x 2: the pieces' y, x
+V_BDD           = 1516                  | 8 x 2: as they are shown
+V_CPIC          = 1532                  | 3 x 4: the centurions' pictures (14-17 flying, 1 struck, $FF none), y, x
+V_FBP           = 1544                  | 3 x 4: the fireballs shown (0, $FF none), y, x
+V_FSH           = 1556                  | .w  the fortress's shop: 0 the welcome ($3A's 5), 1 the shop (6)
+V_VISIT         = 1574                  | 8: the fortress's rooms come into with the pencil, a bit a room
+V_TV            = 1558                  | 16: the test build's own (test.s; in here, as code past 32 KB
+                                        |     cannot reach .data with a PC-relative operand)
+V_SIZE          = 1582
 SAVESIZE        = 2*SLOTS*SLOT                  | two areas: only two buffers have sprites at a time
 .ifdef TEST
 TESTSIZE        = TEST_FRAMES*74                | as REC in test.s
@@ -498,6 +513,7 @@ frame:
         bra     frame
 6:      tst.w   V_NEXT(%a5)                     | through the exit door: the score corridor, then the next
         beq.s   2f                              | stage (after 1-3, 1-1 again)
+stage_done:
 .ifndef TEST
         bsr     corridor
 .endif
@@ -549,6 +565,8 @@ frame_end:
         bne.s   1f
         move.l  #0x42030501,V_ITEMS(%a5)
         move.w  #0x0101,V_TORCH(%a5)
+        st      V_HAVEMAP(%a5)                  | (in a fortress: the map, some rooms marked)
+        move.l  #0x00183C08,V_VISIT+2(%a5)
         move.l  #0x02020200,V_WEAP(%a5)
         move.l  #0x01030200,V_WKIND(%a5)
         move.w  #2,V_STR(%a5)
@@ -1390,6 +1408,11 @@ draw_sprites:
         cmp.w   #0x60,V_FKIND(%a5)
         bcc.s   0f
         bsr     draw_swords
+0:      cmp.w   #3,V_STAGE(%a5)                 | (the boss's room: all of it behind him)
+        bne.s   0f
+        cmp.w   #0xF0,V_FKIND(%a5)
+        bcs.s   0f
+        bsr     draw_boss
 0:      bsr     draw_pit                        | first, so the time between taking him off and putting him
         moveq   #0,%d7                          | back is short (the beam may be on the screen): arrows 2, 3
         tst.w   V_HAM(%a5)                      | (the hammer in hand: no first arrow; fortmore.s draws it)
@@ -1435,6 +1458,8 @@ draw_sprites:
         cmp.w   #3,V_STAGE(%a5)
         bne.s   5f
         bsr     draw_fmore                      | the fortress: the map, the hammer
+        cmp.w   #0x16,V_FLAY(%a5)
+        beq     draw_shop                       | its shop: the keeper and the items (slots 4-7)
         bra     draw_fort                       | its enemies: slots 26-33
 5:      bsr     draw_flock                      | slots 18-25
         bra     draw_group2                     | slots 26-33
@@ -1869,6 +1894,7 @@ clear_hud:                                      | keeps d4-d7
         .include "fortress.s"
         .include "fortobj.s"
         .include "fortmore.s"
+        .include "fortboss.s"
         .include "lz.s"
 .ifdef TEST
         .include "test.s"

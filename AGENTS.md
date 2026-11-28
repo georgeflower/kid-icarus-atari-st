@@ -341,8 +341,9 @@ damage, a table), read it from the disassembly rather than guessing.
   left (`$9827`: y, x, state, x speed; from the top state 5 down to line `$28`, from the bottom state 6 up to
   `$AA`). Health is not cut by falling: the floor is solid. The fortress reads the pad before its logic: a
   state's first frame is the only one late. The bow's range is 16 there. The status words are name table 2,
-  rows 25-26 (`$91C0`). Not done: the fade, the shop, the boss and the centurions' part in his room, the
-  map's screen, pencil and torch.
+  rows 25-26 (`$91C0`). There is no fade to see between rooms: the going-out state runs `$E12F`, which
+  writes Pit's three colours in the palette copy (`$03A1-$03A3`), and the fortress's NMI puts them back
+  each frame (`$C3E0`); the picture just stands still for 47 frames.
   On the ST in `fortress.s`: `make_w1.py` packs the 35 blocks and each room's map of blocks (the map numbers
   come from `fort_mt`); a room is a stage of 15 rows with the camera at -2. 1-3's corridor leads there; `make
   START_STAGE=3` starts there (`START_ROOM=0x0B` in that room).
@@ -365,8 +366,12 @@ damage, a table), read it from the disassembly rather than guessing.
   `$1D`'s floor), `fort_up.txt` from `build/f1_r25.pkl` (up through `$25`'s top), `fort_fly.txt` from
   `build/f1_r1c.pkl`, `fort_shoot.txt` from `build/f1_r1d.pkl`, `fort_wiz.txt` and `fort_wiz2.txt` from
   `build/f1_r0b.pkl`, `fort_hosp.txt` (`f1_r16.pkl`), `fort_swords.txt` (`f1_r0a.pkl`), `fort_hammer.txt`
-  (`f1_r1d.pkl` with `--poke 14F=3,728=7F`), states by `tools/make_fort_states.py`; all match the NES frame
-  by frame, enemies included (`--no-enemies` leaves them out on both). `--avi FILE` records the ST's run: look at it after
+  (`f1_r1d.pkl` with `--poke 14F=3,728=7F`), `fort_boss.txt`, `fort_boss2.txt` (`--poke 156=3,6B=12`: three
+  centurions) and `fort_boss_end.txt` (`--poke 6B=1`: his end) from `f1_r37.pkl`, `fort_shop.txt`
+  (`f1_r04.pkl`, `--poke 14A=FF`), states by `tools/make_fort_states.py`; all match the NES frame
+  by frame, enemies included (`--no-enemies` leaves them out on both). In the boss's room the test also
+  compares the second fireball, the boss's whole slot, his health, the burst's round, radius and pieces
+  out, and the centurions' arrows; in a shop the ST takes the kind (`$04EB`) and `$3A` from the state. `--avi FILE` records the ST's run: look at it after
   anything that draws (the comparison does not see the picture).
 - **The fortress's enemies** (bank 5 `$82C4` places them when a room is built, `$82EC` runs them after Pit and
   the arrows, but not on the frame Pit leaves, `$931F`): the room's byte at `$712F` gives the kind in the high
@@ -425,11 +430,63 @@ damage, a table), read it from the disassembly rather than guessing.
   the slot: a puff for 24 frames (`$4B`, `$5A`, `$4A`), then the centurion flies up and away by `$DBF8`
   (target `$A7`/`$A8`, poses `$64-$67`), gone above line 4. On the ST in `fortmore.s`.
 - **The map** (`$89CE`, slot `$50`): in room `$71BB` & `$3F` at place `$71BC` (room `$1D`, (160, 208)), pose
-  `$63`, until Pit touches it: `$013D` = 1 and `$71BB` = `$FF`. Its screen is not done.
+  `$63`, until Pit touches it: `$013D` = 1 and `$71BB` = `$FF`. **On the pause screen** the map is name
+  table rows 4-11, columns 20-27: bank 5 `$9274` fills it with tile `$7A` when the fortress begins, and at
+  each room built `$9239` writes tile `$13` at the room's place if Pit has the pencil; its palette (1) is
+  black until the map is had (`$E240`: `$0395-$0397`), then `$2A $17 $07`. With the torch a sprite (tile
+  `$0A`, palette 1) at x `$A0` + 8 * column, y `$1F` + 8 * row marks Pit's room on frames with bit 3 clear
+  (`$E29E`), map or no map. `$013A-$013D` (torch, pencil, map) are cleared with the score at a stage's end
+  and at death (`$EAF3`). On the ST `V_VISIT` (a bit a room), `p_map` and `p_torch` in `pause.s`; `make
+  PAUSESHOT=1 START_STAGE=3` shows it with rooms marked.
+- **The fortress's shop** (layout `$16`: rooms `$04`, `$1F`; `$9339` calls bank 6 `$8B92`, then state 6
+  `$9369`): the stages' shop with Pit free to move. Every room's state 4 (`$92EF`) picks a shop's kind
+  (`$8B5D`: in a fortress 3 or 4, `$8B86`), items and prices; the NMI writes the prices on name table 2's row
+  14 (`$8F4A`). State 5: the welcome (text 5) with the items shown, and they can be bought already
+  (`$8CEB`); the words done: state 6: haggling (`$8C5E`), the keeper and the items while `$0724` is 0, the
+  prices; an item gone: `$0724` = `$80`, then every 4 frames a step (`$93A5`): "THANK-YOU VERY MUCH." at
+  `$90`, the words gone at `$D0`, at `$F8` a new stock and state 5 again. Nothing of it runs while Pit
+  climbs in or out (`$0721` & 4), and `$0724` is also his climbing counter. On the ST `f_shop` in
+  `fortmore.s` with `shop.s`'s routines (`V_FPT` lent to them as `V_RTIME`), drawn by `draw_shop`.
+- **The boss, Twinbellows** (kind `$F`: room `$37`; `$830D` runs the centurions `$9707`, their arrows
+  `$9964`, then `$7003` = `jmp $A801`: the boss `$A812` once and his fireballs `$AA83` **twice** a frame).
+  His slot is `$B8` (y, flags, target, x, x speed, y speed, timer `$07BE`). States (flags & 7): 0 placed
+  at (168, 208), x speed `$FF`; 1 a frame; 2: with the timer 0 `$A935` (at x `$D8` or more back to state 1
+  at x `$D0`; level with Pit's x, or right of him and under x `$20`: state 3; else the wanted x speed,
+  `$20` or `$D0`, is taken only when the frame counter is 0) and `$A972` (on the floor, y `$A0` or more: a
+  leap, timer `$80`, when the frame counter & `$7F` is 0 and bit 6 of `$26` clear; higher: above Pit he
+  steps off, timer 1, else when (slot + frame counter) & `$3F` is 0 a leap of (`$26` & `$3F`) + `$A0`); the
+  timer from `$80` up: +2 a frame, y speed its high nibble, at `$F8` it becomes 8; from 1 up: he falls
+  (+2 to `$78`) until he is on a block's top line with a block under him (`$D2BF`, `$04D3`/`$04D4`).
+  3: x speed `$40` until x `$D0`, then state 2 with `$D0`. Each frame (`$A85B`): an arrow's hit (`$D9C8`:
+  Pit's two, slots `$40` and `$44` (the first two centurions' arrows), or the hammer) takes `$AB31`
+  (strength + 1 for Pit's own arrows, else 5) from `boss_health`, removes the arrow and lifts him 16
+  lines, with no move or picture that frame; else `$97F7` (a centurion within 12 lines and 8 pixels is
+  struck), touching Pit (damage `$7253`: the tables' 17th entry), the move, and the picture (`$A9A6`: 11
+  sprites from `$A9D3`, four poses: legs by frame counter bit 5, bit 4 in state 3; facing right when the x
+  speed is not negative). **His end**: health 0 or below: state 4, 8000 points to score and skill, his
+  sprites hidden; the killing arrow flies on (the routine has used the Y register: `$F8` goes to `$07FF`).
+  The burst (`$9A86`, rounds left in `$0174` = 5): eight pieces (tile `$3B`, palette 1) fly from his place,
+  the straight ones by a radius growing `$03DB` a frame, the slanting ones by one growing `$02BC`; a round
+  ends when the first radius reaches `$20`, `$20`, `$40`, `$40`, `$FF` (`$9BA2`) or all pieces have left
+  the byte's range (9, 9, 17, 17 and 57 frames). Then state 5: the treasure (pose `$68`: tiles `$38`,
+  `$39`) lies there for 256 frames; then `treasures` (`$0153`) = 1 and the stage's exit (`$CAC8` with door
+  `$29`: the score corridor). **Fireballs**: slots `$A0`, `$A8`, `$B0` with y speeds `$A0`, `$B0`, 0: each
+  starts when slot + frame counter is 0 (and the boss alive) at his x, 4 lines above him (12 when bit 6 of
+  `$26` is clear), x speed `$A0` or `$50` by his; gone at y `$F0`, x `$F8`, on a centurion or on Pit (damage
+  `$7243[1]`); tiles `$3B`/`$3A` by frame counter bit 2. **Centurions** (`$96A0`): while none is in the
+  room and `centurions` is not 0, up to three come in (slots `$70`, `$80`, `$90`: y 0, Pit's x), each
+  counted off; each keeps a place beside and above Pit (`$9762`, `$97AA`: tables `$9793`-`$9799`, `$97D6`,
+  `$97D9`) with `$DBF8`; struck (flags `$81`) it falls 2 lines a frame, upside down in palette 3, and is
+  gone at `$F8`. When B is pressed each shoots from where it is, the way Pit faces (`$9982`: range
+  `$80`), if its arrow (slots `$40`, `$44`, `$48`) is not flying; the third's never hits (`$D9C8` does not
+  test `$48`). On the ST in `fortboss.s` (pictures: the boss as three 16-wide columns of 24 lines, drawn
+  before Pit); `make START_STAGE=3 START_ROOM=0x37 BOSSHP=1` is a check build with three centurions.
+  After the fortress the ST goes back to 1-1 (World 2 is not there yet).
 - **The fortress's status row** (`$8FF6`, name table 2 row 26, not while text runs): the hammers from
   column 3 (blank unless the hammer is in hand), the centurions from column 6, the boss's health from column
   27, each with its leading zeros blank; sprites: the arrow or the hammer at (24, 195) (`$90CA`), a
   centurion at (46, 192) (`$92AC`). `boss_health` (`$6B`) is 100 from the fortress's start (`$9142`).
+  The ST's font is drawn over what is there, so `f_strow` blackens a number's places first (`f_wipe`).
 - Worlds 1 and 3 scroll up; World 2 scrolls sideways; fortresses are flip-screen mazes; the sky world
   ends in a sideways shooter. In the vertical stages the screen wraps left to right.
 
@@ -509,6 +566,9 @@ damage, a table), read it from the disassembly rather than guessing.
   ANDs and ORs of planes 0 and 1); the program is about 101 KB (it starts on EmuTOS 512k). Generated code goes into its own included file:
   a `.text` inside `w1.s` puts the listing out of step with the symbols and `check_reach.py` then reports
   false branches. After a failed link, delete `build/icarus.elf` (make would take the old one). Save-slot addresses pass 32 KB, so they are added as longs.
+- `.data` (the variables) comes first in the program, so only the first 32 KB of code reach it with a
+  PC-relative operand; the code is past that now. Later code uses `(%a5)`: the test build's own variables
+  moved into `vars` (`V_TV`) for that. The link fails with "relocation truncated ... against `.data'".
 - Far data: `w1.s` is `.rodata`, after all the code, and a PC-relative operand reaches 32 KB; tables used by
   code far from the start go through `stage_table` (`lea stage_table(%pc),%a0` then `add.l #x-stage_table,%a0`),
   as the font, Pit's frames, the arrows, flames and crystals, the pause, entry, title and fortress data do. The link fails with "relocation truncated" when one
@@ -561,7 +621,9 @@ atari_st/src/pause.s     the pause screen: numbers, bars, the items' pictures
 atari_st/src/title.s     the title
 atari_st/src/fortress.s  World 1's fortress: its rooms, Pit going from room to room
 atari_st/src/fortobj.s   the fortress's enemies: flyers, walkers, snakes, the eggplant wizards; Pit as an eggplant
-atari_st/src/fortmore.s  the hospital, kind 5's swords, the hammer, statues and centurions, the map, the status row
+atari_st/src/fortmore.s  the hospital, the shop, kind 5's swords, the hammer, statues and centurions, the map,
+                         the status row
+atari_st/src/fortboss.s  the boss's room: Twinbellows, his fireballs and burst, the centurions and their arrows
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)
 atari_st/tools/          make_prg.py, make_disk.py, lzpack.py, check_reach.py (from the Zelda port)

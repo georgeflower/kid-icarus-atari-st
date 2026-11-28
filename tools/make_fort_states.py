@@ -2,7 +2,8 @@
 """NES states in World 1's fortress for tools/pit_test.py, from build/f1_start.pkl (made by make_w1.py):
   build/f1_r1c.pkl   room $1C (its flyers), Pit just in through the left door
   build/f1_r0b.pkl   room $0B (the eggplant wizards), Pit just in through the left door; likewise
-  build/f1_r16.pkl   the hospital (Pit an eggplant), build/f1_r0a.pkl (the swords), build/f1_r37.pkl (the boss)
+  build/f1_r16.pkl   the hospital (Pit an eggplant), build/f1_r0a.pkl (the swords), build/f1_r37.pkl (the boss),
+                     build/f1_r04.pkl (a shop)
   build/f1_r1d.pkl   room $1D, Pit standing on its floor (through $1B and $1C)
   build/f1_r25.pkl   room $25, Pit on the platform under the opening in its top (down through $1D's floor)
 
@@ -38,7 +39,8 @@ def main():
     for name, room, pokes, settle in (("f1_r0b", 0x0B, (), 8),       # the wizards
                                       ("f1_r16", 0x16, ((0x6F, 1),), 40),      # the hospital, as an eggplant
                                       ("f1_r0a", 0x0A, (), 8),       # kind 5: the swords
-                                      ("f1_r37", 0x37, (), 8)):      # the boss
+                                      ("f1_r37", 0x37, (), 8),       # the boss
+                                      ("f1_r04", 0x04, (), 8)):      # a shop
         w = pickle.load(open(os.path.join(ROOT, "build", "f1_start.pkl"), "rb"))
         run(w, [(130, "RIGHT"), (1, "-"), (30, "A+RIGHT")])     # the room number poked while Pit goes
         w.pad = nesrun.parse_buttons("RIGHT")                   # through the first room's door

@@ -9,8 +9,8 @@
 |         they walk along ledges and turn at walls and edges ($8669), poses 0-3 and 6-9
 |   0, 3, 4, 5, 6: the snakes from the jars ($831C)
 |   6: the two eggplant wizards ($874E) and their eggplants ($87C4), which make Pit an eggplant
-| Not done yet: 5 ($88C9), the centurions ($94AB), the map ($89CE), $F the boss. A room's build clears the
-| slots ($EF02).
+|   5: the swords, the hammer, the statues, the map: fortmore.s; $F the boss: fortboss.s
+| A room's build clears the slots ($EF02).
 
 | $EF02 (a room built): the slots cleared, $F8 in every fourth byte; every sprite hidden ($E293)
 fort_clear:
@@ -29,7 +29,9 @@ fort_clear:
         clr.w   V_JAR(%a5)
         clr.w   V_MAPO(%a5)
         clr.w   V_FPT(%a5)                      | ($0724)
-        rts
+        clr.w   V_FSH(%a5)
+        move.l  #-1,V_SPIC(%a5)                 | (no shop's pictures)
+        bra     boss_clear
 
 | $82C4: the room's enemies placed (the room's last step; the frame after fort_room)
 fort_place:
@@ -527,7 +529,11 @@ draw_fort:
         bne.s   11f
         move.b  8+E_Y(%a4),%d3
         bra.s   12f
-11:     cmp.b   #0xFE,(%a2)
+11:     cmp.b   #0xFB,(%a2)                     | ($FB: as $FE, a line higher)
+        bne.s   13f
+        subq.w  #1,%d3
+        bra.s   12f
+13:     cmp.b   #0xFE,(%a2)
         bne.s   2f
 12:     moveq   #0,%d0
         move.b  1(%a2),%d0

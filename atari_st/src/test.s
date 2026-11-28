@@ -7,7 +7,7 @@ T_FRAME = 8
 T_PREV  = 10
 
 test_pad:
-        lea     test_vars(%pc),%a4
+        lea     V_TV(%a5),%a4
         tst.w   T_LEFT(%a4)
         bne.s   1f
         move.l  T_PTR(%a4),%a0
@@ -31,7 +31,7 @@ test_pad:
 
 | the NES's random byte $26 each frame (test_rng in test_input.s)
 test_random:
-        lea     test_vars(%pc),%a4
+        lea     V_TV(%a5),%a4
         move.w  T_FRAME(%a4),%d0
         cmp.w   #TEST_FRAMES,%d0
         bcc.s   9f
@@ -101,6 +101,22 @@ test_init:
         move.b  (%a0)+,V_TXM+1(%a5)
         move.b  (%a0)+,V_TXA(%a5)
         move.b  (%a0)+,V_TXA+1(%a5)
+        moveq   #0,%d0                          | the fortress's shop: its kind ($04EB) and state ($3A)
+        move.b  (%a0)+,%d0
+        moveq   #15,%d1
+        and.b   (%a0)+,%d1
+        cmp.w   #3,V_STAGE(%a5)
+        bne.s   41f
+        cmp.w   #0x16,V_FLAY(%a5)
+        bne.s   41f
+        cmp.b   #6,%d1
+        seq     %d1
+        and.w   #1,%d1
+        move.w  %d1,V_FSH(%a5)
+        move.l  %a0,-(%sp)
+        bsr     shop_kind
+        move.l  (%sp)+,%a0
+41:
         cmp.w   #3,V_STAGE(%a5)                 | the fortress: $0760-$07DF are its eight slots
         bne.s   6f
         lea     V_LAIR(%a5),%a1
@@ -120,7 +136,7 @@ test_init:
         clr.b   (%a0)+
         dbra    %d0,5b
 6:
-        lea     test_vars(%pc),%a4
+        lea     V_TV(%a5),%a4
         lea     stage_table(%pc),%a0             | (far)
         add.l   #test_input-stage_table,%a0
         move.l  %a0,T_PTR(%a4)
@@ -131,7 +147,7 @@ test_init:
 
 | Z clear when the script has ended
 test_log:
-        lea     test_vars(%pc),%a4
+        lea     V_TV(%a5),%a4
         move.l  V_TESTP(%a5),%a0
         move.w  T_FRAME(%a4),%d0
         cmp.w   #TEST_FRAMES,%d0
@@ -158,10 +174,21 @@ test_log:
         move.b  V_INV+1(%a5),(%a0)+
         move.w  V_HEARTS(%a5),(%a0)+
         lea     V_FLK(%a5),%a1                  | the flock: y, flags, target, x
-        moveq   #3,%d1
+        cmp.w   #3,V_STAGE(%a5)                 | (the fortress: the second fireball, the boss, his burst)
+        bne.s   21f
+        move.l  V_LAIR+0x48(%a5),(%a0)+
+        move.l  V_LAIR+0x58(%a5),(%a0)+
+        move.l  V_LAIR+0x5C(%a5),(%a0)+
+        move.b  V_BDP+1(%a5),(%a0)+
+        move.b  V_BOSSHP+1(%a5),(%a0)+
+        move.b  V_BDR(%a5),(%a0)+
+        move.b  V_BDM(%a5),(%a0)+
+        bra.s   22f
+21:     moveq   #3,%d1
 2:      move.l  (%a1),(%a0)+
         addq.w  #8,%a1
         dbra    %d1,2b
+22:
         lea     V_G2(%a5),%a1                   | the second group: y, flags, target, x
         cmp.w   #3,V_STAGE(%a5)                 | (the fortress: its slots 0-3)
         bne.s   31f
@@ -174,10 +201,20 @@ test_log:
         moveq   #5,%d1
 4:      move.b  (%a1)+,(%a0)+
         dbra    %d1,4b
-        move.l  V_FLM(%a5),(%a0)+               | the fire arrows' flames
+        cmp.w   #3,V_STAGE(%a5)                 | (the boss's room: the centurions' arrows, $0740-$074B)
+        bne.s   41f
+        cmp.w   #0xF0,V_FKIND(%a5)
+        bcs.s   41f
+        move.l  V_CARR(%a5),(%a0)+
+        move.l  V_CARR+4(%a5),(%a0)+
+        move.l  V_CARR+8(%a5),(%a0)+
+        move.l  #0xF8000000,(%a0)+
+        bra.s   42f
+41:     move.l  V_FLM(%a5),(%a0)+               | the fire arrows' flames
         move.l  V_FLM+4(%a5),(%a0)+
         move.l  V_CRY(%a5),(%a0)+               | the crystals
         move.l  V_CRY+4(%a5),(%a0)+
+42:
         addq.w  #1,T_FRAME(%a4)
         moveq   #0,%d0
         rts
@@ -193,7 +230,7 @@ test_write:
         move.w  %d0,%d7
         bmi.s   9f
         move.l  V_TESTP(%a5),-(%sp)
-        lea     test_vars(%pc),%a4
+        lea     V_TV(%a5),%a4
         move.w  T_FRAME(%a4),%d0
         ext.l   %d0
         mulu    #REC,%d0
@@ -231,7 +268,7 @@ prof_name:
         .asciz  "C:\\PROF.BIN"
         .even
 prof_mark:                                      | d1 = 0 at the start, 2 after the logic, 4 after the drawing
-        lea     test_vars(%pc),%a4
+        lea     V_TV(%a5),%a4
         move.w  T_FRAME(%a4),%d0
         cmp.w   #TEST_FRAMES,%d0
         bcc.s   9f
@@ -254,6 +291,4 @@ test_name:
         .asciz  "C:\\PITLOG.BIN"
         .even
 
-        .data
-test_vars:      .space  16
-        .text
+

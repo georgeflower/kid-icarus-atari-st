@@ -1,13 +1,15 @@
 | The fortress's other things (bank 5): the hospital, kind 5's swords, the hammer and the statues, what
 | comes out of a statue (a centurion among them), the map, and the status row's numbers and icons.
 
-| $931C: what a room runs after Pit and his arrows: the hospital (layout $15), the shop ($16, not done),
+| $931C: what a room runs after Pit and his arrows: the hospital (layout $15), the shop ($16),
 | else the map ($89CE), the room's enemies ($82EC) and the statue's thing ($94AB; not in kinds 1 and 2)
 fort_things:
         cmp.w   #0x15,V_FLAY(%a5)
         beq     f_hosp
         cmp.w   #0x16,V_FLAY(%a5)
-        beq.s   9f
+        beq     f_shop
+        cmp.w   #0xF0,V_FKIND(%a5)              | $830D: the boss's room
+        bcc     f_bossroom
         bsr     f_map
         bsr     fort_objs
         move.w  V_FKIND(%a5),%d0
@@ -39,6 +41,71 @@ f_hosp:
         bmi.s   9f
         clr.w   V_EGG(%a5)
 9:      rts
+
+| ---- the fortress's shop (layout $16: $9339 and bank 6 $8B92, then $9369) --------------------------
+| The stages' shop (shop.s) with Pit free to move: the welcome with the three items shown (V_FSH 0, the
+| NES's state 5), then the shop (1, state 6): haggling ($8C5E), the keeper, the items ($8CEB: touching one
+| buys it), the prices; after a sale every 4 frames a step ($93A5): "THANK-YOU VERY MUCH." at $90, the
+| words gone at $D0, a new stock at $F8 and the welcome again. Its kind (3 or 4), items and prices are
+| picked when Pit comes in ($92EF: shop_stock in fort_frame). $0724 is the shop's counter and Pit's when
+| he climbs, as on the NES: V_FPT, lent to shop.s's routines as V_RTIME.
+f_shop:
+        move.w  V_FPT(%a5),V_RTIME(%a5)
+        bsr     shop_price_text                 | ($8F4A, the NMI)
+        tst.w   V_FSH(%a5)
+        bne.s   3f
+        tst.w   V_RTIME(%a5)                    | $8B9D
+        bne.s   1f
+        move.w  #1,V_RTIME(%a5)
+        move.w  #5,V_TXS(%a5)
+        bsr     place_items                     | $8CBF
+        bra.s   8f
+1:      tst.w   V_TXS(%a5)
+        bne.s   2f
+        move.w  #1,V_FSH(%a5)
+        clr.w   V_RTIME(%a5)
+        bra.s   8f
+2:      bsr     items                           | $8CEB
+8:      bsr     keeper                          | $8BC6
+9:      move.w  V_RTIME(%a5),V_FPT(%a5)
+        rts
+3:      btst    #2,V_FPST+1(%a5)                | $936C: not while Pit climbs
+        bne.s   9b
+        tst.b   V_RTIME+1(%a5)
+        bmi.s   6f
+        bsr     haggle                          | $8C5E
+        tst.w   V_RTIME(%a5)
+        bne.s   4f
+        bsr     keeper
+        bsr     items
+        bsr     items_left
+        bpl.s   5f
+4:      bsr     haggle_index                    | $8C47: $8F7E, $8FAE
+        bsr     shop_prices
+        bra.s   9b
+5:      move.w  #0x80,V_RTIME(%a5)              | $93E7: sold
+        move.w  #0xFF,V_TXS(%a5)
+        bra.s   9b
+6:      moveq   #3,%d0                          | $93A5
+        and.w   V_FC(%a5),%d0
+        bne.s   9b
+        addq.b  #1,V_RTIME+1(%a5)
+        move.b  V_RTIME+1(%a5),%d0
+        cmp.b   #0xF8,%d0
+        bcc.s   7f
+        cmp.b   #0xD0,%d0
+        bne.s   61f
+        move.w  #0xFF,V_TXS(%a5)
+        bra.s   9b
+61:     cmp.b   #0x90,%d0
+        bne.s   9b
+        move.w  #8,V_TXS(%a5)
+        bra.s   9b
+7:      clr.w   V_RTIME(%a5)                    | $9386: the shop again
+        clr.w   V_R726(%a5)
+        clr.w   V_FSH(%a5)
+        bsr     shop_stock                      | ($8B5D)
+        bra     9b
 
 | the words' places that differ from what buffer V_K shows, into it and into the clean copy (fort_show)
 fort_text:
@@ -492,7 +559,10 @@ f_cent:
         bcc.s   2f
         moveq   #15,%d1                         | $4A
 2:      move.b  #0xFE,(%a3)
-        move.b  %d1,1(%a3)
+        tst.b   %d1                             | (a pose of $C4CD is a line higher than the puff: $FB)
+        bpl.s   21f
+        move.b  #0xFB,(%a3)
+21:     move.b  %d1,1(%a3)
         move.b  E_X(%a2),%d0
         subq.b  #4,%d0
         move.b  %d0,2(%a3)
@@ -658,6 +728,8 @@ f_strow:
         bsr     f_two
 1:      moveq   #26,%d0
         moveq   #3,%d1
+        moveq   #1,%d2
+        bsr     f_wipe
         bsr     pw_text
         lea     V_FSTT(%a5),%a2                 | the centurions
         move.l  4(%sp),%d0
@@ -666,6 +738,8 @@ f_strow:
         st      2(%a2)
         moveq   #26,%d0
         moveq   #6,%d1
+        moveq   #1,%d2
+        bsr     f_wipe
         bsr     pw_text
         lea     V_FSTT(%a5),%a2                 | the boss's health: three places
         move.l  4(%sp),%d0
@@ -677,7 +751,7 @@ f_strow:
         move.b  #0x12,-1(%a2)
 2:      move.w  %d0,%d1
         swap    %d0
-        bsr.s   f_two
+        bsr     f_two
         tst.b   %d1                             | (a 0 after hundreds is shown)
         beq.s   3f
         cmp.b   #0x12,(%a2)
@@ -687,6 +761,8 @@ f_strow:
         lea     V_FSTT(%a5),%a2
         moveq   #26,%d0
         moveq   #27,%d1
+        moveq   #2,%d2
+        bsr     f_wipe
         bsr     pw_text
         move.l  (%sp)+,V_WIN(%a5)
         move.l  (%sp)+,%d7
@@ -706,6 +782,32 @@ f_strow:
         addq.w  #8,%a0
         lea     LINE(%a1),%a1
         dbra    %d0,5b
+        rts
+| d2 + 1 places from NES row d0, column d1 made black in V_WIN (the font is drawn over what is there)
+f_wipe: movem.l %d0-%d3/%a0,-(%sp)
+1:      move.w  %d0,%d3
+        lsl.w   #3,%d3
+        sub.w   #VIEW_TOP,%d3
+        mulu    #LINE,%d3
+        move.l  V_WIN(%a5),%a0
+        add.l   %d3,%a0
+        move.w  %d1,%d3
+        lsr.w   #1,%d3
+        lsl.w   #3,%d3
+        lea     PF(%a0,%d3.w),%a0
+        btst    #0,%d1
+        beq.s   2f
+        addq.w  #1,%a0
+2:      moveq   #7,%d3
+3:      clr.b   (%a0)
+        clr.b   2(%a0)
+        clr.b   4(%a0)
+        clr.b   6(%a0)
+        lea     LINE(%a0),%a0
+        dbra    %d3,3b
+        addq.w  #1,%d1
+        dbra    %d2,1b
+        movem.l (%sp)+,%d0-%d3/%a0
         rts
 | d0.b as two places at (a2): the tens blank when 0
 f_two:

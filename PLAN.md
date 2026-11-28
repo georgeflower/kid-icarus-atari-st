@@ -100,8 +100,13 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   (`fort_hosp`, `fort_swords`, `fort_hammer`).
 - Done: three buffers in turn in the fortress: a room too full for one VBL now loses a frame in ten
   instead of every second one.
-- Next in the fortress: Twinbellows and the centurions' part in his room, the shop (`$04`, `$1F`), the
-  map's screen with pencil and torch, the fade between rooms. Then `$27` (not in World 1).
+- Done: Twinbellows: his walk, leaps and runs, the three fireballs, the centurions who fly beside Pit
+  and shoot with him, his burst, the treasure and the way out through the score corridor (to 1-1 again
+  until World 2 is there). `fort_boss`, `fort_boss2` and `fort_boss_end` match the NES frame by frame.
+- Done: the fortress's shop (`fort_shop` matches), and on the pause screen the fortress's map, the rooms
+  the pencil marks and the torch's blinking mark. The fade between rooms turned out not to show on the
+  NES either.
+- World 1 is complete but for sound. Next: `$27` (not in World 1), sound, World 2 (sideways scrolling).
 - Speed: the stages could put sprites back from a clean copy too when the camera stands still (needs a
   fifth buffer or a smaller one: no memory for it now). The chambers flip buffers without waiting after a
   late frame (as the fortress did at first): check for flicker there.

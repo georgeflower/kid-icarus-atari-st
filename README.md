@@ -9,12 +9,14 @@ You need your own ROM: put it in `ext/KidIcarus.nes`. Nothing from the ROM is in
 
 Stages 1-1 to 1-3: the scrolling, Pit's movement and shooting, World 1's enemies (snakes, jumpers, flyers, crawlers, hoppers, pop-ups) and moving platforms, the exit from one stage to the next through the score corridor, and the chamber doors (the treasure chamber, the enemies' chamber, the shop, the black market, the training room and the god's chamber all work), the feather that saves Pit from a fall, the pause screen with Pit's items, passwords both ways and the title. After 1-3 comes the fortress (1-4): its rooms and the ways between them
 are in, with its enemies (flyers, walkers, the snakes from the jars, the swords, the eggplant wizards, who
-do turn Pit into an eggplant), the hospital that cures him, and the hammer (Return) that breaks the statues
-and frees the centurions; the boss and the shop not yet. What is left is in [PLAN.md](PLAN.md).
+do turn Pit into an eggplant), the hospital that cures him, the shop, the hammer (Return) that breaks the
+statues and frees the centurions, the map with pencil and torch on the pause screen, and Twinbellows at
+the end with the centurions fighting beside Pit. After him the game starts again at 1-1: World 2 is next. What is left is in [PLAN.md](PLAN.md).
 
 Controls: joystick or cursor keys. Up jumps (hold it for a higher jump), fire shoots, down ducks or drops
 through a platform. To shoot upwards, hold fire and push up; while up stays pushed, every press of fire
 shoots up. Space or Alt work as fire. In a shop, jump into an item to buy it; H haggles (once a visit).
+In the fortress Return takes the hammer in hand or puts it away.
 Esc or Tab shows the pause screen with what Pit has; Q there goes back to the desktop. When Pit dies the
 game shows his password; CONTINUE on the menu takes one in (fire types a character, Backspace goes back,
 Return checks it). Needs about 380 KB free (a 512 KB machine).

@@ -92,6 +92,8 @@ pause:
         moveq   #PZ_STAGE,%d6
         bsr     p_num
         bsr     p_sprites
+        bsr     p_map
+        moveq   #0,%d7                          | (the torch's mark: its frames)
 
         move.l  V_WIN(%a5),%a0
         bsr     set_base
@@ -99,6 +101,7 @@ pause:
         add.l   #pause_pal-stage_table,%a0
         bsr     set_colours
 6:      bsr     wait_vbl                        | wait for Esc/Tab let go and pressed again, or Q
+        bsr     p_torch
         lea     V_KEYS(%a5),%a0
         tst.b   0x10(%a0)
         bne.s   8f
@@ -124,6 +127,79 @@ pause:
         rts
 8:      moveq   #1,%d0
         rts
+
+| A fortress's map (name table rows 4-11, columns 20-27; $9274 fills it with tile $7A when the fortress
+| begins): shown once the map is had ($E240: black until then); the rooms come in while Pit has the pencil
+| are marked ($9239: tile $13).
+p_map:  cmp.w   #3,V_STAGE(%a5)
+        bne.s   9f
+        tst.b   V_HAVEMAP(%a5)
+        beq.s   9f
+        moveq   #0,%d5
+1:      bsr.s   p_room
+        addq.w  #1,%d5
+        cmp.w   #64,%d5
+        bne.s   1b
+9:      rts
+| room d5's place on the map drawn (keeps d5, d7)
+p_room: lea     stage_table(%pc),%a0            | (far)
+        add.l   #pause_mapt-stage_table,%a0
+        move.w  %d5,%d1
+        lsr.w   #3,%d1
+        moveq   #7,%d2
+        and.w   %d5,%d2
+        lea     V_VISIT(%a5),%a1
+        btst    %d2,0(%a1,%d1.w)
+        beq.s   1f
+        addq.w  #1,%a0
+1:      moveq   #0,%d0
+        move.b  (%a0),%d0
+        addq.w  #2,%d1                          | (NES row 4 is the window's row 2)
+        add.w   #20,%d2
+        bra     p_tile
+| $E29E: with the torch, a mark on Pit's room, 8 frames in every 16 (d7 counts the frames)
+p_torch:
+        cmp.w   #3,V_STAGE(%a5)
+        bne.s   9f
+        tst.b   V_TORCH(%a5)
+        beq.s   9f
+        moveq   #7,%d0
+        and.w   %d7,%d0
+        bne.s   8f
+        moveq   #0x3F,%d5
+        and.w   V_ROOM(%a5),%d5
+        btst    #3,%d7
+        bne.s   2f
+        moveq   #7,%d0                          | shown: sprite tile $0A at x $A0 + 8 * column, y $1F + 8 * row
+        and.w   %d5,%d0
+        lsl.w   #3,%d0
+        add.w   #0xA0,%d0
+        move.w  %d5,%d3
+        and.w   #0x38,%d3
+        add.w   #0x1F,%d3
+        moveq   #22,%d1
+        moveq   #8,%d6
+        move.w  %d7,-(%sp)
+        bsr     p_pic
+        move.w  (%sp)+,%d7
+        bra.s   8f
+2:      tst.b   V_HAVEMAP(%a5)                  | away: the room's place again, or black
+        beq.s   3f
+        bsr.s   p_room
+        bra.s   8f
+3:      move.w  %d5,%d1
+        lsr.w   #3,%d1
+        addq.w  #4,%d1
+        moveq   #7,%d2
+        and.w   %d5,%d2
+        add.w   #20,%d2
+        moveq   #10,%d0
+        moveq   #PZ_TOTAL,%d6
+        move.w  %d7,-(%sp)
+        bsr     p_digit
+        move.w  (%sp)+,%d7
+8:      addq.w  #1,%d7
+9:      rts
 
 p_count:
         moveq   #24,%d1

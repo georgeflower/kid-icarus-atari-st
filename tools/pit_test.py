@@ -46,12 +46,13 @@ def nes_state(rom, path=None):
 
 def run_nes(rom, steps, frames, start=None, state=None):
     global CAM_SHIFT, STAGE
-    global ROOM
+    global ROOM, BOSS
     if state:                                   # how far up its stage the state's camera is, in lines
         n1 = nes_state(rom, state)
         STAGE = n1.ram[0x130]
         if n1.ram[0xA0] == 3:                   # the fortress (1-4): its room, no camera
             STAGE, ROOM = 3, n1.ram[0x46]
+            BOSS = n1.wram[0x112F + (ROOM & 0x3F)] >= 0xF0
         else:
             n0 = nes_state(rom, os.path.join(ROOT, "build", "w1_%d.pkl" % (STAGE + 1)))
             CAM_SHIFT = (n0.ram[0x1A] * 240 + n0.ram[0xFD]) - (n1.ram[0x1A] * 240 + n1.ram[0xFD])
@@ -73,7 +74,8 @@ def run_nes(rom, steps, frames, start=None, state=None):
                    + list(nes.ram[0x13E:0x144]) + [nes.ram[0xA5], nes.ram[0x152], nes.ram[0xAA]]
                    + [nes.ram[0x4E0], nes.ram[0x4E1], nes.ram[0x6F]]
                    + [nes.ram[0x3C], nes.ram[0x156], nes.ram[0x13D], nes.ram[0x724], nes.ram[0x6B]]
-                   + list(nes.ram[0x4E2:0x4E7]) + [nes.ram[0x106], nes.ram[0x105]])
+                   + list(nes.ram[0x4E2:0x4E7]) + [nes.ram[0x106], nes.ram[0x105]]
+                   + [nes.ram[0x4EB], nes.ram[0x3A]])
     out = []
     prev_rng = nes.ram[0x26]                    # a frame's logic uses $26 as the frame before left it
     cam0 = None
@@ -98,6 +100,10 @@ def run_nes(rom, steps, frames, start=None, state=None):
                 en = tuple(nes.ram[0x7A0 + 16 * k + i] for k in range(4) for i in range(4))
             extra = (nes.ram[0xA6], nes.ram[0x728], nes.ram[0x14A] | nes.ram[0x14B] << 8)
             flk = tuple(nes.ram[0x7A0 + 8 * k + i] for k in range(4) for i in range(4))
+            if BOSS:                            # the boss's room: the second fireball, the boss, his burst
+                en = en[:8] + (0,) * 8          # (the NES keeps the burst's pieces in $07C4 on)
+                flk = tuple(nes.ram[0x7A8:0x7AC]) + tuple(nes.ram[0x7B8:0x7C0]) + (
+                    nes.ram[0x174], nes.ram[0x6B], nes.ram[0x7CD], nes.ram[0x7C6])
             g2 = tuple(nes.ram[0x760 + 16 * k + i] for k in range(4) for i in range(4))
             sc = tuple(nes.ram[0x131:0x137])
             fl = tuple(nes.ram[0x740 + i] for i in range(16))
@@ -109,6 +115,7 @@ def run_nes(rom, steps, frames, start=None, state=None):
 
 CAM_SHIFT = None
 ROOM = None
+BOSS = False                                    # the fortress's room is the boss's
 PADS = []
 POKES = []                                      # (address, value) put into the NES's RAM at the start
 LAGS = 0
@@ -200,6 +207,8 @@ def main():
         sen = b[12:28]
         sextra = b[28:31]
         sflk = b[31:47]
+        if BOSS:
+            sen = sen[:8] + (0,) * 8
         sg2 = b[47:63]
         ssc = tuple(b[63:69])
         sfl = b[69:85]
@@ -213,7 +222,7 @@ def main():
         same = (nx == sx and ny == sy and (dn is None or dn == ds) and arrows(narr) == arrows(sarr)
                 and arrows(nfl) == arrows(sfl)
                 and enemies(nen) == enemies(sen) and enemies(ng2) == enemies(sg2)
-                and (STAGE == 3 or enemies(nflk) == enemies(sflk))
+                and (enemies(nflk) == enemies(sflk) if STAGE != 3 else not BOSS or tuple(nflk) == tuple(sflk))
                 and tuple(nextra) == tuple(sextra) and tuple(nsc) == ssc)
         if not same:
             bad += 1

@@ -263,6 +263,8 @@ def pause_screen(rom, L):
         return tindex[(t, q)]
     for r in range(2, 27):
         rows.append([bg(n.vread(0x2000 + r * 32 + c), attr(r, c)) for c in range(32)])
+    pal[4:8] = [0x0F, 0x2A, 0x17, 0x07]         # a fortress's map (rows 4-11, columns 20-27, palette 1: black
+    mapt = [bg(0x7A, 1), bg(0x13, 1)]           # until the map is had, $E240): a room, a room the pencil marked
     print("pause screen: colours " + " ".join("%02X" % c for c in sp.nes) +
           (" (near: " + " ".join("%02X->%02X" % kv for kv in sorted(sp.mapped.items())) + ")" if sp.mapped else ""))
     digits = []                                 # the numbers' places: TOTAL, SCORE, HEART, counts, STAGE n-n
@@ -276,6 +278,8 @@ def pause_screen(rom, L):
     L.append("pause_digits:                   | 0-9 and blank for TOTAL (row 4), SCORE (6), HEART (8), counts (24), STAGE (13)")
     for d in digits:
         L.append("        .byte " + ",".join("%d" % v for v in d))
+    L.append("pause_mapt:                     | the fortress's map: a room's tile ($7A), a marked room's ($13)")
+    L.append("        .byte %d,%d" % tuple(mapt))
     L.append("        .even")
     L.append("pause_tiles:                    | 8 lines of 4 plane bytes")
     for t in tiles:
@@ -309,6 +313,7 @@ def pause_screen(rom, L):
     pics += [oam(items[8 * i:8 * i + 8]) for i in (1, 2, 3, 4, 0)]                 # 8 hammer, 9 feather, 10 torch,
     pics += [spr([(0x80 + i, 1, 0, 0)]) for i in range(8)]                         # 11 pencil, 12 card; 13-20 cells
     pics += [oam(fixed(0xE62A, 4))]                                                # 21 a strength arrow ($E62A)
+    pics += [spr([(0x0A, 1, 0, 0)])]                                               # 22 the torch's mark ($E29E)
     words(L, "pause_gfx", pics, "the pause screen's pictures, 16 x 16 (list in tools/make_w1.py)")
     return [p for p in pics]
 
@@ -479,6 +484,21 @@ def fortress_data(rom, L, base):
     pics.append(compose(f, [(0x98, 0, 0, 0), (0x98, 0, 8, 0)], 8, p2, base))             # its shaft
     pics.append(compose(f, [(0x98, 0x40, 0, 0), (0x97, 0x40, 8, 0)], 8, p2, base))       # right
     pics.append(compose(f, [(0x98, 0x40, 0, 0), (0x98, 0x40, 8, 0)], 8, p2, base))
+    fboss = sum(len(q) for q in pics) * 10          # the boss ($A9D3: four poses of 11 sprites, 40 x 24, palette 3)
+    prg5 = open(rom, "rb").read()[16 + 5 * 0x4000:16 + 6 * 0x4000]
+    p3 = spal[28:32]
+    sb = lambda v: v - 256 if v > 127 else v
+    for pose in range(4):                           # as three pictures 16 wide: the left-facing ones from
+        ent = [prg5[0x29D3 + 44 * pose + 4 * k:0x29D7 + 44 * pose + 4 * k] for k in range(11)]   # x - 8, the
+        x0 = 24 if pose & 1 else 8                  # right-facing from x - 24; lines from y - 16
+        for col in range(3):
+            pics.append(compose(f, [(t, a & 0xC0, sb(dx) + x0 - 16 * col, sb(dy) + 16) for dy, t, a, dx in ent],
+                                24, p3, base))
+    pics.append(compose(f, [(0x3B, 0, 0, 0)], 8, p1, base))             # his fireballs ($AB10): two pictures
+    pics.append(compose(f, [(0x3A, 0, 0, 0)], 8, p1, base))
+    pics.append(compose(f, [(0x38, 0, 0, 0), (0x39, 0, 0, 8)], 16, p0, base))            # the treasure: pose $68
+    pics.append(compose(f, [(0xBB, 0x80, 0, 0), (0xBC, 0x80, 8, 0), (0xB8, 0x80, 0, 8), (0xB9, 0x80, 8, 8)],
+                        16, p3, base))              # a centurion struck down: pose $94 (upside down, palette 3)
     for lines in pics:
         for ln in lines:
             for q in ln:
@@ -501,6 +521,8 @@ def fortress_data(rom, L, base):
     L.append("fort_wiz:                       | $71B3: the two wizards' places per list")
     L.append("        .byte " + ",".join("%d" % f.b(0x71B3 + i) for i in range(16)))
     L.append("FORT_SW = %d                    | the swords' pictures from V_FPIC: up, down (400 bytes each), four of 80" % fsw)
+    L.append("FORT_BOSS = %d                  | the boss: 4 poses of three pictures of 240 bytes" % fboss)
+    L.append("FORT_FB = %d                    | then two fireballs (80 bytes each), the treasure, a centurion struck (160)" % (fboss + 2880))
     L.append("FORT_BLANK = %d                 | an empty block" % blank[0])
     L.append("fort_lay:                       | $70AF: each room's layout byte ($15 the hospital, $16 a shop)")
     L.append("        .byte " + ",".join("%d" % f.b(0x70AF + 2 * i) for i in range(64)))
@@ -511,6 +533,7 @@ def fortress_data(rom, L, base):
     L.append("        .byte " + ",".join("%d" % f.b(0x7232 + i) for i in range(16)))
     L.append("        .byte " + ",".join("%d" % f.b(0x7243 + i) for i in range(16)))
     L.append("        .byte " + ",".join("%d" % f.b(0x7221 + i) for i in range(16)))
+    L.append("        .byte %d                | the boss's damage (type $80: $7253)" % f.b(0x7243 + 16))
     mts = [0] * len(gfx)
     for (m, q), i in blocks.items():
         mts[i] = m

@@ -409,7 +409,10 @@ hurt_pit:                                       | $DA8B: hurt without the push (
         move.b  E_FL(%a2),%d0
         lsr.b   #3,%d0
         move.l  V_ETAB(%a5),%a0
-        move.b  16(%a0,%d0.w),%d0
+        cmp.b   #16,%d0                         | (the fortress's boss, type $80: its byte after the tables)
+        bcs.s   61f
+        add.w   #16,%d0
+61:     move.b  16(%a0,%d0.w),%d0
         sub.b   %d0,HEALTH(%a5)
         bcc.s   7f
         clr.b   HEALTH(%a5)

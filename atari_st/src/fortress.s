@@ -6,7 +6,7 @@
 | ($9807: by the way he left, $47).
 | On the ST a room is a stage of 15 rows (the stage's drawing, Pit's own movement and samples): the camera at
 | -2, as the fortress samples the map ($8B0B: row (y - 2) / 16) and shows it 2 lines down.
-| Its enemies: fortobj.s. Not done yet: the fade, the centurions, the boss, the map, the hammers' use, the status icons.
+| Its enemies: fortobj.s, fortmore.s, fortboss.s. Not done yet: the fade, the shop, the map's screen.
 
 F_ROOM0 = 0x1B                                  | the first room
 F_CAM   = -2
@@ -47,8 +47,14 @@ fort_start:
         clr.w   V_HAM(%a5)
         clr.w   V_CENT(%a5)
         move.w  #100,V_BOSSHP(%a5)              | ($9142: 100 in World 1)
+.ifdef BOSSHP
+        move.w  #BOSSHP,V_BOSSHP(%a5)           | check build: his health, and three centurions
+        move.w  #3,V_CENT(%a5)
+.endif
         clr.w   V_FRD(%a5)
         clr.b   V_MAPT(%a5)                     | (the room's tables are fresh)
+        clr.l   V_VISIT(%a5)                    | ($9274: the map's rooms unmarked)
+        clr.l   V_VISIT+4(%a5)
         clr.w   V_TXS(%a5)
         clr.w   V_FLY(%a5)
         clr.w   V_SCROLLED(%a5)                 | (no camera)
@@ -56,6 +62,7 @@ fort_start:
         bsr     fort_enter
         move.w  #5,V_FSTATE(%a5)
         bsr     fort_room
+        bsr     shop_stock
         bsr     fort_place
         move.l  V_SPAL(%a5),%a0
         bra     set_colours
@@ -93,7 +100,16 @@ fort_room:
         move.b  0(%a0,%d0.w),%d1
         move.w  %d1,V_FLAY(%a5)
         clr.w   V_FRD(%a5)
-        bsr     text_reset
+        tst.b   V_PENCIL(%a5)                   | $9239: with the pencil the room is marked on the map
+        beq.s   3f
+        move.w  V_ROOM(%a5),%d0
+        moveq   #7,%d1
+        and.w   %d0,%d1
+        lsr.w   #3,%d0
+        and.w   #7,%d0
+        lea     V_VISIT(%a5),%a0
+        bset    %d1,0(%a0,%d0.w)
+3:      bsr     text_reset
         clr.l   V_ARR(%a5)                      | no arrows
         clr.l   V_ARR+4(%a5)
         move.b  #0xF8,V_ARR(%a5)
@@ -420,6 +436,7 @@ fort_frame:
         move.w  #4,V_FSTATE(%a5)
         bra     frame_end
 3:      bsr     fort_enter                      | 4: Pit where he comes in ($9807), the enemies ($82C4), then 5
+        bsr     shop_stock                      | ($92EF: a shop's kind, items and prices, $8B5D)
         bsr     fort_place
         move.w  #5,V_FSTATE(%a5)
         bra     frame_end
@@ -454,6 +471,18 @@ fort_frame:
         cmp.w   #5,V_FSTATE(%a5)                | $931F: not once Pit is going out
         bne.s   5f
         bsr     fort_things                     | $931C, $82EC (fortmore.s, fortobj.s)
+        tst.w   V_NEXT(%a5)                     | the boss is gone and the treasure taken away ($A8B8): the
+        beq.s   5f                              | score corridor and the next stage, as from a stage's exit
+        clr.w   V_PRIS(%a5)
+        clr.l   V_BOFF(%a5)
+        clr.l   V_BOFF+4(%a5)
+        clr.w   V_SLOFF(%a5)
+        move.l  V_SAVEP(%a5),%a0                | (no saved sprites)
+        move.w  #2*SLOTS-1,%d0
+51:     clr.w   (%a0)
+        lea     SLOT(%a0),%a0
+        dbra    %d0,51b
+        bra     stage_done
 5:
         bsr     weapons_frame                   | $E195, $C453
         bra     frame_end
