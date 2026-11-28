@@ -61,5 +61,6 @@ test: $(GENERATED)
 	@mkdir -p $(BUILD_DIR)/test
 	$(AS) $(ASFLAGS) -I $(BUILD_DIR)/test --defsym TEST=1 -al=$(BUILD_DIR)/test/t.lst -o $(BUILD_DIR)/test/t.o $(SRC_DIR)/main.s
 	$(LD) $(LDFLAGS) -o $(BUILD_DIR)/test/t.elf $(BUILD_DIR)/test/t.o
+	$(PYTHON) $(TOOLS_DIR)/check_reach.py --nm $(NM) --listing $(BUILD_DIR)/test/t.lst $(BUILD_DIR)/test/t.elf $(SOURCES) > /dev/null
 	$(OBJCOPY) -O binary $(BUILD_DIR)/test/t.elf $(BUILD_DIR)/test/t.bin
 	$(PYTHON) $(TOOLS_DIR)/make_prg.py $(BUILD_DIR)/test/t.bin $(BUILD_DIR)/test/TEST.PRG

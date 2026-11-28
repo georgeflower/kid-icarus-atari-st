@@ -202,6 +202,11 @@ class Nes:
                 self.vwrite(self.vaddr & 0x3FFF, v)
                 self.vaddr += 32 if self.ppuctrl & 4 else 1
             return
+        if 0x4000 <= addr <= 0x4017 and addr not in (0x4014, 0x4016):
+            log = getattr(self, "apu_log", None)        # the sound registers, for tools/sound_nes.py
+            if log is not None:
+                log.append((addr, v))
+            return
         if addr == 0x4014:
             base = v << 8
             for i in range(256):
@@ -295,6 +300,9 @@ class Nes:
     def step(self):
         c = self.cpu
         pc = c.pc
+        hooks = getattr(self, "hooks", None)            # {pc: function(nes)} run before that instruction
+        if hooks and pc in hooks:
+            hooks[pc](self)
         if pc >= 0x8000:
             o = self.prg_offset(pc)
         else:

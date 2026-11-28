@@ -26,8 +26,8 @@
 
 LINE            = 160
 RING            = 200                   | lines in a ring
-BUFLINES        = 400                   | ring plus the copy of its first 192 lines (and spare)
-BUFSIZE         = BUFLINES*LINE         | 64000 = 250 * 256
+BUFLINES        = 392                   | ring plus the copy of its first 192 lines
+BUFSIZE         = BUFLINES*LINE         | 62720 = 245 * 256
 VIEW_TOP        = 32                    | first NES line the ST shows
 PF              = 16                    | byte offset of the playfield in a line (two 16-pixel groups)
 PIT_LINES       = 25
@@ -237,10 +237,17 @@ V_BDD           = 1516                  | 8 x 2: as they are shown
 V_CPIC          = 1532                  | 3 x 4: the centurions' pictures (14-17 flying, 1 struck, $FF none), y, x
 V_FBP           = 1544                  | 3 x 4: the fireballs shown (0, $FF none), y, x
 V_FSH           = 1556                  | .w  the fortress's shop: 0 the welcome ($3A's 5), 1 the shop (6)
+V_SREQ          = 1582                  | 6: sounds asked for ($0380-$0385: sound.s), cleared each frame
+V_SCON          = 1588                  | 6: the sounds going on ($0388-$038D)
+V_SPAUSE        = 1594                  | .b  the game is paused ($DF)
+V_S300          = 1596                  | 112: the sound engine's RAM $0300-$036F
+V_APU           = 1708                  | 40: the NES's sound channels (sound.s)
+V_YM            = 1748                  | 12: the YM's registers 0-10 as last set
+V_SNDEND        = 1760
 V_VISIT         = 1574                  | 8: the fortress's rooms come into with the pencil, a bit a room
 V_TV            = 1558                  | 16: the test build's own (test.s; in here, as code past 32 KB
                                         |     cannot reach .data with a PC-relative operand)
-V_SIZE          = 1582
+V_SIZE          = 1760
 SAVESIZE        = 2*SLOTS*SLOT                  | two areas: only two buffers have sprites at a time
 .ifdef TEST
 TESTSIZE        = TEST_FRAMES*74                | as REC in test.s
@@ -251,7 +258,11 @@ TESTSIZE        = 4096
 .ifdef CHAMBERTEST
 TESTSIZE        = 118784                        | 2700 records of 43 bytes (cham_log)
 .else
+.ifdef SNDTEST
+TESTSIZE        = SNDFRAMES*64                  | (tools/sound_test.py)
+.else
 TESTSIZE        = 0
+.endif
 .endif
 .endif
 .endif
@@ -262,6 +273,16 @@ CHECKLOG        = 1
 .ifdef CHAMBERTEST
 CHECKLOG        = 1
 .endif
+.ifdef SNDTEST
+CHECKLOG        = 1
+.endif
+
+| the address of a table past the code, from the first 32 KB of it (the image is linked at 0): where
+| `lea x(%pc)` does not reach any more
+        .macro  far sym, reg
+        lea     _start(%pc),\reg
+        add.l   #\sym,\reg
+        .endm
 
         .section .text.boot,"ax"
         .globl  _start
@@ -274,8 +295,7 @@ vars:           .space  V_SIZE
 pit_scratch:    .space  PIT_LINES*10            | Pit in a hurt palette (pit_recol)
 basepage:       .long   0
 old_ssp:        .long   0
-        .section .stack,"aw"
-        .space  4096
+STACKRES        = 2048                          | kept free under the top of memory: the stack is there
 
         .text
         .globl  game_start
@@ -306,6 +326,7 @@ start:
         add.l   #SAVESIZE,%d0
         move.l  %d0,V_TESTP(%a5)
         add.l   #TESTSIZE,%d0
+        add.l   #STACKRES,%d0
         cmp.l   4(%a0),%d0                      | p_hitpa
         bls.s   1f
         pea     nomem_text(%pc)
@@ -368,6 +389,32 @@ start:
         move.w  #START_STAGE,V_STAGE(%a5)       | make START_STAGE=N: begin in 1-(N+1)
 .endif
         move.w  #0x5A3C,V_EF(%a5)               | (any start but 0)
+.ifdef SNDTEST
+        bsr     snd_init                        | check build: the sound engine alone for SNDFRAMES frames, a
+        move.l  V_TESTP(%a5),-(%sp)             | request at the start (and one more at frame SNDAT2); what it
+        moveq   #0,%d7                          | writes to the NES's registers and the YM's to C:\SND.BIN
+1:      tst.w   %d7
+        bne.s   2f
+        move.b  #SNDVAL,V_SREQ+SNDREQ(%a5)
+2:
+.ifdef SNDAT2
+        cmp.w   #SNDAT2,%d7
+        bne.s   3f
+        or.b    #SNDVAL2,V_SREQ+SNDREQ2(%a5)
+3:
+.endif
+        move.w  %d7,-(%sp)
+        bsr     snd_frame
+        move.w  (%sp)+,%d7
+        addq.w  #1,%d7
+        cmp.w   #SNDFRAMES,%d7
+        bne.s   1b
+        lea     sndtest_name(%pc),%a1
+        bra     write_log
+sndtest_name:
+        .asciz  "C:\\SND.BIN"
+        .even
+.endif
 .ifndef TEST
 .ifndef START_STAGE
 .ifndef START_EXIT
@@ -814,7 +861,7 @@ draw_text_d3:
         cmp.b   #0xFF,%d0
         beq.s   9f
         lsl.w   #3,%d0
-        lea     stage_table(%pc),%a3            | (far)
+        far     stage_table,%a3            | (far)
         add.l   #font_gfx-stage_table,%a3
         add.w   %d0,%a3
         move.l  %a0,%a4
@@ -879,12 +926,12 @@ new_stage:
         clr.l   V_BOFF+4(%a5)
         clr.w   V_PRIS(%a5)
         clr.w   V_SLOFF(%a5)
-        lea     stage_table(%pc),%a0            | the enemies' hearts and damage by type
+        far     stage_table,%a0            | the enemies' hearts and damage by type
         add.l   #enemy_hearts-stage_table,%a0
         move.l  %a0,V_ETAB(%a5)
         cmp.w   #3,V_STAGE(%a5)
         beq     fort_start
-        lea     stage_table(%pc),%a0            | the stage's blocks and maps unpacked into stage_buf
+        far     stage_table,%a0            | the stage's blocks and maps unpacked into stage_buf
         add.l   #stage_packs-stage_table,%a0
         move.w  V_STAGE(%a5),%d0
         lsl.w   #3,%d0
@@ -892,15 +939,15 @@ new_stage:
         lea     0(%a0,%d1.l),%a2
         move.l  0(%a0,%d0.w),%d1
         lea     0(%a0,%d1.l),%a0
-        lea     stage_table(%pc),%a1
+        far     stage_table,%a1
         add.l   #stage_buf-stage_table,%a1
         bsr     lz_unpack
-        lea     stage_table(%pc),%a0            | the stage's tables and its colours
+        far     stage_table,%a0            | the stage's tables and its colours
         move.w  V_STAGE(%a5),%d0
         mulu    #36,%d0
         add.w   %d0,%a0
         lea     V_SPAL(%a5),%a1
-        lea     stage_table(%pc),%a2            | offsets -> addresses
+        far     stage_table,%a2            | offsets -> addresses
         moveq   #4,%d0
 5:      move.l  (%a0)+,%d1
         add.l   %a2,%d1
@@ -1886,6 +1933,11 @@ clear_hud:                                      | keeps d4-d7
         .include "popup.s"
         .include "password.s"
         .include "score.s"
+        .include "lz.s"                         | (in the middle: called from both ends of the code)
+.ifdef TEST
+        .include "test.s"
+.endif
+        .include "sound.s"
         .include "corridor.s"
         .include "chamber.s"
         .include "shop.s"
@@ -1895,10 +1947,6 @@ clear_hud:                                      | keeps d4-d7
         .include "fortobj.s"
         .include "fortmore.s"
         .include "fortboss.s"
-        .include "lz.s"
-.ifdef TEST
-        .include "test.s"
-.endif
 
 | The read-only tables are reached through a6 = table_anchor (the `ltab` macro, as in the Zelda port);
 | tools/check_reach.py checks every ltab symbol after the link.

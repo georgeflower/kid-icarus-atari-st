@@ -561,6 +561,19 @@ def fortress_data(rom, L, base):
     return len(braw) + 240 + 272
 
 
+def sound_data(rom, L):
+    """The sound engine's tables and music (bank 4): $A100-$A20F (the effects' register values, the drums,
+    the routine tables) and $AAFA-$BB31 (periods, note lengths, the songs' index, envelopes, headers and
+    tracks), as they are in the ROM: sound.s reads them by their NES addresses."""
+    b4 = open(rom, "rb").read()[16 + 4 * 0x4000:16 + 5 * 0x4000]
+    for lab, a, e, com in (("snd_a100", 0xA100, 0xA210, "$A100-$A20F"), ("snd_data", 0xAAFA, 0xBB32, "$AAFA-$BB31")):
+        L.append("%s:                       | the sound engine's data, %s" % (lab, com))
+        d = b4[a - 0x8000:e - 0x8000]
+        for i in range(0, len(d), 32):
+            L.append("        .byte " + ",".join("%d" % v for v in d[i:i + 32]))
+    L.append("        .even")
+
+
 def entry_screen(rom, L):
     """bank 1's "ENTER SACRED WORDS" screen (CONTINUE on the menu with nothing saved): run into it from power-on
     (build/entry.pkl, made if missing) and keep its name table rows 3-27, colours and tiles, the 64 characters'
@@ -1073,6 +1086,7 @@ def main():
     L.append("stage_packs:                    | per stage: its packed data and end, from here")
     L.append("        .long   " + ", ".join("s%d_pack-stage_packs, s%d_pack_end-stage_packs" % (n, n) for n in (1, 2, 3)))
     stage_buf = max(stage_buf, title_screen(args.rom, PL), fortress_data(args.rom, PL, base))
+    sound_data(args.rom, PL)
     L.append("stage_buf:                      | the stage being played, unpacked (at the title: the title)")
     L.append("        .space  %d" % stage_buf)
     L.append("        .even")
