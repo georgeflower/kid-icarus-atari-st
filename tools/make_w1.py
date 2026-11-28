@@ -26,6 +26,7 @@ from world1 import World1  # noqa: E402
 import nesrun  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'atari_st', 'tools'))
 import lzpack  # noqa: E402
+import romrev  # noqa: E402
 
 POSES = list(range(0x20))      # $10-$1F: the same poses while shooting
 DUCK = 0x20                     # pose number of the duck picture in pit_frames
@@ -39,6 +40,20 @@ SPR8 = [(0x8C, 2), (0x8D, 2), (0x8A, 2), (0x8B, 2),        # the walker (Shemum)
         (0xA9, 1),                                          # 9: the pop-up's shot ($91D9)
         (0x09, 0)]                                          # 10: the menu's cursor
 JUMPER = [0x70 + i for i in range(8)] + [0xB0 + i for i in range(8)]   # type $68 (poses $20-$27), palette 2
+
+
+def state_ok(path, rom):
+    """A saved NES state is there and was made from this ROM (one made from another dump is made again:
+    it carries its ROM with it)."""
+    import pickle
+    import __main__
+    __main__.Nes, __main__.Rom = nesrun.Nes, nesrun.Rom
+    if not os.path.exists(path):
+        return False
+    try:
+        return bytes(pickle.load(open(path, "rb")).rom.prg) == bytes(nesrun.Rom(rom).prg)
+    except Exception:
+        return False
 
 
 def st_colour(nes):
@@ -62,10 +77,10 @@ def run_pose_builder(rom_path):
             nes.ram[i] = 0xF8
         if pose == DUCK:
             c.a, c.x, c.y = 0, 0x20, 0
-            c.pc = 0xC6C5
+            c.pc = romrev.where(rom_path, 7, 0xC6C5)
         else:
             c.a, c.x, c.y = pose, 0x20, 0
-            c.pc = 0xC4CD
+            c.pc = romrev.where(rom_path, 7, 0xC4CD)
         c.stPushWord(0xFFF0 - 1)
         steps = 0
         while c.pc != 0xFFF0:
@@ -218,11 +233,11 @@ def pause_screen(rom, L):
     here = os.path.dirname(os.path.abspath(__file__))
     root = os.path.dirname(here)
     start = os.path.join(root, "build", "w1_1.pkl")
-    if not os.path.exists(start):
+    if not state_ok(start, rom):
         subprocess.run([sys.executable, os.path.join(here, "nesrun.py"), rom, "--input",
                         os.path.join(here, "scripts", "to_1_1.txt"), "--save", start], check=True)
     n = pickle.load(open(start, "rb"))
-    rom_prg = open(rom, "rb").read()[16:]
+    rom_prg = romrev.tables(rom)
     for _ in range(4):
         n.frame()
     n.pad = nesrun.parse_buttons("START")
@@ -330,7 +345,7 @@ def title_screen(rom, L):
     __main__.Nes, __main__.Rom = nesrun.Nes, nesrun.Rom
     here = os.path.dirname(os.path.abspath(__file__))
     state = os.path.join(os.path.dirname(here), "build", "title.pkl")
-    if os.path.exists(state):
+    if state_ok(state, rom):
         n = pickle.load(open(state, "rb"))
     else:
         n = nesrun.Nes(nesrun.Rom(rom))
@@ -406,7 +421,7 @@ def fortress_data(rom, L, base):
     __main__.Nes, __main__.Rom = nesrun.Nes, nesrun.Rom
     here = os.path.dirname(os.path.abspath(__file__))
     state = os.path.join(os.path.dirname(here), "build", "f1_start.pkl")
-    if not os.path.exists(state):
+    if not state_ok(state, rom):
         script = os.path.join(os.path.dirname(here), "build", "f1_start.txt")
         lines = [ln for ln in open(os.path.join(here, "scripts", "area_3.txt")) if "fuzz" not in ln]
         open(script, "w").write("".join(ln for ln in lines if not ln.startswith("shot")))
@@ -485,7 +500,7 @@ def fortress_data(rom, L, base):
     pics.append(compose(f, [(0x98, 0x40, 0, 0), (0x97, 0x40, 8, 0)], 8, p2, base))       # right
     pics.append(compose(f, [(0x98, 0x40, 0, 0), (0x98, 0x40, 8, 0)], 8, p2, base))
     fboss = sum(len(q) for q in pics) * 10          # the boss ($A9D3: four poses of 11 sprites, 40 x 24, palette 3)
-    prg5 = open(rom, "rb").read()[16 + 5 * 0x4000:16 + 6 * 0x4000]
+    prg5 = romrev.tables(rom)[5 * 0x4000:6 * 0x4000]
     p3 = spal[28:32]
     sb = lambda v: v - 256 if v > 127 else v
     for pose in range(4):                           # as three pictures 16 wide: the left-facing ones from
@@ -569,7 +584,7 @@ def sound_data(rom, L):
     """The sound engine's tables and music (bank 4): $A100-$A17D (the effects' register values, the drums)
     with the effects' small tables behind them, and $AAFA-$BB31 (periods, note lengths, the songs' index,
     envelopes, headers and tracks), as they are in the ROM: sound.s reads them by their NES addresses."""
-    b4 = open(rom, "rb").read()[16 + 4 * 0x4000:16 + 5 * 0x4000]
+    b4 = romrev.tables(rom)[4 * 0x4000:5 * 0x4000]
     tabs = b"".join(b4[a - 0x8000:a - 0x8000 + n] for a, n in SND_TABS)
     for lab, d, com in (("snd_a100", b4[0x2100:0x217E] + tabs, "$A100-$A17D, then the effects' tables"),
                         ("snd_data", b4[0x2AFA:0x3B32], "$AAFA-$BB31")):
@@ -589,7 +604,7 @@ def entry_screen(rom, L):
     __main__.Nes, __main__.Rom = nesrun.Nes, nesrun.Rom
     here = os.path.dirname(os.path.abspath(__file__))
     state = os.path.join(os.path.dirname(here), "build", "entry.pkl")
-    if os.path.exists(state):
+    if state_ok(state, rom):
         n = pickle.load(open(state, "rb"))
     else:
         n = nesrun.Nes(nesrun.Rom(rom))
@@ -600,7 +615,7 @@ def entry_screen(rom, L):
                 n.frame()
         os.makedirs(os.path.dirname(state), exist_ok=True)
         pickle.dump(n, open(state, "wb"))
-    prg = open(rom, "rb").read()[16:]
+    prg = romrev.tables(rom)
     pal, chrram = list(n.pal), bytes(n.chrram)
     bgbase = 0x1000 if n.ppuctrl & 0x10 else 0
     spbase = 0x1000 if n.ppuctrl & 0x08 else 0
@@ -692,31 +707,12 @@ def words(L, label, pictures, comment=""):
             L.append("        .word " + ",".join("0x%04X" % v for v in ln))
 
 
-ROM_PRG_SHA1 = "85de67a28e01ef680f2ff6aae80e4315491ceee9"
-
-
-def check_rom(path):
-    """The port reads tables at fixed places in the ROM, so it has to be the very dump it was made from."""
-    import hashlib
-    d = open(path, "rb").read()
-    got = hashlib.sha1(d[16:16 + 0x20000]).hexdigest()
-    if d[:4] == b"NES\x1a" and len(d) == 16 + 0x20000 and got == ROM_PRG_SHA1:
-        return
-    raise SystemExit(
-        "%s is not the ROM this port is made from.\n"
-        "  Needed: Kid Icarus (USA, Europe) (Rev 1), an iNES file of 131,088 bytes (16-byte header, 128 KB\n"
-        "          PRG, no CHR); SHA-1 of the file without its header: %s\n"
-        "  Found:  %d bytes, header %s, SHA-1 without the header: %s\n"
-        "  Another revision or region has its tables in other places and cannot be used."
-        % (path, ROM_PRG_SHA1, len(d), d[:16].hex(), got))
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("rom")
     ap.add_argument("outdir")
     args = ap.parse_args()
-    check_rom(args.rom)
+    print("ROM: " + romrev.NAMES[romrev.check(args.rom)])
     w1 = World1(args.rom)
     nes_pal = w1.palette(0)                       # the sprite palettes are the same in all three stages
     base = Palette()

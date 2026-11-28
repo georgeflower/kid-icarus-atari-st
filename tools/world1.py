@@ -27,13 +27,15 @@ import argparse
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import romrev  # noqa: E402
+
 BANK = 0x4000
 
 
 class World1:
     def __init__(self, rom_path):
-        d = open(rom_path, "rb").read()
-        self.prg = d[16:16 + 8 * BANK]
+        self.prg = romrev.tables(rom_path)      # (laid out as Rev 1's, whichever known dump it is)
         b6 = self.prg[6 * BANK:7 * BANK]
         self.wram = bytearray(0x2000)
         self.wram[0x1000:0x1F00] = b6[0x1940:0x1940 + 0xF00]

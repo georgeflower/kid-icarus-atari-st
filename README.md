@@ -3,9 +3,12 @@
 A native Atari ST port of Kid Icarus (NES), written by hand in 68000 assembly for a stock 520 STFM
 (512 KB). It runs at 60 Hz, the speed of the original. Made with AI help (Claude).
 
-You need your own ROM: put it in `ext/KidIcarus.nes`. Nothing from the ROM is in this repository. It has
-to be Kid Icarus (USA, Europe) (Rev 1), 131,088 bytes; the build checks it (SHA-1 without the 16-byte
-header: `85de67a28e01ef680f2ff6aae80e4315491ceee9`) and says so if it is another one.
+You need your own ROM: put it in `ext/KidIcarus.nes`. Nothing from the ROM is in this repository. Two
+dumps work, both 131,088 bytes, and give the same program: Kid Icarus (USA, Europe) (Rev 1) and the
+earlier revision of it (SHA-1 without the 16-byte header: `85de67a28e01ef680f2ff6aae80e4315491ceee9` and
+`920b7e56f917690b89258a627edacf2a4650685d`). The build says which one it found, or that the file is
+neither. The game is Rev 1's either way (its passwords are Rev 1's); the comparisons with the NES need
+the Rev 1 ROM.
 
 ## Status
 

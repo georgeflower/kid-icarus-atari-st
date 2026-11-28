@@ -35,6 +35,18 @@ damage, a table), read it from the disassembly rather than guessing.
 - ROM: Kid Icarus (USA, Europe) (Rev 1), iNES, **NTSC**. Mapper 1 (**MMC1**), 128 KB PRG (8 x 16 KB),
   **no CHR ROM: 8 KB of CHR RAM**, which the game fills from PRG. No battery. SHA-1 of the PRG:
   `85de67a28e01ef680f2ff6aae80e4315491ceee9`. Rev 1: tables made for Rev 0 can be off by a few bytes.
+- **The earlier revision** (the author's "US" ROM; PRG SHA-1 `920b7e56f917690b89258a627edacf2a4650685d`)
+  builds the same program, byte for byte. It differs from Rev 1 in the password's routines, which are
+  shorter (the fixed bank's packing at `$C979-$CA10`: all that follows to `$F1BF` sits 56 bytes lower;
+  bank 1's check and "ERROR!TRY AGAIN" 36 and 67 lower; bank 4's "SACRED WORDS" code 15 lower; bank 3
+  from `$9E3C` 5 higher) and in the addresses inside its code; graphics, levels, tables, the sound engine
+  from `$A0FD` and the music are the same bytes. `tools/romrev.py` knows both dumps: `tables(rom)` gives
+  the PRG laid out as Rev 1's for reading tables by our addresses, `where(rom, bank, addr)` a Rev 1
+  routine's place for running it, `check(rom)` stops on any other file with what is needed. The build
+  (`make_w1.py`, `world1.py`, `fortress.py`) reads through it and runs the game from the file as it is;
+  a saved state in `build/` made from another dump is made again (`state_ok`). The tests (`pit_test.py`,
+  `room_test.py`, the `make_*_state.py` tools, `sound_nes.py`) hook Rev 1's code addresses: they need the
+  Rev 1 ROM.
 - MMC1 in PRG mode 3: banks 0-6 switch in at `$8000`, **bank 7 is fixed at `$C000`**. Registers are loaded
   by five serial writes; `$8000` control, `$A000`/`$C000` CHR, `$E000` PRG.
 - Vectors: NMI `$C866`, RESET `$FF80`, IRQ `$FFCC`.
@@ -689,6 +701,7 @@ damage, a table), read it from the disassembly rather than guessing.
 tools/nesrun.py          headless NES runner (py65, MMC1 with CHR RAM, NTSC frame, simple PPU):
                          code/data log, PNG pictures, RAM and WRAM dumps, pokes into RAM or WRAM,
                          `--save`/`--load` states; tools/scripts/*.txt are its input scripts (`fuzz N SEED`)
+tools/romrev.py          which ROM dump a file is (Rev 1 or the earlier revision) and where its tables are
 tools/world1.py          World 1's stages from the ROM (screens, chunks, metatiles, palettes); --png pictures
 tools/make_w1.py         ROM -> atari_st/build/generated/w1.s: ST palette, blocks, stage map, Pit's poses (built
                          by the game's own routine in py65), status digits
