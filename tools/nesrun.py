@@ -516,6 +516,9 @@ def main():
     if args.shot:
         os.makedirs(os.path.dirname(args.shot) or ".", exist_ok=True)
         nes.render(args.shot)
+    for path in (args.ram, args.wram, args.save):          # (a new checkout has no build/ yet)
+        if path:
+            os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     if args.ram:
         open(args.ram, "wb").write(nes.ram)
     if args.wram:
