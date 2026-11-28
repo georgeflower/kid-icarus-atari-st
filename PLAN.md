@@ -49,8 +49,7 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Done: score and skill as on the NES (kills, hearts, arrows, hurts), compared in every test.
 - Done: the score corridor between stages: Pit walks through, the tally counts the score into the total,
   skill into its total, and the health containers follow (the health bar shows one cell per container). Pit's
-  path and the numbers match the NES frame by frame. Missing there: the 80-frame status picture when a
-  container is gained, sounds.
+  path and the numbers match the NES frame by frame.
 - Done: the chamber doors lead into their rooms (drawn from the stage data in the chambers' colours) and
   back, the door then shut, as on the NES. The rooms are still empty: the pots, the shops, the god and the
   enemies in them are next.
@@ -106,18 +105,29 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Done: the fortress's shop (`fort_shop` matches), and on the pause screen the fortress's map, the rooms
   the pencil marks and the torch's blinking mark. The fade between rooms turned out not to show on the
   NES either.
-- World 1 is complete but for sound. Next: `$27` (not in World 1), sound, World 2 (sideways scrolling).
+- Done: sound. The NES's own sound engine (bank 4) for the YM2149: its twelve songs and all its effects,
+  written to the NES's registers exactly as the NES writes them (compared frame by frame), and what the
+  game asks of it at the NES's own places: the title's tune, World 1's, the fortress's, the boss's, the
+  chambers', the flock's, the score corridor's, Pit's end, and the effects (arrows, hits, hearts, steps,
+  the text, the hammer, the boss). Every test now also compares the frame's requests with the NES's.
+- Memory: the pause and entry screens' data are packed (6.4 KB saved): the program is 113 KB with the
+  sound in, and starts on EmuTOS 512k with about 5 KB to spare.
+- Speed: the sound engine takes about 3,500 cycles a frame with a song playing (it took 8,000 at first):
+  the crowded test scenes lose 6 to 11 frames more than without it. Next there: the engine's own frame
+  (four tracks, two envelopes), or time won back from the sprites.
+- World 1 is complete. Not in it yet: the stage item that turns enemies into hammers (bank 2 `$8498`).
+  Next: `$27` (not in World 1), World 2 (sideways scrolling).
 - Speed: the stages could put sprites back from a clean copy too when the camera stands still (needs a
   fifth buffer or a smaller one: no memory for it now). The chambers flip buffers without waiting after a
   late frame (as the fortress did at first): check for flicker there.
 - Speed: crowded screens (the flock diving with four hoppers or platforms) lose one frame in three or four.
-- Later: the NES's death (a fall, the game over and the password screen), score and skill points, bottles,
-  sounds.
+- Later: the NES's death as it looks (the ST stands still while the tune of Pit's end starts).
 - The view moves in two-line steps while the NES camera moves one line a frame; if that shows, eight buffers
   do not fit in 512 KB, so the fix would be sync scrolling (to try later).
 
 ## 3. Later
 
 - World 2 (sideways scrolling), World 3, the fortresses, the sky world and the final shooter stage.
-- Title, menu, passwords, the endings.
-- Music and sound: the ROM's own sound driver run in py65 and converted to YM2149, as in the Zelda port.
+- The endings.
+- Sound for the other worlds: their songs are in the engine already (`$0385` = `$02`, `$04`, `$08`,
+  `$10`); the sky world's arrow sound and whatever else their code asks for.

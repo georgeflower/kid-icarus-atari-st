@@ -166,6 +166,7 @@ shoot:
         tst.b   1(%a0)
         bmi.s   9f
 1:      bsr.s   aim_arrow
+        snd     0,0x10                          | $D3F4 (the sky world's is another)
         bra     skill_arrow                     | each arrow costs 10 skill
 | $D44A, $D407: the arrow at a0 from Pit by pose d0 (kept)
 aim_arrow:
@@ -409,6 +410,7 @@ d21d:
         beq.s   9f
         move.b  #0xE5,YS(%a5)
         move.b  #0x80,STATE(%a5)
+        snd     1,0x02                          | $D242
         rts
 4:      clr.b   YS(%a5)                         | nothing under him: fall
         move.b  #0x80,STATE(%a5)
@@ -528,6 +530,7 @@ d1bd:                                           | one pixel right, if nothing is
         btst    #HELD_D,V_HELD+1(%a5)           | a low ceiling: only when ducking
         beq.s   9f
 1:      addq.b  #1,PX(%a5)
+        bra.s   d1d2
 9:      rts
 d1f1:                                           | one pixel left
         cmp.b   #0x50,S6(%a5)
@@ -540,6 +543,15 @@ d1f1:                                           | one pixel left
         btst    #HELD_D,V_HELD+1(%a5)
         beq.s   9f
 1:      subq.b  #1,PX(%a5)
+d1d2:   move.w  V_DOOR(%a5),%d0                 | $D1D2: a step on the ground in a chamber or the score
+        or.w    V_NEXT(%a5),%d0                 | corridor ($3A 1-15) sounds every 16 frames
+        beq.s   9f
+        tst.b   STATE(%a5)
+        bne.s   9f
+        moveq   #0x0F,%d0
+        and.w   V_FC(%a5),%d0
+        bne.s   9f
+        snd     0,0x08
 9:      rts
 
 | $D044: in the air, walls stop Pit; then move by the speed (every other frame below 8)
@@ -707,6 +719,7 @@ health_tiles:
         and.w   V_FC(%a5),%d0
         bne.s   9f
         move.b  #0x7F,INV(%a5)
+        snd     1,0x80
         subq.b  #1,HEALTH(%a5)
         bra     health_out
 1:      moveq   #0x1F,%d0
@@ -719,6 +732,7 @@ health_tiles:
         cmp.b   HEALTH(%a5),%d0
         bcs.s   9f
         addq.b  #1,HEALTH(%a5)
+        snd     1,0x01
 9:      rts
 
 | ---- the feather ($CCB3, $CD76, $CDAA): out at the bottom with a feather, Pit flies up for 255 frames ----
@@ -843,7 +857,11 @@ pit_fly:
         bpl.s   19f
         moveq   #-2,%d0
 19:     move.w  %d0,V_HSHIFT(%a5)
-        cmp.b   #0xD0,PY(%a5)                   | $CDBB
+        moveq   #0x1F,%d0                       | $CDB0: the wings, every 32 frames
+        and.w   V_FC(%a5),%d0
+        bne.s   21f
+        snd     0,0x04
+21:     cmp.b   #0xD0,PY(%a5)                   | $CDBB
         bcs.s   20f
         move.b  #0xD0,YS(%a5)
 20:     rts

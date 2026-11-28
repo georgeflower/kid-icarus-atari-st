@@ -15,6 +15,7 @@ wake_flock:
         move.b  %d0,8+E_FL(%a0)
         move.b  %d0,16+E_FL(%a0)
         move.b  %d0,24+E_FL(%a0)
+        snd     5,0x80                          | $9213: their tune
 9:      rts
 
 flock:
@@ -28,8 +29,21 @@ flock:
         lsl.w   #2,%d0
         add.w   %d0,%a3
         move.w  #0xFFFF,(%a3)                   | nothing to draw unless set below
+        moveq   #-8,%d0
+        and.b   E_FL(%a2),%d0
+        move.w  %d0,-(%sp)
         bsr.s   flyer
-        addq.w  #1,%d7
+        move.w  (%sp)+,%d0
+        cmp.b   #8,%d0                          | $9249: the last of them gone (taken, timed out, or out at
+        bne.s   2f                              | an edge): the stage's music again
+        lea     V_FLK(%a5),%a0
+        move.b  E_FL(%a0),%d0
+        or.b    8+E_FL(%a0),%d0
+        or.b    16+E_FL(%a0),%d0
+        or.b    24+E_FL(%a0),%d0
+        bne.s   2f
+        bsr     stage_music                     | $CBA8
+2:      addq.w  #1,%d7
         cmp.w   #4,%d7
         bne.s   1b
         rts
@@ -118,6 +132,7 @@ f_move:
         and.b   #0xF8,E_FL(%a2)
         or.b    #3,E_FL(%a2)
         move.b  #0xFF,E_TG(%a2)
+        snd     3,0x01                          | $92BA
         bra     score_kill                      | $92B4
 2:      move.b  INV(%a5),-(%sp)                 | $DA41: touching Pit ends its frame
         move.b  HEALTH(%a5),-(%sp)
@@ -143,6 +158,10 @@ f_move:
         addq.b  #2,%d1
 3:      move.b  %d0,1(%a3)
         move.b  %d1,2(%a3)
+        moveq   #0x3F,%d0                       | $9291: their wings, every 64 frames
+        and.w   V_FC(%a5),%d0
+        bne.s   9f
+        snd     3,0x01
 9:      rts
 
 | $C76D: going right: turn left at x d3; else up or down between lines d4 and d5 ($C7AD)
@@ -180,7 +199,7 @@ updown:
 draw_flock:
         lea     V_FSPR(%a5),%a2
         lea     V_FLK(%a5),%a4
-        lea     flock_gfx(%pc),%a1
+        far     flock_gfx,%a1
         moveq   #18,%d4
         moveq   #8,%d5
         bsr     draw_big

@@ -198,6 +198,7 @@ j_leap:
 | $8CAF: hit by an arrow: while it flashes it takes nothing; else it loses the arrow's strength ($DCE1,
 | Pit's strength 0: 1); with none left it goes to state 3 ($DD9D)
 j_struck:
+        snd     0,0x80
         tst.b   J_FL(%a2)
         bne.s   9f
         bsr     arrow_power                     | $DCE1: by strength
@@ -211,6 +212,7 @@ j_struck:
         or.b    #3,%d0
         move.b  %d0,E_FL(%a2)
         move.b  #0xFF,E_TG(%a2)
+        snd     1,0x08
         bra     score_kill                      | $8CD6
 
 | $8D0C: hit for good: as a snake's end (a puff, then a heart), from the timer in the target byte
@@ -235,6 +237,7 @@ j_edge:
         bcc.s   9f
         addq.b  #1,E_FL(%a2)
         move.b  #0x80,J_T(%a2)
+        snd     3,0x02                          | $8DB7
 9:      rts
 
 | $88DF: off a block row or with nothing under it: fall (target $50). Else stop falling; with no x target
@@ -310,8 +313,12 @@ j_pose:
         bcc.s   2f
 1:      moveq   #0x24,%d1
         btst    #3,FC(%a5)
-        bne.s   2f
+        bne.s   11f
         addq.b  #2,%d1
+11:     moveq   #0x1F,%d0                       | $8D8E: its steps, every 32 frames
+        and.b   FC(%a5),%d0
+        bne.s   2f
+        snd     3,0x02
 2:      tst.b   E_VX(%a2)
         bmi.s   3f
         addq.b  #1,%d1
@@ -477,7 +484,7 @@ draw_jumper:
 3:      move.w  %d7,V_JSAVE(%a5)
         sub.w   #0x20,%d4
         mulu    #3*80,%d4
-        lea     jumper_gfx(%pc),%a4
+        far     jumper_gfx,%a4
         add.w   %d4,%a4
 2:      move.l  %a4,%a0
         moveq   #0,%d3

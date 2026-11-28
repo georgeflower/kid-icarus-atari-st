@@ -243,20 +243,23 @@ V_SPAUSE        = 1594                  | .b  the game is paused ($DF)
 V_S300          = 1596                  | 112: the sound engine's RAM $0300-$036F
 V_APU           = 1708                  | 40: the NES's sound channels (sound.s)
 V_YM            = 1748                  | 12: the YM's registers 0-10 as last set
-V_SNDEND        = 1760
+V_YMC           = 1760                  | .w x3: the NES periods the YM's three were worked out from
+V_SENV          = 1766                  | .l x2: the song's two envelope tables ($AC64's), where they are
+V_SNDEND        = 1774
+V_UNP           = 1774                  | .l  the pause screen's data, unpacked into a buffer not shown
 V_VISIT         = 1574                  | 8: the fortress's rooms come into with the pencil, a bit a room
 V_TV            = 1558                  | 16: the test build's own (test.s; in here, as code past 32 KB
                                         |     cannot reach .data with a PC-relative operand)
-V_SIZE          = 1760
+V_SIZE          = 1778
 SAVESIZE        = 2*SLOTS*SLOT                  | two areas: only two buffers have sprites at a time
 .ifdef TEST
-TESTSIZE        = TEST_FRAMES*74                | as REC in test.s
+TESTSIZE        = TEST_FRAMES*96                | as REC in test.s
 .else
 .ifdef CORRTEST
 TESTSIZE        = 4096
 .else
 .ifdef CHAMBERTEST
-TESTSIZE        = 118784                        | 2700 records of 43 bytes (cham_log)
+TESTSIZE        = 132300                        | 2700 records of 49 bytes (cham_log)
 .else
 .ifdef SNDTEST
 TESTSIZE        = SNDFRAMES*64                  | (tools/sound_test.py)
@@ -279,6 +282,10 @@ CHECKLOG        = 1
 
 | the address of a table past the code, from the first 32 KB of it (the image is linked at 0): where
 | `lea x(%pc)` does not reach any more
+| The NES's "lda #bits, sta $0380 + reg": a request to the sound engine (sound.s), which the VBL takes
+        .macro  snd reg, bits
+        move.b  #\bits,V_SREQ+\reg(%a5)
+        .endm
         .macro  far sym, reg
         lea     _start(%pc),\reg
         add.l   #\sym,\reg
@@ -375,6 +382,7 @@ start:
         moveq   #15,%d0
 3:      move.w  (%a0)+,(%a1)+
         dbra    %d0,3b
+        bsr     snd_init
         lea     vbl_handler(%pc),%a0
         move.l  %a0,0x70.w
         lea     acia_handler(%pc),%a0
@@ -390,7 +398,11 @@ start:
 .endif
         move.w  #0x5A3C,V_EF(%a5)               | (any start but 0)
 .ifdef SNDTEST
-        bsr     snd_init                        | check build: the sound engine alone for SNDFRAMES frames, a
+        move.w  #0xAA00,V_EF(%a5)               | (the engine's random bits as it starts them, $A033)
+                                                | check build: the sound engine alone for SNDFRAMES frames, a
+.ifdef SNDTIME
+        clr.w   V_VBL(%a5)
+.endif
         move.l  V_TESTP(%a5),-(%sp)             | request at the start (and one more at frame SNDAT2); what it
         moveq   #0,%d7                          | writes to the NES's registers and the YM's to C:\SND.BIN
 1:      tst.w   %d7
@@ -404,11 +416,17 @@ start:
 3:
 .endif
         move.w  %d7,-(%sp)
+        bsr     ef_rot
         bsr     snd_frame
         move.w  (%sp)+,%d7
         addq.w  #1,%d7
         cmp.w   #SNDFRAMES,%d7
         bne.s   1b
+.ifdef SNDTIME
+        move.l  V_TESTP(%a5),%a0                | (timing: the VBLs the frames took, behind the log)
+        move.w  V_VBL(%a5),(%a0)+
+        move.l  %a0,V_TESTP(%a5)
+.endif
         lea     sndtest_name(%pc),%a1
         bra     write_log
 sndtest_name:
@@ -435,6 +453,7 @@ sndtest_name:
 .endif
 .endif
         bsr     new_stage
+        bsr     stage_sound
 .ifdef PWSCREEN
         bsr     password_screen                 | check build: the death screen at once
 .endif
@@ -557,6 +576,9 @@ frame:
         bsr     chamber
 .endif
         clr.w   V_DOOR(%a5)
+.ifndef TEST
+        bsr     stage_music                     | ($CBA8: the stage's music again)
+.endif
         bra     frame
 6:      tst.w   V_NEXT(%a5)                     | through the exit door: the score corridor, then the next
         beq.s   2f                              | stage (after 1-3, 1-1 again)
@@ -584,13 +606,18 @@ frame_end:
         bne.s   1f
 4:
 .ifndef TEST
-        moveq   #60,%d7                         | a second's pause, then "SACRED WORDS"
+        moveq   #77,%d7                         | as the NES: 78 frames, the tune of Pit's end ($C0AE), 96
+5:      bsr     wait_vbl                        | more, then "SACRED WORDS" with the tune still playing
+        dbra    %d7,5b
+        snd     4,0x80
+        moveq   #95,%d7
 5:      bsr     wait_vbl
         dbra    %d7,5b
         bsr     password_screen
 .endif
         bsr     rec_back                        | $EADA: back to the record, health $0F
 0:      bsr     new_stage
+        bsr     stage_sound
         bra     frame
 1:
 .ifdef PROF4
@@ -637,6 +664,13 @@ leave:
         move.w  #0x2700,%sr
         move.l  V_OLDVEC(%a5),0x70.w
         move.l  V_OLDVEC+4(%a5),0x118.w
+        lea     0xffff8800.w,%a0                | the sound chip quiet
+        moveq   #8,%d0
+6:      move.b  %d0,(%a0)
+        clr.b   2(%a0)
+        addq.w  #1,%d0
+        cmp.w   #11,%d0
+        bne.s   6b
         move.w  V_OLDRES(%a5),%d0
         move.b  %d0,0xffff820a.w
         lsr.w   #8,%d0
@@ -670,10 +704,22 @@ leave_super:
 
 | ---- interrupts ---------------------------------------------------------------------------------
 vbl_handler:
-        move.l  %a0,-(%sp)
-        lea     vars(%pc),%a0
+.ifdef TEST
+        move.l  %a0,-(%sp)                      | (the test build runs the sound once a game frame, from its
+        lea     vars(%pc),%a0                   | log, which keeps the frame's requests: test.s)
         addq.w  #1,V_VBL(%a0)
         move.l  (%sp)+,%a0
+.else
+        movem.l %d0-%d7/%a0-%a6,-(%sp)
+        lea     vars(%pc),%a5
+        addq.w  #1,V_VBL(%a5)
+.ifndef SNDTEST
+.ifndef CHAMBERTEST
+        bsr     snd_frame                       | the sound engine's frame, as in the NES's NMI (the check
+.endif                                          | builds keep what was asked for their logs instead)
+.endif
+        movem.l (%sp)+,%d0-%d7/%a0-%a6
+.endif
         rte
 
 | The keyboard ACIA: key presses and releases, joystick packets ($FF, then the stick); other IKBD
@@ -741,14 +787,7 @@ wait_frame:
 | $EB59: $26 = ($26 rotated right twice through carry) + $23, once a frame. The NES's carry going in
 | depends on the code before; here it is taken as clear. The test build takes the NES's values instead.
 random:
-        move.b  V_EF(%a5),%d0                   | bank 4 $A25F, once a frame: $EF and $F0 rotated right
-        move.b  V_EF+1(%a5),%d1                 | as one, carry in = bit 1 of $EF xor bit 1 of $F0
-        eor.b   %d1,%d0
-        and.b   #2,%d0
-        neg.b   %d0                             | (X set when not 0)
-        move.w  V_EF(%a5),%d0
-        roxr.w  #1,%d0
-        move.w  %d0,V_EF(%a5)
+        bsr.s   ef_rot
 .ifdef TEST
         bra     test_random
 .else
@@ -761,6 +800,16 @@ random:
         move.b  %d0,V_RNG+1(%a5)
         rts
 .endif
+
+ef_rot: move.b  V_EF(%a5),%d0                   | bank 4 $A25F, once a frame: $EF and $F0 rotated right
+        move.b  V_EF+1(%a5),%d1                 | as one, carry in = bit 1 of $EF xor bit 1 of $F0
+        eor.b   %d1,%d0
+        and.b   #2,%d0
+        neg.b   %d0                             | (X set when not 0)
+        move.w  V_EF(%a5),%d0
+        roxr.w  #1,%d0
+        move.w  %d0,V_EF(%a5)
+        rts
 
 | ---- input --------------------------------------------------------------------------------------
 | The author's controls: up jumps (NES A, held for a higher jump), fire shoots (NES B), down ducks or drops
@@ -1459,7 +1508,7 @@ draw_sprites:
         bne.s   0f
         cmp.w   #0xF0,V_FKIND(%a5)
         bcs.s   0f
-        bsr     draw_boss
+        bsr     draw_boss_far
 0:      bsr     draw_pit                        | first, so the time between taking him off and putting him
         moveq   #0,%d7                          | back is short (the beam may be on the screen): arrows 2, 3
         tst.w   V_HAM(%a5)                      | (the hammer in hand: no first arrow; fortmore.s draws it)
@@ -1479,7 +1528,7 @@ draw_sprites:
         bne.s   4f
         moveq   #2,%d1                          | left
 4:      mulu    #80,%d1
-        lea     stage_table(%pc),%a0
+        far     stage_table,%a0
         add.l   #arrow_gfx-stage_table,%a0
         add.w   %d1,%a0
         moveq   #0,%d3                          | ST line: y + 1 - VIEW_TOP + lag
@@ -1506,7 +1555,7 @@ draw_sprites:
         bne.s   5f
         bsr     draw_fmore                      | the fortress: the map, the hammer
         cmp.w   #0x16,V_FLAY(%a5)
-        beq     draw_shop                       | its shop: the keeper and the items (slots 4-7)
+        beq     draw_shop_far                   | its shop: the keeper and the items (slots 4-7)
         bra     draw_fort                       | its enemies: slots 26-33
 5:      bsr     draw_flock                      | slots 18-25
         bra     draw_group2                     | slots 26-33
@@ -1561,7 +1610,7 @@ draw_flames:
         sub.b   #20,%d4
 5:      moveq   #17,%d1
 8:      mulu    #80,%d0                         | picture d0 at NES (d3, d4), slot d1
-        lea     stage_table(%pc),%a0
+        far     stage_table,%a0
         add.l   #flame_gfx-stage_table,%a0
         add.w   %d0,%a0
 7:      addq.w  #1,%d3
@@ -1587,7 +1636,7 @@ draw_crystals:
         move.b  3(%a2),%d4
         moveq   #38,%d1
         add.w   %d7,%d1
-        lea     stage_table(%pc),%a0
+        far     stage_table,%a0
         add.l   #crystal_gfx-stage_table,%a0
         bsr.s   7b
 2:      addq.w  #1,%d7
@@ -1600,7 +1649,7 @@ flame_tiles:                                    | $D8B7: the four poses' tiles
         .even
 
 draw_pit:
-        lea     stage_table(%pc),%a0            | Pit's head (the top 8 lines, shifted in the air)
+        far     stage_table,%a0            | Pit's head (the top 8 lines, shifted in the air)
         add.l   #pit_frames-stage_table,%a0
         move.w  V_POSE(%a5),%d0
         mulu    #PIT_LINES*10,%d0
@@ -1814,7 +1863,7 @@ draw_hud:
         move.w  %d0,%d6                         | tens
         swap    %d0
         move.w  %d0,%d7                         | ones
-        lea     stage_table(%pc),%a1
+        far     stage_table,%a1
         add.l   #hud_gfx-stage_table,%a1                | 12 characters of 8 lines * 10 bytes
         lea     HUD_HEART*80(%a1),%a2           | group 0: heart | hundreds
         mulu    #80,%d5
@@ -1933,6 +1982,52 @@ clear_hud:                                      | keeps d4-d7
         .include "popup.s"
         .include "password.s"
         .include "score.s"
+| ---- what the game asks of the sound engine (sound.s) ------------------------------------------------
+| $C331: all still, taken by the engine before anything else is asked
+snd_stop:
+        snd     0,0x01
+        bra     wait_vbl
+| $CBA8: the music of where Pit is. A stage: its world's (World 1: song $01); a chamber ($3A 1-15): the
+| enemies' chamber and the training room have a tune, the others and the score corridor none; the
+| fortress ($3A $10 and up): the boss's room has its tune, the room it starts in the fortress's, and the
+| other rooms leave what plays.
+stage_music:
+        cmp.w   #3,V_STAGE(%a5)
+        beq.s   3f
+        move.w  V_DOOR(%a5),%d0
+        bne.s   1f
+        snd     5,0x01
+        rts
+1:      cmp.w   #0x22,%d0
+        beq.s   2f
+        cmp.w   #0x23,%d0
+        beq.s   2f
+        snd     0,0x01
+        rts
+2:      snd     5,0x20
+        rts
+3:      cmp.w   #0x37,V_ROOM(%a5)               | ($CBC8: the boss's room of each fortress)
+        beq.s   2b
+        cmp.w   #0x1B,V_ROOM(%a5)
+        bne.s   4f
+        snd     5,0x40
+4:      rts
+| a stage or the fortress begins ($C093, then $808B or $9152)
+stage_sound:
+.ifndef TEST
+        bsr.s   snd_stop
+        bra.s   stage_music
+.else
+        rts
+.endif
+draw_boss_far:                                  | (stubs in the middle of the code: the first code does not
+        bra     draw_boss                       | reach the last with a 16-bit branch)
+draw_shop_far:
+        bra     draw_shop
+nes_row_far:                                    | (and the other way, for the last code)
+        bra     nes_row
+draw_sprite_far:
+        bra     draw_sprite
         .include "lz.s"                         | (in the middle: called from both ends of the code)
 .ifdef TEST
         .include "test.s"

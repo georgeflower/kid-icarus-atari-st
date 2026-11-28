@@ -254,6 +254,11 @@ menu:
         move.w  #200*LINE/4-1,%d0
 1:      clr.l   (%a0)+
         dbra    %d0,1b
+        move.l  V_SAVEP(%a5),%a0                | (no saved sprites: what the stage's sprites covered
+        move.w  #2*SLOTS-1,%d0                  | is not this screen's to put back)
+11:     clr.w   (%a0)
+        lea     SLOT(%a0),%a0
+        dbra    %d0,11b
         lea     start_text(%pc),%a2
         moveq   #12,%d0
         moveq   #13,%d1
@@ -287,8 +292,10 @@ menu:
         bsr     restore_sprites
         eor.w   #1,V_MSEL(%a5)
         bsr.s   m_cursor
+        snd     1,0x01                          | ($A589: any button pressed)
 5:      bsr     pw_key
         beq.s   3b
+        snd     1,0x01
         move.w  V_K(%a5),%d0
         bsr     restore_sprites
         move.w  V_MSEL(%a5),%d0
@@ -380,13 +387,13 @@ pw_entry:
         moveq   #(V_TU-V_PWC)/2-1,%d0
 1:      clr.w   (%a0)+
         dbra    %d0,1b
-        lea     stage_table(%pc),%a0            | the name table into stage_buf, which the stage fills again
-        add.l   #entry_map-stage_table,%a0
+        lea     stage_table(%pc),%a0            | the screen's data unpacked into stage_buf, which the stage
+        add.l   #entry_pack-stage_table,%a0     | fills again: the name table first (the copy typed into),
+        lea     stage_table(%pc),%a2            | then the tiles and the cursor
+        add.l   #entry_pack_end-stage_table,%a2
         lea     stage_table(%pc),%a1
         add.l   #stage_buf-stage_table,%a1
-        move.w  #E_ROWS*32-1,%d0
-2:      move.b  (%a0)+,(%a1)+
-        dbra    %d0,2b
+        bsr     lz_unpack
 e_again:
         bsr     all_black
         bsr     e_draw
@@ -400,7 +407,10 @@ e_again:
 e_loop:
 3:      bsr     wait_vbl
         bsr     e_pad                           | d0 held, d1 pressed
-        btst    #31,%d0                         | Esc
+        tst.b   %d1                             | ($A589: any button pressed)
+        beq.s   31f
+        snd     1,0x01
+31:     btst    #31,%d0                         | Esc
         bne     8f
         btst    #4,%d1                          | START: the words checked
         bne     e_check
@@ -444,10 +454,10 @@ e_cell:
 e_tile:
         lsl.w   #5,%d4
         lea     stage_table(%pc),%a0
-        add.l   #entry_tiles-stage_table,%a0
+        add.l   #stage_buf-stage_table+o_entry_tiles,%a0
         add.w   %d4,%a0
         lea     stage_table(%pc),%a2
-        add.l   #entry_cursor-stage_table,%a2
+        add.l   #stage_buf-stage_table+o_entry_cursor,%a2
         move.w  %d1,%d0
         mulu    #8*LINE,%d0
         move.l  V_WIN(%a5),%a1
@@ -647,7 +657,7 @@ e_type:
         move.b  V_PWC+1(%a5),0(%a0,%d0.w)
         bsr     e_placecell
         lea     stage_table(%pc),%a0
-        add.l   #entry_chars-stage_table,%a0
+        add.l   #stage_buf-stage_table+o_entry_chars,%a0
         move.w  V_PWC(%a5),%d0
         move.b  0(%a0,%d0.w),%d4
         lea     stage_table(%pc),%a0
@@ -829,6 +839,7 @@ e_check:
 
 | $AC71: "ERROR!TRY AGAIN" on row 16 from column 8 of a black screen for 128 frames, then the words again
 e_wrong:
+        snd     4,0x08                          | $A1AB
         move.l  V_WIN(%a5),%a0
         move.w  #200*LINE/4-1,%d0
 1:      clr.l   (%a0)+
@@ -838,7 +849,7 @@ e_wrong:
         moveq   #0,%d3
         moveq   #0,%d7
 2:      lea     stage_table(%pc),%a0
-        add.l   #entry_error-stage_table,%a0
+        add.l   #stage_buf-stage_table+o_entry_error,%a0
         moveq   #0,%d4
         move.b  0(%a0,%d7.w),%d4
         move.w  %d7,-(%sp)

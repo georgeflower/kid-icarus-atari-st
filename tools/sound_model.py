@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """What the ST makes of the NES's sound registers: the model sound.s follows (and is checked against).
 
-A frame is: the frame counter's write ($4017 = $C0: envelopes, linear counter, lengths and sweeps clocked
-once), the engine's register writes, then the frame's other clocks (envelopes three more times, lengths
-and sweeps once more); then the YM2149's registers are set from what each channel plays:
+A frame on the NES is: the frame counter's write ($4017 = $C0: envelopes, linear counter, lengths and
+sweeps clocked once), the engine's register writes, then the frame's other clocks (envelopes three more
+times, lengths and sweeps once more). Here the clocks between one frame's writes and the next's are done
+together after the writes (four for the envelopes and the linear counter, two for the lengths and the
+sweeps: cheaper on the ST), and then the YM2149's registers are set from what each channel plays:
   A, B   the two pulse channels (period * 2 MHz / 1.79 MHz; the duty is lost)
   C      the triangle as a square at a fixed level, and the noise mixed in while it sounds
 """
@@ -15,23 +17,49 @@ TRI_VOL = 11
 
 
 class Env:
+    """An envelope. The ST keeps its divider and level only while they are heard or about to be (the
+    decay in use, or a start pending): under a fixed level (bit 4) they stand still. A real one runs on
+    unseen; `real` is that one, and `unseen` counts the times a level was used that the two disagree on
+    (tools/sound_test.py fails on any: none of the game's sounds does it)."""
+    unseen = 0
+
     def __init__(self):
         self.reg = self.len = self.start = self.div = self.decay = 0
+        self.real = [0, 0]                      # the real one's divider and level
 
     def clock(self):
+        p = self.reg & 15
         if self.start:
-            self.start, self.decay, self.div = 0, 15, self.reg & 15
-        elif self.div:
+            self.start, self.decay, self.div = 0, 15, p
+            self.real = [p, 15]
+            return
+        d, v = self.real
+        if d:
+            d -= 1
+        else:
+            d = p
+            if v:
+                v -= 1
+            elif self.reg & 0x20:
+                v = 15
+        self.real = [d, v]
+        if self.reg & 0x10:
+            return                              # (the ST's stands still)
+        if self.div:
             self.div -= 1
         else:
-            self.div = self.reg & 15
+            self.div = p
             if self.decay:
                 self.decay -= 1
             elif self.reg & 0x20:
                 self.decay = 15
 
     def level(self):
-        return (self.reg & 15) if self.reg & 0x10 else self.decay
+        if self.reg & 0x10:
+            return self.reg & 15
+        if self.decay != self.real[1] and self.len:
+            Env.unseen += 1
+        return self.decay
 
 
 class Apu:
@@ -102,14 +130,14 @@ class Apu:
             self.tlen -= 1
 
     def frame(self, writes):
-        self.quarter()
-        self.half()
         for reg, v in writes:
             self.write(reg, v)
-        self.quarter()
+        self.quarter()                          # the rest of this frame's clocks...
         self.quarter()
         self.half()
         self.quarter()
+        self.quarter()                          # ...and the next frame's first two, which come before its
+        self.half()                             # writes: the YM is set from the chip as those will find it
         return self.ym()
 
     def ym(self):

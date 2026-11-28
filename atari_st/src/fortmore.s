@@ -40,6 +40,7 @@ f_hosp:
         tst.b   PX(%a5)
         bmi.s   9f
         clr.w   V_EGG(%a5)
+        snd     1,0x10                          | $9363 (each frame he stands there)
 9:      rts
 
 | ---- the fortress's shop (layout $16: $9339 and bank 6 $8B92, then $9369) --------------------------
@@ -173,6 +174,7 @@ f_sword:
         add.b   FC(%a5),%d0
         and.b   #0x7F,%d0
         bne.s   9f
+        snd     0,0x40                          | $8912
         clr.b   6(%a2)                          | $888A
         moveq   #15,%d0
         and.w   V_FKIND(%a5),%d0
@@ -452,6 +454,7 @@ ham_swing:
         cmp.w   #0x0C,%d1
         bcc.s   9f
 1:      move.b  #0x10,V_ARR+2(%a5)
+        snd     1,0x40
 9:      rts
 
 | $D9E1: the hammer against the enemy at a2: only on the frame its swing is at 4; a hit uses the hammer up
@@ -533,6 +536,7 @@ f_statue:
         bpl.s   2f
         move.b  #0xAA,%d0
 2:      move.b  %d0,E_TG(%a2)
+        snd     0,0x20                          | $941A
         bra     ham_used                        | $DA0D
 9:      rts
 
@@ -625,6 +629,7 @@ f_map:
         bcc.s   9b
         st      V_MAPT(%a5)                     | $8A00
         move.b  #1,V_HAVEMAP(%a5)
+        snd     1,0x10
         clr.w   V_MAPO(%a5)
         rts
 

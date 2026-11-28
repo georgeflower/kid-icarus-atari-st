@@ -561,14 +561,19 @@ def fortress_data(rom, L, base):
     return len(braw) + 240 + 272
 
 
+# the effects' own small tables (bank 4), kept behind snd_a100 in this order: sound.s's T_... are their places
+SND_TABS = ((0xA411, 18), (0xA440, 18), (0xA5D5, 11), (0xA5E0, 6), (0xA5E6, 19), (0xA5F9, 6), (0xA731, 25))
+
+
 def sound_data(rom, L):
-    """The sound engine's tables and music (bank 4): $A100-$A20F (the effects' register values, the drums,
-    the routine tables) and $AAFA-$BB31 (periods, note lengths, the songs' index, envelopes, headers and
-    tracks), as they are in the ROM: sound.s reads them by their NES addresses."""
+    """The sound engine's tables and music (bank 4): $A100-$A17D (the effects' register values, the drums)
+    with the effects' small tables behind them, and $AAFA-$BB31 (periods, note lengths, the songs' index,
+    envelopes, headers and tracks), as they are in the ROM: sound.s reads them by their NES addresses."""
     b4 = open(rom, "rb").read()[16 + 4 * 0x4000:16 + 5 * 0x4000]
-    for lab, a, e, com in (("snd_a100", 0xA100, 0xA210, "$A100-$A20F"), ("snd_data", 0xAAFA, 0xBB32, "$AAFA-$BB31")):
+    tabs = b"".join(b4[a - 0x8000:a - 0x8000 + n] for a, n in SND_TABS)
+    for lab, d, com in (("snd_a100", b4[0x2100:0x217E] + tabs, "$A100-$A17D, then the effects' tables"),
+                        ("snd_data", b4[0x2AFA:0x3B32], "$AAFA-$BB31")):
         L.append("%s:                       | the sound engine's data, %s" % (lab, com))
-        d = b4[a - 0x8000:e - 0x8000]
         for i in range(0, len(d), 32):
             L.append("        .byte " + ",".join("%d" % v for v in d[i:i + 32]))
     L.append("        .even")
@@ -643,6 +648,41 @@ def entry_screen(rom, L):
     if len(tiles) > 255:
         raise SystemExit("entry screen: too many tiles")
     words(L, "entry_cursor", [lines], "the cursors: sprite tile $0A, palette 1, behind the background")
+
+
+def pack_tail(L, first, name, what):
+    """The data lines from the label `first` to the end of L are taken out and put back packed (LZ4) as
+    <name>_pack ... <name>_pack_end, with o_<label> = each label's place in the unpacked bytes: for screens
+    that are only on now and then, unpacked when they open (pause.s, password.s)."""
+    i0 = next(i for i, ln in enumerate(L) if ln.startswith(first + ":"))
+    buf, offs = bytearray(), []
+    for ln in L[i0:]:
+        code = ln.split("|")[0].strip()
+        if not code:
+            continue
+        if code.endswith(":"):
+            offs.append((code[:-1], len(buf)))
+        elif code.startswith(".byte"):
+            buf += bytes(int(v, 0) for v in code[5:].split(","))
+        elif code.startswith(".word"):
+            for v in code[5:].split(","):
+                buf += int(v, 0).to_bytes(2, "big")
+        elif code == ".even":
+            buf += b"\0" * (len(buf) & 1)
+        else:
+            raise SystemExit("pack_tail: " + ln)
+    packed = lzpack.pack(bytes(buf))
+    assert lzpack.unpack(packed) == bytes(buf)
+    print("%s: %d bytes packed to %d" % (name, len(buf), len(packed)))
+    del L[i0:]
+    for lab, o in offs:
+        L.append("        .equ    o_%s, %d" % (lab, o))
+    L.append("%s_pack:                     | %s, packed (tools/lzpack.py): %d bytes unpacked" % (name, what, len(buf)))
+    for i in range(0, len(packed), 32):
+        L.append("        .byte " + ",".join("%d" % b for b in packed[i:i + 32]))
+    L.append("%s_pack_end:" % name)
+    L.append("        .even")
+    return len(buf)
 
 
 def words(L, label, pictures, comment=""):
@@ -783,7 +823,9 @@ def main():
           "the fire arrows' flame ($D8B7): four poses, 8 x 8 on the left of 16")
     PL = []                                     # (far data: at the end, past what the code reaches pc-relative)
     pause_screen(args.rom, PL)
+    pack_tail(PL, "pause_map", "pause", "the pause screen's tiles, map and pictures")
     entry_screen(args.rom, PL)
+    entry_size = pack_tail(PL, "entry_map", "entry", "the entry screen's map (first: stage_buf is its copy), tiles and cursor")
     words(L, "crystal_gfx", [compose(w1, [(0x99, 0, 0, 0)], 8, nes_pal[16:20], base)],
           "a protective crystal ($D93D: tile $99, palette 0)")
     words(L, "hud_gfx", hud, "digits, heart, health box")
@@ -1087,6 +1129,8 @@ def main():
     L.append("        .long   " + ", ".join("s%d_pack-stage_packs, s%d_pack_end-stage_packs" % (n, n) for n in (1, 2, 3)))
     stage_buf = max(stage_buf, title_screen(args.rom, PL), fortress_data(args.rom, PL, base))
     sound_data(args.rom, PL)
+    if entry_size > stage_buf:
+        raise SystemExit("the entry screen does not fit stage_buf")
     L.append("stage_buf:                      | the stage being played, unpacked (at the title: the title)")
     L.append("        .space  %d" % stage_buf)
     L.append("        .even")

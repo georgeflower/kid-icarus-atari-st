@@ -85,8 +85,11 @@ def main():
             badym += 1
             if badym <= 6:
                 print("frame %4d  YM model %s\n            ST       %s" % (f, ym[f], st[f][1]))
+    unseen = sound_model.Env.unseen
+    if unseen:
+        print("%d times a level was used that the ST's envelope has not kept (see tools/sound_model.py)" % unseen)
     print("%d frames compared: %d differ in the NES's registers, %d more in the YM's" % (min(len(nes), len(st)), bad, badym))
-    sys.exit(1 if bad or badym else 0)
+    sys.exit(1 if bad or badym or unseen else 0)
 
 
 if __name__ == "__main__":

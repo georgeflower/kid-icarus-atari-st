@@ -40,10 +40,17 @@ test_random:
         move.b  0(%a0,%d0.w),V_RNG+1(%a5)
 9:      rts
 
-REC     = 90                            | bytes logged a frame
+REC     = 96                            | bytes logged a frame
 
 | the NES's enemies, counter, health, hurt counter and hearts at the start (from tools/pit_test.py)
 test_init:
+.ifndef NOSND
+        move.b  #0x01,V_SREQ+5(%a5)             | music plays, as in the game (the stage's, the fortress's),
+        cmp.w   #3,V_STAGE(%a5)                 | so that the frames' times are the game's
+        bne.s   0f
+        move.b  #0x40,V_SREQ+5(%a5)
+0:      bsr     snd_frame
+.endif
         lea     stage_table(%pc),%a0             | (far)
         add.l   #test_start-stage_table,%a0
         lea     V_EN(%a5),%a1
@@ -214,8 +221,17 @@ test_log:
         move.l  V_FLM+4(%a5),(%a0)+
         move.l  V_CRY(%a5),(%a0)+               | the crystals
         move.l  V_CRY+4(%a5),(%a0)+
-42:
+42:     move.l  V_SREQ(%a5),(%a0)+              | what the frame asked of the sound engine ($0380-$0385)
+        move.w  V_SREQ+4(%a5),(%a0)+
         addq.w  #1,T_FRAME(%a4)
+.ifndef NOSND
+        movem.l %d1-%d7/%a0-%a4/%a6,-(%sp)      | and the engine's frame (the game runs it from the VBL);
+        bsr     snd_frame                       | NOSND=1 leaves it out, to see what it costs
+        movem.l (%sp)+,%d1-%d7/%a0-%a4/%a6
+.else
+        clr.l   V_SREQ(%a5)
+        clr.w   V_SREQ+4(%a5)
+.endif
         moveq   #0,%d0
         rts
 9:      moveq   #1,%d0

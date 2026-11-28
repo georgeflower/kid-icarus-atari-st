@@ -1,5 +1,9 @@
 # Kid Icarus for the Atari ST: assets -> as -> ld -> objcopy -> PRG -> disk.
 # Same toolchain as the Zelda 1 port: GNU binutils for m68k, python3.
+# From PowerShell or cmd.exe make hands these commands to cmd.exe, which cannot run them.
+ifeq ($(OS),Windows_NT)
+$(error This Makefile needs a Linux shell. On Windows build inside WSL: type wsl, cd to the repository under /mnt/<drive>/..., then make -C atari_st disk)
+endif
 BUILD_DIR := build
 SRC_DIR := src
 TOOLS_DIR := tools
@@ -11,7 +15,7 @@ LD := $(TOOLCHAIN_PREFIX)ld
 OBJCOPY := $(TOOLCHAIN_PREFIX)objcopy
 NM := $(TOOLCHAIN_PREFIX)nm
 
-ASFLAGS := -m68000 -I $(BUILD_DIR)/generated -I $(SRC_DIR) $(if $(NOBEAM),--defsym NOBEAM=1) $(if $(PROF),--defsym PROF$(PROF)=1) $(if $(START_STAGE),--defsym START_STAGE=$(START_STAGE)) $(if $(START_EXIT),--defsym START_EXIT=1) $(if $(START_ROOM),--defsym TEST_ROOM=$(START_ROOM)) $(if $(PAUSESHOT),--defsym PAUSESHOT=1) $(if $(BOSSHP),--defsym BOSSHP=$(BOSSHP))
+ASFLAGS := -m68000 -I $(BUILD_DIR)/generated -I $(SRC_DIR) $(if $(NOBEAM),--defsym NOBEAM=1) $(if $(NOSND),--defsym NOSND=1) $(if $(PROF),--defsym PROF$(PROF)=1) $(if $(START_STAGE),--defsym START_STAGE=$(START_STAGE)) $(if $(START_EXIT),--defsym START_EXIT=1) $(if $(START_ROOM),--defsym TEST_ROOM=$(START_ROOM)) $(if $(PAUSESHOT),--defsym PAUSESHOT=1) $(if $(BOSSHP),--defsym BOSSHP=$(BOSSHP))
 LDFLAGS := -T link.ld -nostdlib -e _start
 
 OBJ := $(BUILD_DIR)/icarus.o

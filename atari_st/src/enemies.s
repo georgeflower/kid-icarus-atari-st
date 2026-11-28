@@ -120,6 +120,7 @@ walker:
         or.b    #2,%d0
         move.b  %d0,E_FL(%a2)
         move.b  #0xFF,E_TG(%a2)
+        snd     1,0x08
         bra     score_kill                      | $8FC9
 2:      bsr     touch_pit                       | $DA41
         bsr     walk_ai                         | $9017
@@ -289,6 +290,7 @@ heart_taken:
 | the heart is taken (worth d1, $DE04): hearts get 1, 5 or 10 ($DE79: under 3, 3-4, 5 and over), skill
 | the points of the worth ($E328), unless the hearts reach 999 then (held there); the enemy goes
 add_hearts:
+        snd     1,0x10                          | $DDE3, $DF49
         bsr     remove
         and.w   #0xFF,%d1
         move.w  %d1,-(%sp)
@@ -404,6 +406,7 @@ touch_pit:
 6:      clr.b   E_VX(%a2)
 hurt_pit:                                       | $DA8B: hurt without the push (a2: whose damage)
         move.b  #0x7F,INV(%a5)
+        snd     1,0x80
         bsr     skill_hurt                      | $DA99
         moveq   #0,%d0                          | $DB4E
         move.b  E_FL(%a2),%d0

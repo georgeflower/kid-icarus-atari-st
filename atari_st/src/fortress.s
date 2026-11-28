@@ -438,6 +438,7 @@ fort_frame:
 3:      bsr     fort_enter                      | 4: Pit where he comes in ($9807), the enemies ($82C4), then 5
         bsr     shop_stock                      | ($92EF: a shop's kind, items and prices, $8B5D)
         bsr     fort_place
+        bsr     stage_music                     | $9152
         move.w  #5,V_FSTATE(%a5)
         bra     frame_end
 2:      addq.w  #1,V_FT(%a5)                    | going out: 47 frames ($E173), then the next room

@@ -10,7 +10,22 @@ PZ_COUNT        = 33
 PZ_STAGE        = 44
 
 pause:
+        st      V_SPAUSE(%a5)                   | ($DF: the sound engine's pause)
         bsr     all_black
+        move.l  V_WIN(%a5),%d0                  | the screen's tiles, map and pictures are kept packed: they
+        sub.l   V_BUF(%a5),%d0                  | are unpacked into a buffer that is not the one shown (the
+        divu    #BUFSIZE,%d0                    | stage is drawn again in all four afterwards)
+        addq.w  #2,%d0
+        and.w   #3,%d0
+        mulu    #BUFSIZE,%d0
+        add.l   V_BUF(%a5),%d0
+        move.l  %d0,V_UNP(%a5)
+        move.l  %d0,%a1
+        lea     stage_table(%pc),%a0
+        add.l   #pause_pack-stage_table,%a0
+        lea     stage_table(%pc),%a2
+        add.l   #pause_pack_end-stage_table,%a2
+        bsr     lz_unpack
         move.l  V_WIN(%a5),%a0                  | the margins black (the status is drawn again after)
         move.w  #199,%d0
 1:      clr.l   (%a0)
@@ -23,8 +38,8 @@ pause:
         clr.l   156(%a0)
         lea     LINE(%a0),%a0
         dbra    %d0,1b
-        lea     stage_table(%pc),%a2            | (far)
-        add.l   #pause_map-stage_table,%a2              | the 25 rows of tiles
+        move.l  V_UNP(%a5),%a2
+        add.w   #o_pause_map,%a2                | the 25 rows of tiles
         moveq   #0,%d1
 2:      moveq   #0,%d2
 3:      moveq   #0,%d0
@@ -123,9 +138,11 @@ pause:
 71:
         move.l  V_SPAL(%a5),%a0
         bsr     set_colours
+        clr.b   V_SPAUSE(%a5)
         moveq   #0,%d0
         rts
-8:      moveq   #1,%d0
+8:      clr.b   V_SPAUSE(%a5)
+        moveq   #1,%d0
         rts
 
 | A fortress's map (name table rows 4-11, columns 20-27; $9274 fills it with tile $7A when the fortress
@@ -142,8 +159,8 @@ p_map:  cmp.w   #3,V_STAGE(%a5)
         bne.s   1b
 9:      rts
 | room d5's place on the map drawn (keeps d5, d7)
-p_room: lea     stage_table(%pc),%a0            | (far)
-        add.l   #pause_mapt-stage_table,%a0
+p_room: move.l  V_UNP(%a5),%a0
+        add.w   #o_pause_mapt,%a0
         move.w  %d5,%d1
         lsr.w   #3,%d1
         moveq   #7,%d2
@@ -224,8 +241,8 @@ p_num:
         bne.s   2b
 9:      rts
 p_digit:
-        lea     stage_table(%pc),%a0            | (far)
-        add.l   #pause_digits-stage_table,%a0
+        move.l  V_UNP(%a5),%a0
+        add.w   #o_pause_digits,%a0
         add.w   %d6,%a0
         move.b  0(%a0,%d0.w),%d0
         bra.s   p_tile_row
@@ -253,8 +270,8 @@ p_tile_row:
         rts
 p_tile:
         lsl.w   #5,%d0
-        lea     stage_table(%pc),%a0            | (far)
-        add.l   #pause_tiles-stage_table,%a0
+        move.l  V_UNP(%a5),%a0
+        add.w   #o_pause_tiles,%a0
         add.w   %d0,%a0
         move.w  %d1,%d0
         mulu    #8*LINE,%d0
@@ -366,8 +383,8 @@ p_pic175:
 | picture d1 of pause_gfx at x d0, OAM y d3, d6 lines; keeps d0, d2, d4, d7, a2
 p_pic:
         movem.l %d0/%d2/%d4/%d7/%a2,-(%sp)
-        lea     stage_table(%pc),%a0            | (far)
-        add.l   #pause_gfx-stage_table,%a0
+        move.l  V_UNP(%a5),%a0
+        add.w   #o_pause_gfx,%a0
         mulu    #16*10,%d1
         add.l   %d1,%a0
         sub.w   #15,%d3                         | the window's line

@@ -52,6 +52,13 @@ def nes_run():
     KIND = n.ram[0x4EB]
     fc = n.ram[0x14]
     out, rng = [], []
+    req = [0] * 6                               # what the room asks of the sound engine ($0380-$0385), as
+                                                # the engine finds it in the NMI (the fixed bank's jsr $A003)
+    def sound_hook(m):
+        for k in range(6):
+            if m.ram[0x380 + k]:
+                req[k] = m.ram[0x380 + k]
+    n.hooks = {0xC85E: sound_hook}
     for f in range(frames):
         p = pad(f); n.pad = nesrun.parse_buttons(B[p]) if p else 0
         n.frame()
@@ -71,7 +78,8 @@ def nes_run():
         for i in range(8):
             s = 0x760 + 16 * i
             rec += [n.ram[s], n.ram[s + 1], n.ram[s + 3]] if door in (0x22, 0x23) or ((SHOP or GOD) and i < 4) else [0, 0, 0]
-        out.append(rec)
+        out.append(rec + req)
+        req[:] = [0] * 6
     return out, rng, fc
 
 nes, rng, fc = nes_run()
@@ -106,14 +114,18 @@ subprocess.run(['timeout', '600', 'hatari', '--confirm-quit', 'false', '--tos',
                 '--sound', 'off', '--run-vbls', str(frames * 2 + 1500)] + (['--avirecord', '--avi-file', avi] if avi else []),
                env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 data = open(HD + '/CHAM.BIN', 'rb').read()
-R = 43
+R = 49
 st = [list(data[i:i + R]) for i in range(0, len(data) - R + 1, R)]
 if door == 0x22:
     for r in st: r[3:19] = [0] * 16
 if SHOP or door == 0x24:
     for r in st: r[31:43] = [0] * 12
-bad = [i for i in range(min(len(nes), len(st))) if nes[i] != st[i]]
-print('differ', len(bad), 'lens', len(nes), len(st))
+bad = [i for i in range(min(len(nes), len(st))) if nes[i][:43] != st[i][:43]]
+snd = [i for i in range(min(len(nes), len(st))) if nes[i][43:] != st[i][43:]]
+for i in snd[:8]:
+    print(i, 'sound requests ($0380-$0385)  NES', bytes(nes[i][43:]).hex(' '), ' ST', bytes(st[i][43:]).hex(' '))
+print('differ', len(bad), 'lens', len(nes), len(st), ' sound: %d frames with requests, %d differ'
+      % (sum(1 for r in nes if any(r[43:])), len(snd)))
 if os.environ.get("COL"):
     c = int(os.environ["COL"]); a, b = int(os.environ.get("FROM", "0")), int(os.environ.get("FROM", "0")) + 40; print("NES", [r[c] for r in nes[a:b]]); print("ST ", [r[c] for r in st[a:b]])
 for i in bad[:2] + [b for b in bad if b > 5][:3]:

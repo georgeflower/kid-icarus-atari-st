@@ -5,8 +5,8 @@
 | 100 a frame, then 10, then 1; then skill goes into `total_skill` at once and the health containers follow
 | from `total_score` (20,000: 1, 50,000: 2, 100,000: 3, 200,000: 4); when that adds one, "POWER UP!" is
 | written above him (the chambers' text, script 13, on name table 2) and the new cell comes when it ends.
-| At x $F8 he is put at 255 and the next stage begins a frame later. Not done yet: the sounds, the door's
-| entry animation.
+| At x $F8 he is put at 255 and the next stage begins a frame later. Not done yet: the door's entry
+| animation.
 
 corridor:
         bsr     wait_vbl                        | the picture: black, then the corridor in 1-1's colours
@@ -44,6 +44,7 @@ corridor:
         lea     corr_coll(%pc),%a0
         move.l  %a0,V_SCOLL(%a5)
         move.w  #15,V_SROWS(%a5)
+        snd     4,0x40                          | $91D3: the corridor's tune (the stage's music plays until it)
         move.w  #8,V_PX(%a5)                    | $91B7: Pit at (144, 8)
         move.w  #0x90,V_PY(%a5)
         clr.w   V_ST(%a5)                       | on the ground ($1E); he drops off the doorway step
@@ -98,7 +99,10 @@ c_frame:
         beq.s   6f
         moveq   #0,%d0                          | the containers into health_bars, and walk on
         move.b  V_C67(%a5),%d0
-        move.w  %d0,V_BARS(%a5)
+        cmp.w   V_BARS(%a5),%d0
+        beq.s   31f
+        snd     3,0x80                          | $9204: one more
+31:     move.w  %d0,V_BARS(%a5)
         move.l  V_WIN(%a5),%a0                  | (the new cells on the status)
         bsr     draw_hud
         addq.b  #1,V_CS(%a5)
@@ -159,15 +163,19 @@ c_tally:
         bcc.s   9f
         move.b  V_CT(%a5),V_C63(%a5)            | 3, 5 ($9332)
         clr.b   V_CT(%a5)
-        bra.s   t_end
+        bra     t_end
 t1:     move.b  #4,V_C66(%a5)                   | $9358: from the 100s
 t_end:  clr.b   V_C61(%a5)                      | $933D
         clr.b   V_C62(%a5)
 9:      rts
-t2:     moveq   #0,%d0                          | $9360: one step of the largest chunk left
+t2:     moveq   #0x0F,%d0                       | $934C: a tick every 16 frames
+        and.w   V_FC(%a5),%d0
+        bne.s   21f
+        snd     1,0x01
+21:     moveq   #0,%d0                          | $9360: one step of the largest chunk left
         move.b  V_C66(%a5),%d0
         cmp.b   #7,%d0
-        bcc.s   t_end
+        bcc     t_end
         lsl.w   #2,%d0
         lea     tally_chunks(%pc),%a0
         move.l  0(%a0,%d0.w),%d2
@@ -186,14 +194,14 @@ t2:     moveq   #0,%d0                          | $9360: one step of the largest
 1:      addq.b  #1,V_C66(%a5)
         bra.s   t2
 t4:     tst.b   V_C63(%a5)                      | $9458: "POWER UP!" (text script 13, about 80 frames),
-        beq.s   t_end                           | then on when it has ended ($04E2 = 0)
+        beq     t_end                           | then on when it has ended ($04E2 = 0)
         tst.b   V_C62(%a5)
         bne.s   1f
         move.w  #13,V_TXS(%a5)
         move.b  #1,V_C62(%a5)
         rts
 1:      tst.w   V_TXS(%a5)
-        beq.s   t_end
+        beq     t_end
         rts
 
 | $921F: skill into total_skill (chunk by chunk, a chunk that would pass 2^24 is lost), the containers

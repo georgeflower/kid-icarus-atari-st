@@ -53,6 +53,7 @@ text_step:
         bcc.s   2f
         bsr     tx_put                          | a character
         addq.w  #1,V_TXI(%a5)
+        snd     1,0x01                          | $95FA
 9:      rts
 2:      bne.s   3f
         tst.w   V_TXN(%a5)                      | $FC n: wait n steps ($961A)
@@ -711,7 +712,8 @@ gi_points:
         bsr     points
         lea     V_SKILL(%a5),%a0
         bsr     add3
-gi_yes: moveq   #1,%d0
+gi_yes: snd     1,0x10                          | $8EA6
+        moveq   #1,%d0
         rts
 gi_no:  moveq   #0,%d0
         rts
@@ -875,6 +877,7 @@ train_one:
 2:      rts
 11:     addq.b  #1,E_FL(%a2)                    | none left: the end ($DD9D), timer $FF
         st      E_TG(%a2)
+        snd     1,0x08                          | $88F7
         rts
 3:      bsr     touch_pit                       | $DA41
         bsr     move_obj                        | $DBF8
@@ -1068,6 +1071,7 @@ gift_9:                                         | $8AD2
         cmp.w   #5,%d0
         bcc.s   9b
         addq.w  #1,V_STR(%a5)
+        snd     3,0x80                          | $8B0E
         rts
 
 | ---- the sacred treasures' list and switch (each frame: $E195 -> $E4BB, then $C453) ---------------------

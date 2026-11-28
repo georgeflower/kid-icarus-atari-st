@@ -20,6 +20,7 @@ chamber:
 1:      bsr     wait_vbl
         dbra    %d7,1b
         bsr     all_black
+        bsr     stage_music                     | $8266: the room's tune, or none
         move.w  V_ST(%a5),-(%sp)                | (Pit's state and fall speed stay: $81C2 sets only y, x, x
         move.w  V_YS(%a5),-(%sp)                | speed)
         bsr     stage_objects                   | no enemies, arrows or saved sprites
@@ -450,6 +451,7 @@ pot:
         bsr     skill_sub
         and.b   #0x7F,1(%a2)
         move.b  #0xC0,2(%a2)
+        snd     0,0x80                          | $8467
 9:      rts
 p_broken:
         move.b  2(%a2),%d0
@@ -476,6 +478,7 @@ p_broken:
         bne.s   9f
         move.w  #9,V_RSTATE(%a5)                | the god: $856B
         move.w  #0xFF,V_RTIME(%a5)
+        snd     5,0x80                          | (his tune)
 9:      rts
 2:      move.b  %d1,4(%a2)
         rts
@@ -490,6 +493,7 @@ p_shown:                                        | $857B: Pit takes it
         bsr.s   content_pic
         bsr     heart_taken
         bne.s   9b
+        snd     1,0x10                          | $858A
         lea     V_POTS(%a5),%a0                   | $8607: the whole pots go
         moveq   #POT_N-1,%d0
 1:      tst.b   1(%a0)
@@ -596,6 +600,7 @@ last_pot:
         or.b    #8,%d0
         or.b    %d1,%d0
         move.b  %d0,1(%a2)
+        snd     3,0x80                          | $84A5
 9:      rts
 
 | $80F2: at the end only a god stays (whole or not)
@@ -755,6 +760,7 @@ l_alive:                                        | $871D
 1:      move.b  #0xF8,(%a0)
         addq.b  #1,E_FL(%a2)
         st      E_TG(%a2)
+        snd     1,0x08                          | $8741
         rts
 2:      bsr     touch_pit                       | $DA41
         move.b  #0x30,%d4                       | $8762: across x $30-$D0, lines $30-$C0
@@ -879,7 +885,7 @@ cham_pad_end:
         .even
 cham_log:                                       | Pit's y, x, the hearts' low byte, the pots' flags and timers
         cmp.w   #CHAMIDLE,V_CTEST(%a5)
-        bcs     9f
+        bcs     8f
         move.l  V_TESTP(%a5),%a0
         move.b  V_PY+1(%a5),(%a0)+
         move.b  V_PX+1(%a5),(%a0)+
@@ -951,6 +957,12 @@ cham_log:                                       | Pit's y, x, the hearts' low by
         move.b  3(%a1),(%a0)+
         lea     16(%a1),%a1
         dbra    %d0,2b
+        lea     V_SREQ(%a5),%a1                 | and what the frame asked of the sound engine (byte by
+        moveq   #5,%d0                          | byte: the log's place may be odd)
+7:      move.b  (%a1)+,(%a0)+
+        dbra    %d0,7b
         move.l  %a0,V_TESTP(%a5)
+8:      clr.l   V_SREQ(%a5)
+        clr.w   V_SREQ+4(%a5)
 9:      rts
 .endif

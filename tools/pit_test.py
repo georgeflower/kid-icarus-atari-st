@@ -82,6 +82,13 @@ def run_nes(rom, steps, frames, start=None, state=None):
     global LAGS
     LAGS = 0
     last_fc = nes.ram[0x14]
+    req = [0] * 6                               # what the game asks of the sound engine: $0380-$0385 as the
+                                                # engine finds them in the NMI (the fixed bank's jsr $A003)
+    def sound_hook(m):
+        for k in range(6):
+            if m.ram[0x380 + k]:
+                req[k] = m.ram[0x380 + k]
+    nes.hooks = {0xC85E: sound_hook}
     for n, b in steps:
         nes.pad = nesrun.parse_buttons(b)
         for _ in range(n):
@@ -107,7 +114,8 @@ def run_nes(rom, steps, frames, start=None, state=None):
             g2 = tuple(nes.ram[0x760 + 16 * k + i] for k in range(4) for i in range(4))
             sc = tuple(nes.ram[0x131:0x137])
             fl = tuple(nes.ram[0x740 + i] for i in range(16))
-            out.append((nes.ram[0x723], nes.ram[0x720], fd, arr, en, extra, flk, g2, sc, fl))
+            out.append((nes.ram[0x723], nes.ram[0x720], fd, arr, en, extra, flk, g2, sc, fl, tuple(req)))
+            req[:] = [0] * 6
             RNG.append(prev_rng)
             prev_rng = nes.ram[0x26]
     return fc0, out[:frames]
@@ -166,7 +174,7 @@ def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
     if not os.path.exists(log):
         raise SystemExit("the ST test wrote no log (did it run? is --tos right?)")
     d = open(log, "rb").read()
-    return [struct.unpack(">4H8B16B2BH16B16B6B16B", d[i:i + 90]) for i in range(0, len(d), 90)]
+    return [struct.unpack(">4H8B16B2BH16B16B6B16B6B", d[i:i + 96]) for i in range(0, len(d), 96)]
 
 
 def main():
@@ -200,8 +208,9 @@ def main():
     cam_nes0 = nes[0][2]
     cam_st0 = st[0][2]
     bad = 0
+    snd_bad = []
     for i, (a, b) in enumerate(zip(nes, st)):
-        nx, ny, nfd, narr, nen, nextra, nflk, ng2, nsc, nfl = a
+        nx, ny, nfd, narr, nen, nextra, nflk, ng2, nsc, nfl, nreq = a
         sx, sy, scam, vbl = b[:4]
         sarr = b[4:12]
         sen = b[12:28]
@@ -212,6 +221,9 @@ def main():
         sg2 = b[47:63]
         ssc = tuple(b[63:69])
         sfl = b[69:85]
+        sreq = tuple(b[85:91])
+        if nreq != sreq:
+            snd_bad.append((i, nreq, sreq))
         # camera: NES FD/$1A count down as the ST's world line does
         dn = (cam_nes0 - nfd) if nfd <= cam_nes0 else None
         ds = cam_st0 - scam
@@ -237,8 +249,12 @@ def main():
         print("frames that took more than a VBL:", " ".join(str(i) for i in late[:40]) + (" ..." if len(late) > 40 else ""))
     if LAGS:
         print("the NES lagged %d frames (left out of the comparison)" % LAGS)
-    print("%d frames compared, %d differ; %d frames were lost (took more than a VBL)" % (min(len(nes), len(st)), bad, slow))
-    sys.exit(1 if bad else 0)
+    for i, nreq, sreq in snd_bad[:12]:
+        print("frame %4d  sound requests ($0380-$0385)  NES %s  ST %s" % (i, bytes(nreq).hex(" "), bytes(sreq).hex(" ")))
+    asked = sum(1 for a in nes if any(a[10]))
+    print("%d frames compared, %d differ; %d frames were lost (took more than a VBL); sound: %d frames with "
+          "requests, %d differ" % (min(len(nes), len(st)), bad, slow, asked, len(snd_bad)))
+    sys.exit(1 if bad or snd_bad else 0)
 
 
 if __name__ == "__main__":

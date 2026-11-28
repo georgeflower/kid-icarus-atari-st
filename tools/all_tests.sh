@@ -34,7 +34,7 @@ run fort_boss $T tools/scripts/fort_boss.txt --state build/f1_r37.pkl
 run fort_boss2 $T tools/scripts/fort_boss2.txt --state build/f1_r37.pkl --poke 156=3,6B=12
 run fort_boss_end $T tools/scripts/fort_boss_end.txt --state build/f1_r37.pkl --poke 6B=1
 run fort_shop $T tools/scripts/fort_shop.txt --state build/f1_r04.pkl --poke 14A=FF
-printf '%-10s ' room20; python3 tools/room_test.py 20 274 room20 520 1 2>&1 | grep differ
+printf '%-10s ' room20; FCADJ=1 python3 tools/room_test.py 20 274 room20 520 1 2>&1 | grep differ
 printf '%-10s ' room22; FCADJ=1 CHAMST=0x80 python3 tools/room_test.py 22 4 room22 700 2>&1 | grep differ
 printf '%-10s ' room25; FCADJ=1 CHAMST=0x80 HEARTS=500 python3 tools/room_test.py 25 5 room25 700 2>&1 | grep differ
 printf '%-10s ' room26; FCADJ=1 CHAMST=0x80 HEARTS=500 python3 tools/room_test.py 26 5 room26 700 2>&1 | grep differ

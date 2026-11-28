@@ -39,6 +39,8 @@ title:
         lea     stage_table(%pc),%a0
         add.l   #title_pal-stage_table,%a0
         bsr     set_colours
+        bsr     snd_stop                        | $A0A5: the title's tune
+        snd     4,0x10
 4:      bsr     wait_vbl
         lea     V_KEYS(%a5),%a0
         tst.b   0x10(%a0)                       | Q
@@ -83,7 +85,8 @@ title:
         dbra    %d6,62b
         bsr.s   t_show
         bra     4b
-7:      moveq   #0,%d0
+7:      bsr     snd_stop                        | $A0BA
+        moveq   #0,%d0
         rts
 8:      moveq   #-1,%d0
         rts

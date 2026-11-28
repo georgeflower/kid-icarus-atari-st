@@ -11,7 +11,8 @@ Stages 1-1 to 1-3: the scrolling, Pit's movement and shooting, World 1's enemies
 are in, with its enemies (flyers, walkers, the snakes from the jars, the swords, the eggplant wizards, who
 do turn Pit into an eggplant), the hospital that cures him, the shop, the hammer (Return) that breaks the
 statues and frees the centurions, the map with pencil and torch on the pause screen, and Twinbellows at
-the end with the centurions fighting beside Pit. After him the game starts again at 1-1: World 2 is next. What is left is in [PLAN.md](PLAN.md).
+the end with the centurions fighting beside Pit. Music and sound effects are the game's own, played by
+its sound engine on the ST's sound chip. After Twinbellows the game starts again at 1-1: World 2 is next. What is left is in [PLAN.md](PLAN.md).
 
 Controls: joystick or cursor keys. Up jumps (hold it for a higher jump), fire shoots, down ducks or drops
 through a platform. To shoot upwards, hold fire and push up; while up stays pushed, every press of fire
@@ -37,6 +38,7 @@ The build reads the ROM from `ext/KidIcarus.nes` (`make -C atari_st ROM=...` for
 ```
 python3 tools/pit_test.py ext/KidIcarus.nes tools/scripts/pit_walk.txt --tos etos512k.img
 sh tools/all_tests.sh ext/KidIcarus.nes etos512k.img      # every comparison, a line each
+sh tools/sound_tests.sh ext/KidIcarus.nes etos512k.img    # the sound engine against the NES's
 ```
 
 ## Study the NES game

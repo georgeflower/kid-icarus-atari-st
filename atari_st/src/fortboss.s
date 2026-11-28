@@ -171,6 +171,7 @@ b_cent:
         bsr     arrow_hit
         bne.s   9f
 1:      move.b  #0x81,E_FL(%a0)
+        snd     0,0x80                          | $9801
         moveq   #0,%d0
 9:      rts
 
@@ -274,6 +275,7 @@ b_draw:
         rts
 | $A86F, $AB31: 5 for the hammer or a centurion's arrow, strength + 1 for Pit's own
 b_struck:
+        snd     4,0x04                          | $A877
         moveq   #5,%d0
         tst.w   V_HAM(%a5)
         bne.s   2f
@@ -391,7 +393,8 @@ b_4:    move.w  V_BDP(%a5),%d0
         move.b  E_Y(%a2),V_BPY(%a5)
         move.b  E_X(%a2),V_BPX(%a5)
         rts
-1:      lea     bd_len-1(%pc),%a0
+1:      snd     0,0x20                          | $9A8F: each frame of it
+        lea     bd_len-1(%pc),%a0
         move.b  0(%a0,%d0.w),%d6
         add.w   #0x03DB,V_BDR(%a5)
         add.w   #0x02BC,V_BDR+2(%a5)
@@ -516,6 +519,7 @@ f_fball:
         move.b  #0x50,E_VX(%a2)
 11:     move.b  %d6,E_VY(%a2)
         move.b  #9,E_FL(%a2)
+        snd     4,0x04                          | $AAE6
 9:      rts
 2:      cmp.b   #0xF0,E_Y(%a2)                  | $AAEC
         bcc.s   8f
@@ -575,19 +579,19 @@ draw_boss:
         bne.s   1f
         add.l   #FORT_FB+160,%a0                | the treasure
         subq.w  #8,%d3
-        bsr     nes_row
+        bsr     nes_row_far
         move.w  %d2,%d0
         subq.w  #4,%d0
         moveq   #16,%d6
         moveq   #26,%d1
-        bsr     draw_sprite
+        bsr     draw_sprite_far
         bra.s   3f
 1:      move.w  %d4,%d0
         mulu    #720,%d0
         add.l   #FORT_BOSS,%d0
         add.l   %d0,%a0
         sub.w   #15,%d3
-        bsr     nes_row
+        bsr     nes_row_far
         subq.w  #8,%d2
         btst    #0,%d4
         beq.s   11f
@@ -599,7 +603,7 @@ draw_boss:
         moveq   #24,%d6
         move.w  %d5,%d1
         movem.l %d2-%d3/%d5/%a0,-(%sp)
-        bsr     draw_sprite
+        bsr     draw_sprite_far
         movem.l (%sp)+,%d2-%d3/%d5/%a0
 21:     lea     240(%a0),%a0
         add.w   #16,%d2
@@ -656,7 +660,7 @@ draw_boss:
         bra.s   711f
 71:     mulu    #160,%d0
         add.l   %d0,%a0
-711:    bsr     nes_row
+711:    bsr     nes_row_far
         moveq   #0,%d0
         move.b  2(%a2),%d0
         subq.b  #4,%d0
@@ -664,7 +668,7 @@ draw_boss:
         moveq   #12,%d1
         add.w   %d7,%d1
         movem.l %d7/%a2,-(%sp)
-        bsr     draw_sprite
+        bsr     draw_sprite_far
         movem.l (%sp)+,%d7/%a2
 72:     addq.w  #4,%a2
         addq.w  #1,%d7
@@ -688,14 +692,14 @@ draw_boss:
         moveq   #0,%d3
         move.b  (%a2),%d3
         addq.w  #1,%d3
-        bsr     nes_row
+        bsr     nes_row_far
         moveq   #0,%d0
         move.b  3(%a2),%d0
         moveq   #8,%d6
         moveq   #18,%d1
         add.w   %d7,%d1
         movem.l %d7/%a2,-(%sp)
-        bsr     draw_sprite
+        bsr     draw_sprite_far
         movem.l (%sp)+,%d7/%a2
 82:     addq.w  #4,%a2
         addq.w  #1,%d7
@@ -709,7 +713,7 @@ db_ball:
         moveq   #0,%d3
         move.b  (%a2),%d3
         addq.w  #1,%d3
-        bsr     nes_row
+        bsr     nes_row_far
         move.l  V_FPIC(%a5),%a0
         add.l   #FORT_FB,%a0
         add.w   %d4,%a0
@@ -717,6 +721,6 @@ db_ball:
         move.b  1(%a2),%d0
         moveq   #8,%d6
         movem.l %d7/%a2,-(%sp)
-        bsr     draw_sprite
+        bsr     draw_sprite_far
         movem.l (%sp)+,%d7/%a2
 9:      rts

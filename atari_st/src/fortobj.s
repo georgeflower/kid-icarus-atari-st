@@ -229,7 +229,10 @@ f_egg:
         movem.l (%sp)+,%a2-%a3
         tst.b   INV(%a5)
         beq.s   6f
+        tst.w   V_EGG(%a5)                      | $8839
+        bne.s   8f
         move.w  #1,V_EGG(%a5)
+        snd     1,0x20
 8:      clr.b   E_FL(%a2)                       | $DF67
         move.b  #0xF8,E_Y(%a2)
         st      (%a3)
@@ -368,6 +371,7 @@ f_flyer:                                        | $83CC
 | none: $8541, the end next frame (timer $FF) and its points. Nothing drawn this frame: the NES leaves its
 | sprites as they were.
 f_harm:
+        snd     0,0x80                          | $8401, $8643, $878D
         tst.b   G_FL(%a2)
         bne.s   9f
         bsr     arrow_power
@@ -380,6 +384,7 @@ f_harm:
 9:      rts
 1:      addq.b  #1,E_FL(%a2)
         st      E_TG(%a2)
+        snd     1,0x08                          | $8549
         bra     score_kill                      | $84A4, $E319, $E328
 
 | $8605: the walkers in slots 0-3 (types $38, $40)

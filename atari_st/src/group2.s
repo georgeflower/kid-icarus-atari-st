@@ -132,6 +132,7 @@ g_move:
         bsr     hit_all         | $D9C8, $DA1F
         bne.s   2f
 1:      move.b  #0xF8,(%a0)
+        snd     0,0x80
         tst.b   G_FL(%a2)                       | $DCE1: no harm while it flashes
         bne.s   9f
         bsr     arrow_power                     | $DCE1: by strength
@@ -143,6 +144,7 @@ g_move:
 3:      and.b   #0xF8,E_FL(%a2)                 | none left: state 3, timer $FF
         or.b    #3,E_FL(%a2)
         move.b  #0xFF,E_TG(%a2)
+        snd     1,0x08
         bra     score_kill                      | $8569
 2:      bsr     touch_pit                       | $DA41
         bsr     move_obj                        | $DBF8
@@ -241,6 +243,7 @@ crawler:
 3:      bsr     hit_all                         | $D9C8, $DA1F
         bne.s   6f
 5:      move.b  #0xF8,(%a0)
+        snd     0,0x80
         tst.b   G_FL(%a2)                       | $DCE1
         bne.s   9f
         bsr     arrow_power                     | $DCE1: by strength
@@ -252,6 +255,7 @@ crawler:
 7:      and.b   #0xF8,E_FL(%a2)                 | none left: state 2 (the end), timer $FF
         or.b    #2,E_FL(%a2)
         move.b  #0xFF,E_TG(%a2)
+        snd     1,0x08
         bra     score_kill                      | $8AB7
 6:      bsr     touch_pit                       | $DA41
         bsr     c_ai                            | $8AD7
@@ -347,6 +351,7 @@ hopper:
         bsr     hit_all         | $D9C8, $DA1F
         bne.s   2f
 1:      move.b  #0xF8,(%a0)
+        snd     0,0x80
         tst.b   G_FL(%a2)                       | $DCE1
         bne.s   9f
         bsr     arrow_power                     | $DCE1: by strength
@@ -357,6 +362,7 @@ hopper:
 9:      rts
 3:      addq.b  #1,E_FL(%a2)                    | none left: state 2 (the end), timer $FF
         move.b  #0xFF,E_TG(%a2)
+        snd     1,0x08
         bra     score_kill                      | $8788
 2:      bsr     touch_pit                       | $DA41
         bsr.s   h_hop                           | $87D8
@@ -582,7 +588,7 @@ draw_plats:
         lea     V_G2(%a5),%a4
         add.w   %d0,%a4
         moveq   #0,%d4
-2:      lea     plat_gfx(%pc),%a0
+2:      far     plat_gfx,%a0
         moveq   #0,%d3
         move.b  E_Y(%a4),%d3
         subq.w  #7,%d3

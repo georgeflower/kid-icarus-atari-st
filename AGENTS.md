@@ -182,7 +182,8 @@ damage, a table), read it from the disassembly rather than guessing.
   sprite tile 9 at x 80 beside the line, moved by SELECT (up and down do nothing); START picks. CONTINUE
   with a slot saved this power-on goes on from it (`continue_load`, bank 1 `$A109`); with none it opens
   "ENTER SACRED WORDS" (see below). The ST shows the menu only at start, so its CONTINUE always opens it. On the ST (`menu` in `password.s`) up/down move it, fire, Space or
-  Return pick, Q leaves.
+  Return pick, Q leaves. The menu first empties the sprites' save slots: moving the cursor put back what
+  the stage's sprites had covered (a piece of 1-1's door on the black screen).
 - **Score and skill** (`score` `$0131`, `skill` `$0134`, 3 bytes, low first; held at 9,999,999): an enemy
   ended adds the points of its hearts' worth (`$7E30[type]` through `$E2E5`: under 3 -> 100, 3-4 -> 300,
   5-15 -> 500, 16-31 -> 1000, 32-63 -> 2000, 64-127 -> 4000, 128+ -> 8000) to both (`$E319`, `$E328`); a
@@ -236,7 +237,8 @@ damage, a table), read it from the disassembly rather than guessing.
   stays for 64. `$EF`/`$F0` are the sound code's random bits (bank 4 `$A25F`, once a frame: rotated right
   as one, bit 1 of each xored in); the ST keeps its own. These items sit below `$0157`: the password does
   not keep them.
-  `tools/room_test.py 20 274 room20 520 1`: all 497 frames match (breaking a pot with a heart in it, taking
+  `FCADJ=1 tools/room_test.py 20 274 room20 520 1` (FCADJ: the frame counter as the NES's, which the
+  steps' sound goes by): all 497 frames match (breaking a pot with a heart in it, taking
   it). `FCADJ=1 CHAMST=0x80 tools/room_test.py 22 4 room22 700`: the enemies' chamber matches for 700 frames
   but the first few (the test's start).
 - **The enemies' chamber** (`$22`, `$8699`/`$86A5`): eight enemies of type `$68` in the slots `$0760-$07DF`
@@ -513,16 +515,59 @@ damage, a table), read it from the disassembly rather than guessing.
   The music data ends at `$BB31`. `tools/sound_nes.py` runs the NES's engine alone (py65): `play 385=01
   300` prints each frame's register writes, `requests STATE SCRIPT` what a game state asks for, `cdl`
   logs its code for the disassembly (`build/cdl/sound.cdl`).
-  **On the ST** (`sound.s`): the engine ported from the disassembly, reading the ROM's own tables and
-  music (`snd_a100` = `$A100-$A20F`, `snd_data` = `$AAFA-$BB31`, made by `make_w1.py`) by their NES
-  addresses; it writes the NES's registers through `apu_w` into a small model of the chip (envelopes,
-  length counters, sweeps, the linear counter), and `ym_out` sets the YM2149 from what each channel plays:
-  A and B the pulse channels (period * 18308 >> 14; the duty is lost), C the triangle as a square at
-  level 11 (twice the period) with the noise mixed in while it sounds (the NES's 16 noise periods as the
-  YM's 5 bits); the NES's linear levels become the YM's 3 dB steps (`ym_vol`). `tools/sound_model.py` is
-  that model in Python. `tools/sound_test.py ROM TOS 385=01 700` builds a check build (`SNDTEST`: the
-  engine alone, its writes and the YM's values logged to `C:\SND.BIN`) and compares it with the NES's
-  engine frame by frame and with the model: all twelve songs match for 700 frames.
+  **On the ST** (`sound.s`): the engine ported from the disassembly, songs and effects, reading the ROM's
+  own tables and music (`snd_a100` = `$A100-$A17D` with the effects' small tables behind it, `snd_data` =
+  `$AAFA-$BB31`, made by `make_w1.py`) by their NES addresses; it writes the NES's registers through
+  `apu_w` into a small model of the chip (envelopes, length counters, sweeps, the linear counter), and
+  `ym_out` sets the YM2149 from what each channel plays: A and B the pulse channels (period * 18308 >> 14;
+  the duty is lost), C the triangle as a square at level 11 (twice the period) with the noise mixed in
+  while it sounds (the NES's 16 noise periods as the YM's 5 bits); the NES's linear levels become the
+  YM's 3 dB steps (`ym_vol`). `tools/sound_model.py` is that model in Python. `snd_frame` runs from the
+  VBL (as the NES's from its NMI), so the music keeps its speed when the game loses frames.
+  **Its cost** (budget first): the first version took about 8,000 cycles a frame and cost the crowded
+  scenes a frame in ten. Now about 3,500 with a song playing: the chip's clocks between one frame's
+  writes and the next's (four quarter frames, two half frames) are done in one go after the writes
+  (`apu_c`), so the YM is set from the chip as the next frame's writes will find it (a quarter frame
+  later than the NES's own frame end; the model does the same); an envelope's divider and level are kept
+  only while they are heard (the decay in use, or a start pending), which no sound of the game can tell
+  from a real one (the model counts the uses that could, `Env.unseen`, and the test fails on one); a
+  sweep that is off only moves its divider; the YM's registers are written only when they change and a
+  tone's period is worked out only when the NES's changes. What is left is mostly the engine itself (the
+  four tracks, the two envelopes a frame).
+  `tools/sound_test.py ROM TOS 385=01 700 [AT 381=80]` builds a check build (`SNDTEST`: the engine alone,
+  its writes and the YM's values logged to `C:\SND.BIN`) and compares it with the NES's engine frame by
+  frame and with the model; `sh tools/sound_tests.sh ROM TOS` runs every request (24 effects, 12 songs,
+  12 mixes): all match. `--defsym SNDTIME=1` with it puts the VBLs the frames took behind the log.
+- **What the game asks of the sound engine** (the `snd reg, bits` macro in `main.s` is the NES's
+  `lda #bits`, `sta $0380+reg`; the ST's sites carry the NES's addresses). `pit_test.py` and
+  `room_test.py` compare the six request bytes of every frame with the NES's (taken where the fixed bank
+  calls the engine, `$C85E`): every test matches, enemies, rooms and the boss included. The test builds
+  run the engine once a game frame from their log instead of from the VBL (`NOSND=1` leaves it out).
+  Songs: `$CBA8` picks the music of where Pit is: in a stage by `world_kind` (`$CBCB`: World 1 song
+  `$01` of `$0385`, then `$02`, `$04`, `$08`), in a chamber (`$3A` 1-15) `$20` for the enemies' chamber
+  and the training room and all still (`$0380` = 1) for the others, in a fortress `$20` in the boss's
+  room (`$CBC8`: `$37`, `$2E`, `$07`), `$40` in room `$1B` (where it starts) and nothing in the other
+  rooms, so the tune plays on. It is called when a stage starts (`$808B`), a room is built (bank 6
+  `$8266`, bank 5 `$9152`), 7 frames after a chamber ends, and when the last of the flock has gone
+  (`$9249`). The flock's waking is `$0385` = `$80` (`$9213`; the god in the treasure chamber too, `$8575`);
+  the title `$0384` = `$10` (`$A0AF`, again whenever it has ended), the score corridor `$40` (`$91D3`; its
+  `sta $0380` with 0 takes back `$CBA8`'s stop, so the stage's music plays until then), Pit's end `$80`
+  (`$C0AE`: 78 frames after he falls, and the "SACRED WORDS" screen comes 96 frames later with the tune
+  still playing; the ST waits the same). Every area's set-up stops everything first (`$C093`, `$C331`),
+  as START on the title does. START in a stage sets `$DF`, the engine's pause (`V_SPAUSE`).
+  Effects, `$0380`: `$02` an arrow in the sky world, `$04` the feather's wings (every 32 frames), `$08`
+  a step in a chamber or the corridor (every 16 frames on the ground, `$D1D2`), `$10` an arrow, `$20` a
+  statue broken and each frame of the boss's burst, `$40` a sword coming out, `$80` an enemy with hit
+  points hit (before `$DCE1`), a pot broken, a centurion struck. `$0381`: `$01` a character of the
+  chambers' text, a tick of the tally, health gained on a healing block, any button on the menu and the
+  entry screen; `$02` a jump; `$08` an enemy ended (not the flock: `$0383` = 1); `$10` a heart or an item
+  taken, the map, something bought, the nurse's cure (asked every frame Pit stands there); `$20` the
+  eggplant curse; `$40` the hammer swung; `$80` Pit hurt. `$0383`: `$01` the flock's wings (every 64
+  frames) and its end, `$02` the jumper's steps (every 32 frames) and leap, `$80` the last pot's item,
+  the god's gift, a container gained. `$0384`: `$04` the boss hit and his fireballs, `$08` a wrong
+  password. `$0382` (haggling, `$8CA5`) is no sound. Not done: the stage's item that turns enemies into
+  hammers (bank 2 `$8498`, `hammer_timer` `$3E`: the object is not in the port at all) and its sounds
+  (`$84B0`, `$DAE1`, `$DF83`).
 - Worlds 1 and 3 scroll up; World 2 scrolls sideways; fortresses are flip-screen mazes; the sky world
   ends in a sideways shooter. In the vertical stages the screen wraps left to right.
 
@@ -558,6 +603,10 @@ damage, a table), read it from the disassembly rather than guessing.
   Space or Alt = fire. Esc or Tab opens the NES's pause screen (`pause.s`); in it, Esc or Tab goes back
   (the stage is drawn again by `stage_view`), Q leaves the game. Return is SELECT (the hammer in hand or
   away, in the fortress). `read_pad` in `main.s` turns this into NES pad bits.
+- **Timing with sound**: frames lost with the engine left out (`NOSND=1`) and with a song playing, as the
+  tests run now: hopper 2 and 8 (of 100), platform 13 and 20 (of 190), feather 2 and 8 (of 350),
+  fort_hammer 17 and 28 (of 388); the other tests lose what they lost. A count of -1 is a first frame
+  that ended late and was caught up.
 - **Timing**: `pit_test.py` lists the frames that took more than a VBL. A Hatari profile was tried but gave
   no data with the debugger's breakpoints. Variables for the test build (given to `pit_test.py` through the
   environment, so its own `make` uses them): `NOBEAM=1` skips the wait for the beam, `PROF=1` draws no
@@ -612,9 +661,17 @@ damage, a table), read it from the disassembly rather than guessing.
 - **Memory, measured**: EmuTOS 512k starts the game only up to about 392 KB in all (program, four
   buffers, save slots, 2 KB kept for the stack at the top: `STACKRES`); the author's TOS 1.02 leaves
   406 KB. The buffers are 392 lines each (62,720 bytes: the ring and its copy, no spare), and the
-  program's own 4 KB stack section, which nothing used, is gone. After the sound engine and its data
-  about 2 KB are left on EmuTOS: packing the pause and entry screens' data (to unpack into a scroll
-  buffer that is free then) is the next place to find room.
+  program's own 4 KB stack section, which nothing used, is gone. With the sound in the game the program
+  is about 113 KB (116.5 KB was 2 KB under EmuTOS's limit): the pause screen's data (6.2 KB, packed to
+  1.9 KB) is unpacked when it opens into a scroll buffer that is not the one shown (`V_UNP`; the stage
+  is drawn again in all four afterwards), the entry screen's (3.5 KB to 1.4 KB) into `stage_buf` with
+  its name table first, which is the copy typed into (`pack_tail` in `make_w1.py`: `o_...` are the
+  labels' places in the unpacked bytes).
+- Branches across the code: the first code no longer reaches the last with a 16-bit branch either
+  (`check_reach.py` says so): such calls go through a stub in the middle (`draw_boss_far`,
+  `draw_shop_far`, `nes_row_far`, `draw_sprite_far`, with `snd_stop`, `stage_music` and `stage_sound` in
+  `main.s` before `lz.s`). A check build assembled by a tool (`room_test.py`, `sound_test.py`) is not
+  checked: after adding code, run `check_reach.py` on its ELF if it hangs.
 - Far data: `w1.s` is `.rodata`, after all the code, and a PC-relative operand reaches 32 KB; tables used by
   code far from the start go through `stage_table` (`lea stage_table(%pc),%a0` then `add.l #x-stage_table,%a0`),
   as the font, Pit's frames, the arrows, flames and crystals, the pause, entry, title and fortress data do. The link fails with "relocation truncated" when one
@@ -659,10 +716,12 @@ atari_st/src/popup.s     the pop-up (type $18) and its shot
 atari_st/src/password.s  the "SACRED WORDS" screen and its password, the menu, the record, "ENTER SACRED
                          WORDS"
 atari_st/src/score.s     score and skill
-atari_st/src/sound.s     the NES's sound engine for the YM2149: songs, the NES's sound chip in small, YM output
+atari_st/src/sound.s     the NES's sound engine for the YM2149: songs, effects, the NES's sound chip in small,
+                         YM output
 tools/sound_nes.py       the NES's sound engine alone (py65): register writes a frame, a game's requests
 tools/sound_model.py     the NES's sound registers -> the YM's: the model sound.s follows
 tools/sound_test.py      the ST's sound engine against the NES's, frame by frame
+tools/sound_tests.sh     that for every effect, song and a dozen mixes
 atari_st/src/corridor.s  the score corridor between stages and its tally
 atari_st/src/chamber.s   the chambers behind the doors: the room, the way in and back, the treasure chamber
 atari_st/src/shop.s      the chambers' text, the shop and the black market, the training room, the god's

@@ -41,6 +41,7 @@ popup:
         and.b   #0xF8,E_FL(%a2)
         or.b    #2,E_FL(%a2)
         move.b  #0xFF,E_TG(%a2)
+        snd     1,0x08
         bra     score_kill                      | $9115
 2:      addq.b  #1,6(%a2)                       | $90F0, $911B
         move.b  6(%a2),%d0
