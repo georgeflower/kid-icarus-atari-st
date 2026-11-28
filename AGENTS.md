@@ -694,7 +694,7 @@ damage, a table), read it from the disassembly rather than guessing.
   by `pit_recol`, which `make_w1.py` writes into `recol.s` (palette 0 is ST colours 1-3, so a line is a few
   ANDs and ORs of planes 0 and 1); the program is about 101 KB (it starts on EmuTOS 512k). Generated code goes into its own included file:
   a `.text` inside `w1.s` puts the listing out of step with the symbols and `check_reach.py` then reports
-  false branches. After a failed link, delete `build/icarus.elf` (make would take the old one). Save-slot addresses pass 32 KB, so they are added as longs.
+  false branches. After a failed link, delete `build/obj/icarus.elf` (make would take the old one). Save-slot addresses pass 32 KB, so they are added as longs.
 - `.data` (the variables) comes first in the program, so only the first 32 KB of code reach it with a
   PC-relative operand; the code is past that now. Later code uses `(%a5)`: the test build's own variables
   moved into `vars` (`V_TV`) for that. The link fails with "relocation truncated ... against `.data'".
@@ -751,7 +751,10 @@ tools/disasm.py          ROM + code/data logs + notes -> ca65 source in build/di
                          `--check` rebuilds the PRG with ca65/ld65 and compares byte for byte. Banks 0-6
                          are segments at $8000, bank 7 the FIXED segment at $C000
 disassembly/notes/*.cfg  our names and notes (format at the top of tools/disasm.py)
-atari_st/Makefile        build: as -> ld -> check_reach -> objcopy -> PRG; `make disk` for the .st
+atari_st/Makefile        build: as -> ld -> check_reach -> objcopy -> PRG -> the .st. `make` makes build/ICARUS.ST
+                         and nothing else to take away: object, listing and ICARUS.PRG stay in build/obj.
+                         `make_disk.py` puts the .PRG and README or CONTROLS files in the disk's root and any
+                         other file (`DISK_FILES=...`; the game has none) into the folder DATA
 atari_st/link.ld         one flat section (from the Zelda port)
 atari_st/src/main.s      start-up, IKBD, the four scroll buffers, sprites (save slots per buffer), the status,
                          the frame loop

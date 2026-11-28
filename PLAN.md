@@ -126,6 +126,8 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Speed: drawing crowded screens in order costs about 5% of a frame in the heaviest test scenes (hopper
   13 lost frames in 100, was 8; platform 22 in 190, was 20). Narrow pictures (8 pixels) are drawn in half
   the time when they fit one word. Next there: save and put back only 8 bytes a line under those.
+- Done: `make` makes the disk image and only that (the rest stays in `build/obj`); files other than the
+  program and README or CONTROLS texts go into a folder DATA on the disk (the game has no such files).
 - World 1 is complete. Not in it yet: the stage item that turns enemies into hammers (bank 2 `$8498`).
   Next: `$27` (not in World 1), World 2 (sideways scrolling).
 - Speed: the stages could put sprites back from a clean copy too when the camera stands still (needs a

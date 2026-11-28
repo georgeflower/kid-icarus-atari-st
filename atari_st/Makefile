@@ -1,8 +1,8 @@
-# Kid Icarus for the Atari ST: assets -> as -> ld -> objcopy -> PRG -> disk.
+# Kid Icarus for the Atari ST: assets -> as -> ld -> objcopy -> PRG -> disk image (build/ICARUS.ST).
 # Same toolchain as the Zelda 1 port: GNU binutils for m68k, python3.
 # From PowerShell or cmd.exe make hands these commands to cmd.exe, which cannot run them.
 ifeq ($(OS),Windows_NT)
-$(error This Makefile needs a Linux shell. On Windows build inside WSL: type wsl, cd to the repository under /mnt/<drive>/..., then make -C atari_st disk)
+$(error This Makefile needs a Linux shell. On Windows build inside WSL: type wsl, cd to the repository under /mnt/<drive>/..., then make -C atari_st)
 endif
 BUILD_DIR := build
 SRC_DIR := src
@@ -18,17 +18,23 @@ NM := $(TOOLCHAIN_PREFIX)nm
 ASFLAGS := -m68000 -I $(BUILD_DIR)/generated -I $(SRC_DIR) $(if $(NOBEAM),--defsym NOBEAM=1) $(if $(NOSND),--defsym NOSND=1) $(if $(PROF),--defsym PROF$(PROF)=1) $(if $(START_STAGE),--defsym START_STAGE=$(START_STAGE)) $(if $(START_EXIT),--defsym START_EXIT=1) $(if $(START_ROOM),--defsym TEST_ROOM=$(START_ROOM)) $(if $(PAUSESHOT),--defsym PAUSESHOT=1) $(if $(BOSSHP),--defsym BOSSHP=$(BOSSHP)) $(if $(START_DOOR),--defsym START_DOOR=$(START_DOOR) $(if $(START_STAGE),,--defsym START_STAGE=0)) $(if $(START_HEALTH),--defsym START_HEALTH=$(START_HEALTH))
 LDFLAGS := -T link.ld -nostdlib -e _start
 
-OBJ := $(BUILD_DIR)/icarus.o
-ELF := $(BUILD_DIR)/icarus.elf
-BIN := $(BUILD_DIR)/icarus.bin
-PRG := $(BUILD_DIR)/ICARUS.PRG
-LISTING := $(BUILD_DIR)/icarus.lst
+# `make` makes one thing: the disk image. Everything on the way to it stays in build/obj.
+OBJ_DIR := $(BUILD_DIR)/obj
+OBJ := $(OBJ_DIR)/icarus.o
+ELF := $(OBJ_DIR)/icarus.elf
+BIN := $(OBJ_DIR)/icarus.bin
+PRG := $(OBJ_DIR)/ICARUS.PRG
+LISTING := $(OBJ_DIR)/icarus.lst
 SOURCES := $(wildcard $(SRC_DIR)/*.s)
-# Disk images that are sent are KIDnnn.ST, one up each time: the counter lives in build/build_number.
 DISK := $(BUILD_DIR)/ICARUS.ST
+# Other files for the disk (make DISK_FILES="..."). The program and README or CONTROLS files go in the
+# disk's root, everything else into its folder DATA (tools/make_disk.py). The game needs none: all it
+# uses is inside the program.
+DISK_FILES ?=
 
 .PHONY: all disk clean check test
-all: $(PRG)
+all: $(DISK)
+disk: $(DISK)
 
 ROM ?= ../ext/KidIcarus.nes
 GENERATED := $(BUILD_DIR)/generated/w1.s
@@ -38,7 +44,7 @@ $(GENERATED): ../tools/make_w1.py ../tools/world1.py ../tools/fortress.py tools/
 	$(PYTHON) ../tools/make_w1.py $(ROM) $(BUILD_DIR)/generated
 
 $(OBJ): $(SOURCES) $(GENERATED)
-	@mkdir -p $(BUILD_DIR)/generated
+	@mkdir -p $(OBJ_DIR)
 	$(AS) $(ASFLAGS) -al=$(LISTING) -o $@ $(SRC_DIR)/main.s
 
 $(ELF): $(OBJ) link.ld
@@ -51,8 +57,8 @@ $(BIN): $(ELF)
 $(PRG): $(BIN) $(TOOLS_DIR)/make_prg.py
 	$(PYTHON) $(TOOLS_DIR)/make_prg.py $< $@
 
-disk: $(PRG) $(TOOLS_DIR)/make_disk.py
-	$(PYTHON) $(TOOLS_DIR)/make_disk.py $(DISK) $(PRG)
+$(DISK): $(PRG) $(DISK_FILES) $(TOOLS_DIR)/make_disk.py
+	$(PYTHON) $(TOOLS_DIR)/make_disk.py $@ $(PRG) $(DISK_FILES)
 
 check: $(PRG)
 	$(PYTHON) $(TOOLS_DIR)/make_prg.py --check $(PRG)

@@ -32,9 +32,12 @@ Return checks it). Needs about 380 KB free (a 512 KB machine).
 ```
 sudo apt install binutils-m68k-linux-gnu cc65 python3 python3-pil
 pip install py65
-make -C atari_st          # atari_st/build/ICARUS.PRG
-make -C atari_st disk     # atari_st/build/ICARUS.ST, a 720 KB disk for a Gotek or Hatari
+make -C atari_st          # atari_st/build/ICARUS.ST, a 720 KB disk for a Gotek or Hatari
 ```
+
+That image is all `make` leaves in `build/` to take away (the files on the way to it are in `build/obj`).
+On the disk the program is in the root; any other file (the game has none: all it uses is inside the
+program) would go into a folder `DATA`, except README and CONTROLS files.
 
 The build reads the ROM from `ext/KidIcarus.nes` (`make -C atari_st ROM=...` for another path).
 
