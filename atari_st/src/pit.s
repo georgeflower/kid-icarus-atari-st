@@ -76,6 +76,8 @@ pit_body:
         bsr     on_platform                     | $E0E3
         bsr     health_tiles                    | $CF9E
         clr.w   V_HSHIFT(%a5)
+        tst.w   V_EGG(%a5)                      | ($98CD: an eggplant does not shoot)
+        bne.s   2f
         tst.b   AW(%a5)                         | $CF80: B starts a shot (16 frames), or count down
         beq.s   1f
         subq.b  #1,AW(%a5)

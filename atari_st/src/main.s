@@ -205,7 +205,12 @@ V_ETAB          = 1308                  | .l  hearts left (16 by type / 8), dama
 V_FPIC          = 1312                  | .l  the fortress: its enemies' pictures (in stage_buf)
 V_FKIND         = 1316                  | .w  the fortress: the room's byte of $712F (enemies, places)
 V_JAR           = 1318                  | .w  the fortress: where the snakes come from ($04E0 y, $04E1 x; y 0 none)
-V_SIZE          = 1320
+V_EGG           = 1320                  | .w  Pit is an eggplant ($6F): no shooting, until the hospital
+V_BOFF          = 1322                  | 4 .w: lines added to a buffer's world lines (0; the fortress's second
+                                        |     buffer -2, so that two buffers show the same room: fort_show)
+V_PRIS          = 1330                  | .w  the fortress: sprites are put back from a clean copy of the room
+V_PWIN          = 1332                  | .l  that copy's window (buffer 1); no saving under the sprites then
+V_SIZE          = 1336
 SAVESIZE        = 2*SLOTS*SLOT                  | two areas: only two buffers have sprites at a time
 .ifdef TEST
 TESTSIZE        = TEST_FRAMES*74                | as REC in test.s
@@ -833,6 +838,9 @@ game_clear:
 
 | ---- the stage ----------------------------------------------------------------------------------
 new_stage:
+        clr.l   V_BOFF(%a5)
+        clr.l   V_BOFF+4(%a5)
+        clr.w   V_PRIS(%a5)
         lea     stage_table(%pc),%a0            | the enemies' hearts and damage by type
         add.l   #enemy_hearts-stage_table,%a0
         move.l  %a0,V_ETAB(%a5)
@@ -995,6 +1003,10 @@ stage_view:
 
 | a0 = start of the window showing world line d0 (even) in buffer d1
 window:
+        lea     V_BOFF(%a5),%a0
+        move.w  %d1,%d2
+        add.w   %d2,%d2
+        add.w   0(%a0,%d2.w),%d0
         move.l  V_BUF(%a5),%a0
         move.w  %d1,%d2
         mulu    #BUFSIZE/2,%d2
@@ -1027,6 +1039,10 @@ render_line:
         move.w  %d0,%d3
         sub.w   %d1,%d3
         sub.w   %d1,%d3
+        lea     V_BOFF(%a5),%a2
+        move.w  %d1,%d2
+        add.w   %d2,%d2
+        add.w   0(%a2,%d2.w),%d3
         ext.l   %d3
         divu    #RING,%d3
         swap    %d3                             | ring slot
@@ -1103,6 +1119,8 @@ tidy_old:
 | Scroll when the camera has moved two lines, then draw Pit (and the status) for the next frame and
 | set the screen address, which the shifter takes at the next VBL.
 show:
+        cmp.w   #3,V_STAGE(%a5)
+        beq     fort_show                       | the fortress: two buffers in turn (fortress.s)
         move.w  V_CAM(%a5),%d0
         add.w   #VIEW_TOP,%d0
         and.w   #0xFFFE,%d0
@@ -1310,6 +1328,8 @@ sprite_bands:
 | ---- sprites: the arrows and Pit ------------------------------------------------------------------
 | Put back what the sprites covered in buffer d0, last drawn first.
 restore_sprites:
+        tst.w   V_PRIS(%a5)
+        bne     fort_restore                    | (fortress.s)
         lea     V_AREA(%a5),%a2                 | buffer d0's area
         move.b  0(%a2,%d0.w),%d0
         and.w   #1,%d0
@@ -1359,7 +1379,8 @@ draw_sprites:
         bne.s   4f
         moveq   #2,%d1                          | left
 4:      mulu    #80,%d1
-        lea     arrow_gfx(%pc),%a0
+        lea     stage_table(%pc),%a0
+        add.l   #arrow_gfx-stage_table,%a0
         add.w   %d1,%a0
         moveq   #0,%d3                          | ST line: y + 1 - VIEW_TOP + lag
         move.b  (%a2),%d3
@@ -1436,7 +1457,8 @@ draw_flames:
         sub.b   #20,%d4
 5:      moveq   #17,%d1
 8:      mulu    #80,%d0                         | picture d0 at NES (d3, d4), slot d1
-        lea     flame_gfx(%pc),%a0
+        lea     stage_table(%pc),%a0
+        add.l   #flame_gfx-stage_table,%a0
         add.w   %d0,%a0
 7:      addq.w  #1,%d3
         bsr     nes_row
@@ -1461,7 +1483,8 @@ draw_crystals:
         move.b  3(%a2),%d4
         moveq   #38,%d1
         add.w   %d7,%d1
-        lea     crystal_gfx(%pc),%a0
+        lea     stage_table(%pc),%a0
+        add.l   #crystal_gfx-stage_table,%a0
         bsr.s   7b
 2:      addq.w  #1,%d7
         cmp.w   #2,%d7
@@ -1490,6 +1513,8 @@ draw_pit:
 2:      addq.w  #3,%d0
 1:      bsr     pit_recol
 0:
+        tst.w   V_EGG(%a5)
+        bne     draw_egg                        | (fortobj.s)
         move.w  V_PY(%a5),%d3
         sub.w   #16,%d3
         bsr     nes_row
@@ -1562,6 +1587,8 @@ draw_sprite:
         lea     PF(%a1,%d0.w),%a1               | first line, first group
         move.w  %d6,(%a3)+                      | save what is under it
         move.l  %a1,(%a3)+
+        tst.w   V_PRIS(%a5)                     | (the fortress: only where; a clean copy puts it back)
+        bne.s   31f
         move.l  %a1,%a2
         move.w  %d6,%d0
         subq.w  #1,%d0
@@ -1571,7 +1598,7 @@ draw_sprite:
         move.l  (%a2)+,(%a3)+
         lea     LINE-16(%a2),%a2
         dbra    %d0,3b
-        lea     8(%a1),%a2                      | second group, or a scratch place at the right edge
+31:     lea     8(%a1),%a2                      | second group, or a scratch place at the right edge
         move.w  #LINE-8,%a4
         cmp.w   #15,%d7
         bne.s   4f

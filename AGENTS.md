@@ -341,16 +341,28 @@ damage, a table), read it from the disassembly rather than guessing.
   left (`$9827`: y, x, state, x speed; from the top state 5 down to line `$28`, from the bottom state 6 up to
   `$AA`). Health is not cut by falling: the floor is solid. The fortress reads the pad before its logic: a
   state's first frame is the only one late. The bow's range is 16 there. The status words are name table 2,
-  rows 25-26 (`$91C0`). Not done: the fade, the eggplant wizards, kind 5, the centurions and hammers, the
-  boss, the map, pencil and torch, the status icons.
+  rows 25-26 (`$91C0`). Not done: the fade, the hospital and the shop, kind 5, the centurions and hammers,
+  the boss, the map, pencil and torch, the status icons.
   On the ST in `fortress.s`: `make_w1.py` packs the 35 blocks and each room's map of blocks (the map numbers
-  come from `fort_mt`); a room is a stage of 15 rows with the camera at -2, drawn into the shown buffer only
-  (`fort_view`, 6 VBLs). 1-3's corridor leads there; `make START_STAGE=3` starts there. Tests (`pit_test.py`
+  come from `fort_mt`); a room is a stage of 15 rows with the camera at -2. 1-3's corridor leads there; `make
+  START_STAGE=3` starts there (`START_ROOM=0x0B` in that room).
+  **The fortress's picture** (`fort_draw`, `fort_show`): the camera never moves, so the room is drawn once
+  into buffer 3 (`fort_view`, 6 VBLs) and copied into buffers 2 and 1. Buffers 3 and 2 are shown in turn:
+  each frame the sprites are taken off and drawn in the one not on screen, so nothing waits for the beam
+  (`V_BOFF` moves buffer 2's lines 2 down in its ring, so that both windows start on a screen address;
+  `window` and `render_line` add it). Buffer 1 stays clean: `fort_restore` puts back what the sprites
+  covered from it, and `draw_sprite` saves nothing (`V_PRIS`); that took the wizards' room from one frame
+  in two lost to 6 in 603. Anything drawn into a room later (the status, a statue broken) must go into all
+  three. A frame that ends late waits for the next VBL (the buffer it would draw in is still on screen).
+  **Save slots**: sprites are put back from the highest slot down, so a sprite drawn later over another
+  must have the higher slot (the eggplants got 27 and 33, the wizards' rows 12-14 and 30-32). Tests (`pit_test.py`
   with a fortress state gives the ST the NES's input per finished frame): `fort_walk.txt` from
   `build/f1_start.pkl` (through a door into `$1C`), `fort_down.txt` from `build/f1_r1d.pkl` (down through
   `$1D`'s floor), `fort_up.txt` from `build/f1_r25.pkl` (up through `$25`'s top), `fort_fly.txt` from
-  `build/f1_r1c.pkl`, `fort_shoot.txt` from `build/f1_r1d.pkl`, states by `tools/make_fort_states.py`; all
-  match the NES frame by frame, enemies included (`--no-enemies` leaves them out on both).
+  `build/f1_r1c.pkl`, `fort_shoot.txt` from `build/f1_r1d.pkl`, `fort_wiz.txt` and `fort_wiz2.txt` from
+  `build/f1_r0b.pkl`, states by `tools/make_fort_states.py`; all match the NES frame by frame, enemies
+  included (`--no-enemies` leaves them out on both). `--avi FILE` records the ST's run: look at it after
+  anything that draws (the comparison does not see the picture).
 - **The fortress's enemies** (bank 5 `$82C4` places them when a room is built, `$82EC` runs them after Pit and
   the arrows, but not on the frame Pit leaves, `$931F`): the room's byte at `$712F` gives the kind in the high
   nibble and a list in the low. A room's build first clears `$0700-$07FF` (`$EF02`: zeros, `$F8` in every
@@ -362,11 +374,27 @@ damage, a table), read it from the disassembly rather than guessing.
   `$F0`/8 (`$8669`); 0, 3, 4, 5, 6: the snakes (`$831C`): while none is there slot `$C0` probes at y =
   frame counter * 16, Pit's x for a jar (sample `$04D5` = `$6F`), keeps it in `$04E0`/`$04E1`, and each of
   the four 8-byte slots `$C0-$D8` appears there in its quarter of 256 frames, then runs as a stage snake;
-  6: the eggplant wizards (`$874E`, slots `$60`/`$80`, placed by `$71B3`; their eggplants in `$78`/`$98`,
-  `$87C4`: touching Pit hurts and sets `pit_eggplant`); 5: `$88C9`; `$F`: the boss (`$7000`). The pictures
+  6: the eggplant wizards (below);
+  5: `$88C9` (type `$70`, places `$7193`; not done); `$F`: the boss (`$7000`). The pictures
   are poses at `$7254` (4 sprites each). The statues (`$71BD`: room and kind, position; map numbers
   `$6A-$6D`, palette 3) are put into the room by `$960E` and are solid; the hammer breaks them (`$93EF`).
   On the ST in `fortobj.s`; `fort_fly` (room `$1C`) and `fort_shoot` (`$1D`) match the NES, enemies included.
+- **The eggplant wizards** (kind 6, bank 5 `$838A`: the eggplants `$87C4`, the wizards `$874E`, the snakes):
+  two wizards of type `$68` in slots `$60` and `$80`, placed by `$71B3` (two per list; hit points 10), walkers
+  by `$8669` in poses `$20-$23` of `$C4CD` (16 x 24; +1 not going left, +2 while frame counter bit 4 is
+  clear). Each has an eggplant in the second half of the next slot (`$78`, `$98`: type 8, timer in byte 6):
+  whenever it is free and the wizard alive it starts at the wizard's x, 16 lines up, x speed `$40` towards
+  Pit's side (`$B0` left), timer `$80` (`$A0` when bit 6 of `$26` is set); each frame (`$8849`) the timer
+  goes up 2 (from `$F8` to 8, then up to `$78`) and its high nibble is the y speed, so it rises and falls;
+  gone at y `$F0` or x `$F8`; drawn as tile `$A8`, palette 1. Touching Pit (`$DA41`: hurt, damage
+  `$7243[1]`) sets `pit_eggplant` (`$6F`) and the eggplant goes. **Pit as an eggplant**: no shooting
+  (`$98CD` skips `$CF80`), his arrows go each frame (`$9312`), and `$99AA` swaps the tiles of his top
+  four sprites for the eggplant (`$35-$37`, palette 1; facing by his x speed's sign; with down held it
+  sits a row lower and his legs are blank). `$92DD` clears it when the fortress starts. The cure is the
+  hospital, room `$16` (layout byte `$15`, `$933E`: bank 6 `$8BBF`, text 12, cured once the text has ended
+  with Pit left of the middle); layout `$16` (rooms `$04`, `$1F`) is the fortress's shop (`$8B92`): both
+  not done. On the ST in `fortobj.s` (`f_wiz`, `f_egg`, `draw_egg`); `fort_wiz` and `fort_wiz2` (from
+  `build/f1_r0b.pkl`: the room number poked while Pit goes through the first room's door) match the NES.
 - Worlds 1 and 3 scroll up; World 2 scrolls sideways; fortresses are flip-screen mazes; the sky world
   ends in a sideways shooter. In the vertical stages the screen wraps left to right.
 
@@ -447,7 +475,7 @@ damage, a table), read it from the disassembly rather than guessing.
   false branches. After a failed link, delete `build/icarus.elf` (make would take the old one). Save-slot addresses pass 32 KB, so they are added as longs.
 - Far data: `w1.s` is `.rodata`, after all the code, and a PC-relative operand reaches 32 KB; tables used by
   code far from the start go through `stage_table` (`lea stage_table(%pc),%a0` then `add.l #x-stage_table,%a0`),
-  as the font, Pit's frames, the pause, entry, title and fortress data do. The link fails with "relocation truncated" when one
+  as the font, Pit's frames, the arrows, flames and crystals, the pause, entry, title and fortress data do. The link fails with "relocation truncated" when one
   is out of reach.
 - Emulator: Hatari 2.4 or later with EmuTOS 512k (never committed; the nes2st repo has a copy). A headless
   check: `SDL_VIDEODRIVER=dummy hatari --tos etos512k.img --machine st --memsize 0 --disk-a KID001.ST
@@ -496,7 +524,7 @@ atari_st/src/shop.s      the chambers' text, the shop and the black market, the 
 atari_st/src/pause.s     the pause screen: numbers, bars, the items' pictures
 atari_st/src/title.s     the title
 atari_st/src/fortress.s  World 1's fortress: its rooms, Pit going from room to room
-atari_st/src/fortobj.s   the fortress's enemies
+atari_st/src/fortobj.s   the fortress's enemies: flyers, walkers, snakes, the eggplant wizards; Pit as an eggplant
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)
 atari_st/tools/          make_prg.py, make_disk.py, lzpack.py, check_reach.py (from the Zelda port)

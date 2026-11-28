@@ -88,6 +88,7 @@ test_init:
         move.b  (%a0)+,V_BARS+1(%a5)
         move.b  (%a0)+,V_JAR(%a5)               | the fortress: the snakes' jar ($04E0, $04E1)
         move.b  (%a0)+,V_JAR+1(%a5)
+        move.b  (%a0)+,V_EGG+1(%a5)             | Pit an eggplant ($6F)
         cmp.w   #3,V_STAGE(%a5)                 | the fortress: $0760-$07DF are its eight slots
         bne.s   6f
         lea     V_LAIR(%a5),%a1

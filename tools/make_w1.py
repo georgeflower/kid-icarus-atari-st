@@ -386,6 +386,7 @@ def title_screen(rom, L):
 
 
 FORT_POSES = 10                                 # the enemies' poses at $7254
+FORT_WIZ = 13                                   # 16 x 16 pictures before the wizards' (see fortress_data)
 
 
 def fortress_data(rom, L, base):
@@ -444,6 +445,19 @@ def fortress_data(rom, L, base):
             parts.append((t, a & 0xC0, (dx + 4) & 0xFF, ((dy + 8) & 0xFF), a & 3))
         p4 = spal[16 + 4 * parts[0][4]:20 + 4 * parts[0][4]]
         pics.append(compose(f, [q[:4] for q in reversed(parts)], 16, p4, base))   # the first sprite on top
+    p1 = spal[20:24]
+    pics.append(compose(f, [(0xA8, 0, 4, 8)], 16, p1, base))            # 10: a wizard's eggplant ($8861)
+    pics.append(compose(f, [(0x35, 0, 8, 0), (0x36, 0, 0, 8), (0x37, 0, 8, 8)], 16, p1, base))   # 11, 12: Pit
+    pics.append(compose(f, [(0x35, 0x40, 0, 0), (0x37, 0x40, 0, 8), (0x36, 0x40, 8, 8)], 16, p1, base))  # ($99E2)
+    assert len(pics) == FORT_WIZ
+    for pose in range(4):                           # then the wizards' poses $20-$23 ($C4CD), 16 x 24
+        bottom = (0xA4, 0xA5) if pose < 2 else (0xA6, 0xA7)
+        rows = [(0xA0, 0xA1), (0xA2, 0xA3), bottom]
+        parts = []
+        for r, (a, b) in enumerate(rows):
+            parts += [(a, 0, 0, 8 * r), (b, 0, 8, 8 * r)] if pose % 2 == 0 else \
+                [(b, 0x40, 0, 8 * r), (a, 0x40, 8, 8 * r)]
+        pics.append(compose(f, parts, 24, p1, base))
     for lines in pics:
         for ln in lines:
             for q in ln:
@@ -460,6 +474,9 @@ def fortress_data(rom, L, base):
     L.append("        .byte " + ",".join("%d" % f.b(0x712F + i) for i in range(64)))
     L.append("fort_places:                    | $716F: four walkers' places (y high nibble, x low) per list")
     L.append("        .byte " + ",".join("%d" % f.b(0x716F + i) for i in range(64)))
+    L.append("FORT_WIZ = %d                   | the pictures before the wizards' four (240 bytes each)" % FORT_WIZ)
+    L.append("fort_wiz:                       | $71B3: the two wizards' places per list")
+    L.append("        .byte " + ",".join("%d" % f.b(0x71B3 + i) for i in range(16)))
     L.append("fort_etab:                      | by type / 8: hearts left ($7232), damage ($7243), hit points ($7221)")
     L.append("        .byte " + ",".join("%d" % f.b(0x7232 + i) for i in range(16)))
     L.append("        .byte " + ",".join("%d" % f.b(0x7243 + i) for i in range(16)))

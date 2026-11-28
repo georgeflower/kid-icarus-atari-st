@@ -114,8 +114,7 @@ pause:
         bsr     all_black                       | back: the stage drawn again
         cmp.w   #3,V_STAGE(%a5)
         bne.s   7f
-        bsr     fort_view                       | (a fortress room and its words)
-        bsr     fort_status
+        bsr     fort_draw                       | (a fortress room and its words)
         bra.s   71f
 7:      bsr     stage_view
 71:

@@ -1,0 +1,35 @@
+# A wizard shot down (room $0B, build/f1_r0b.pkl, with --poke 728=7F,152=5: Pit still flashing, so the
+# eggplants pass him, and strong arrows): he drops to the wizards' floor and shoots.
+34 RIGHT
+2 B
+16 -
+2 B
+16 -
+2 B
+16 -
+2 B
+16 -
+2 B
+16 -
+2 B
+16 -
+2 B
+16 -
+2 B
+16 -
+2 B
+16 -
+2 B
+16 -
+2 B
+16 -
+2 B
+16 -
+2 B
+16 -
+2 B
+16 -
+30 RIGHT
+40 -
+2 B
+30 -
