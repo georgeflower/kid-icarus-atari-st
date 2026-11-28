@@ -11,6 +11,7 @@ Where the data is (see AGENTS.md):
     of position, chunk, palette; $FD), built by $8DB5 into $0500.
   * $707B + 2*chunk: the chunks (as World 1's), in bank 5.
   * bank 5 $A30E + 4*metatile: the metatiles' tiles.
+  * $71BD: the statues (map numbers $6A-$6D, palette 3), put into the room by $960E.
 """
 import os
 import sys
@@ -57,7 +58,21 @@ class Fortress(world1.World1):
             for k in range(2):
                 x = self.b(SIDES + y + 10 + 3 * k)
                 attr[x] = attr[x] & self.b(SIDES + y + 11 + 3 * k) | self.b(SIDES + y + 12 + 3 * k)
+        for pos, kind in self.statues(room):            # $960E: the statues, in palette 3 ($9663)
+            mt[pos] = 0x6A + kind
+            y, x = pos >> 4, pos & 15
+            attr[(y // 2) * 8 + x // 2] |= 3 << (2 * (((y & 1) << 1) | (x & 1)))
         return mt, attr
+
+    def statues(self, room):
+        """(position, kind 0-3) of the room's statues: $71BD, pairs of (kind << 6 | room, position), $FF ends."""
+        out, i = [], 0
+        while self.b(0x71BD + i) != 0xFF:
+            a, pos = self.b(0x71BD + i), self.b(0x71BE + i)
+            if a & 0x3F == room and pos:
+                out.append((pos, a >> 6))
+            i += 2
+        return out
 
     def layout(self, n):
         ptr = self.w(0x7027 + 2 * n)

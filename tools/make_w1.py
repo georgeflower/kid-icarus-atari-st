@@ -385,6 +385,9 @@ def title_screen(rom, L):
     return len(unpacked)
 
 
+FORT_POSES = 10                                 # the enemies' poses at $7254
+
+
 def fortress_data(rom, L, base):
     """World 1's fortress (tools/fortress.py): its 35-odd blocks in the fortress's colours, packed, and each
     room's map of blocks and map numbers (16 x 15, sides opened), packed one by one; fort_rooms gives each
@@ -431,13 +434,36 @@ def fortress_data(rom, L, base):
         for planes in lines:
             for q in planes:
                 braw += bytes([q >> 8, q & 255])
+    fspr = len(braw)                                # then the enemies' pictures (16 x 16 from x - 4, y - 8):
+    spal = list(n.pal)                              # the poses at $7254 (4 sprites of dy, tile, attr, dx)
+    pics = []
+    for pose in range(FORT_POSES):
+        parts = []
+        for k in range(4):
+            dy, t, a, dx = (f.b(0x7254 + 16 * pose + 4 * k + i) for i in range(4))
+            parts.append((t, a & 0xC0, (dx + 4) & 0xFF, ((dy + 8) & 0xFF), a & 3))
+        p4 = spal[16 + 4 * parts[0][4]:20 + 4 * parts[0][4]]
+        pics.append(compose(f, [q[:4] for q in reversed(parts)], 16, p4, base))   # the first sprite on top
+    for lines in pics:
+        for ln in lines:
+            for q in ln:
+                braw += bytes([q >> 8, q & 255])
     bpack = lzpack.pack(bytes(braw))
     assert lzpack.unpack(bpack) == bytes(braw)
     st_pal = [st_colour(c) for c in pal.nes] + [0] * (16 - len(pal.nes))
     print("fortress: %d rooms, %d blocks, %d colours, packed %d + %d bytes, near: %s" % (
         len(packs), len(gfx), len(pal.nes), len(bpack), sum(len(v) for v in packs.values()),
         " ".join("%02X->%02X" % kv for kv in sorted(pal.mapped.items())) or "none"))
-    L.append("FORT_BLOCKS = %d                | bytes of blocks; then a room: 240 blocks, 272 map numbers" % len(braw))
+    L.append("FORT_SPR = %d                   | the blocks' bytes; then the enemies' pictures (160 bytes each)" % fspr)
+    L.append("FORT_BLOCKS = %d                | then a room: 240 blocks, 272 map numbers" % len(braw))
+    L.append("fort_kinds:                     | per room ($712F): its enemies in the high nibble, a place list low")
+    L.append("        .byte " + ",".join("%d" % f.b(0x712F + i) for i in range(64)))
+    L.append("fort_places:                    | $716F: four walkers' places (y high nibble, x low) per list")
+    L.append("        .byte " + ",".join("%d" % f.b(0x716F + i) for i in range(64)))
+    L.append("fort_etab:                      | by type / 8: hearts left ($7232), damage ($7243), hit points ($7221)")
+    L.append("        .byte " + ",".join("%d" % f.b(0x7232 + i) for i in range(16)))
+    L.append("        .byte " + ",".join("%d" % f.b(0x7243 + i) for i in range(16)))
+    L.append("        .byte " + ",".join("%d" % f.b(0x7221 + i) for i in range(16)))
     mts = [0] * len(gfx)
     for (m, q), i in blocks.items():
         mts[i] = m

@@ -29,7 +29,7 @@ all: $(PRG)
 ROM ?= ../ext/KidIcarus.nes
 GENERATED := $(BUILD_DIR)/generated/w1.s
 
-$(GENERATED): ../tools/make_w1.py ../tools/world1.py ../tools/nesrun.py $(ROM)
+$(GENERATED): ../tools/make_w1.py ../tools/world1.py ../tools/fortress.py tools/lzpack.py ../tools/nesrun.py $(ROM)
 	@mkdir -p $(BUILD_DIR)/generated
 	$(PYTHON) ../tools/make_w1.py $(ROM) $(BUILD_DIR)/generated
 

@@ -86,6 +86,27 @@ test_init:
         move.b  (%a0)+,V_WON(%a5)
         move.b  (%a0)+,V_STR+1(%a5)
         move.b  (%a0)+,V_BARS+1(%a5)
+        move.b  (%a0)+,V_JAR(%a5)               | the fortress: the snakes' jar ($04E0, $04E1)
+        move.b  (%a0)+,V_JAR+1(%a5)
+        cmp.w   #3,V_STAGE(%a5)                 | the fortress: $0760-$07DF are its eight slots
+        bne.s   6f
+        lea     V_LAIR(%a5),%a1
+        lea     V_G2(%a5),%a0
+        moveq   #63,%d0
+5:      move.b  (%a0),(%a1)+
+        clr.b   (%a0)+
+        dbra    %d0,5b
+        lea     V_FLK(%a5),%a0
+        moveq   #31,%d0
+5:      move.b  (%a0),(%a1)+
+        clr.b   (%a0)+
+        dbra    %d0,5b
+        lea     V_EN(%a5),%a0
+        moveq   #31,%d0
+5:      move.b  (%a0),(%a1)+
+        clr.b   (%a0)+
+        dbra    %d0,5b
+6:
         lea     test_vars(%pc),%a4
         lea     stage_table(%pc),%a0             | (far)
         add.l   #test_input-stage_table,%a0
@@ -101,7 +122,7 @@ test_log:
         move.l  V_TESTP(%a5),%a0
         move.w  T_FRAME(%a4),%d0
         cmp.w   #TEST_FRAMES,%d0
-        bcc.s   9f
+        bcc     9f
         mulu    #REC,%d0
         add.l   %d0,%a0
         move.w  V_PX(%a5),(%a0)+
@@ -111,10 +132,15 @@ test_log:
         move.l  V_ARR(%a5),(%a0)+               | the arrows: y, flags, range, x
         move.l  V_ARR+4(%a5),(%a0)+
         lea     V_EN(%a5),%a1                   | the walkers: y, flags, target, x
-        moveq   #3,%d1
-1:      move.l  (%a1),(%a0)+
-        addq.w  #8,%a1
-        dbra    %d1,1b
+        moveq   #8,%d2
+        cmp.w   #3,V_STAGE(%a5)                 | (the fortress: its slots 4-7)
+        bne.s   1f
+        lea     V_LAIR+64(%a5),%a1
+        moveq   #16,%d2
+1:      moveq   #3,%d1
+11:     move.l  (%a1),(%a0)+
+        add.w   %d2,%a1
+        dbra    %d1,11b
         move.b  V_HEALTH+1(%a5),(%a0)+
         move.b  V_INV+1(%a5),(%a0)+
         move.w  V_HEARTS(%a5),(%a0)+
@@ -124,7 +150,10 @@ test_log:
         addq.w  #8,%a1
         dbra    %d1,2b
         lea     V_G2(%a5),%a1                   | the second group: y, flags, target, x
-        moveq   #3,%d1
+        cmp.w   #3,V_STAGE(%a5)                 | (the fortress: its slots 0-3)
+        bne.s   31f
+        lea     V_LAIR(%a5),%a1
+31:     moveq   #3,%d1
 3:      move.l  (%a1),(%a0)+
         lea     16(%a1),%a1
         dbra    %d1,3b

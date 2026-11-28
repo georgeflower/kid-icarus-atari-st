@@ -61,16 +61,17 @@ def run_nes(rom, steps, frames, start=None, state=None):
         nes.ram[0x723], nes.ram[0x720] = start
     for a, v in POKES:
         nes.ram[a] = v
-    if STAGE == 3:                              # (the fortress's enemies are not done: none on either)
+    if STAGE == 3 and NO_ENEMIES:               # the fortress's enemies left out on both
         for a in list(range(0x7C0, 0x7E0)) + list(range(0x7A0, 0x7C0)) + list(range(0x760, 0x7A0)):
             nes.ram[a] = 0
-        for a in (0x7C0, 0x7C8, 0x7D0, 0x7D8, 0x7A0, 0x7A8, 0x7B0, 0x7B8):
+        for a in range(0x760, 0x7E0, 16):
             nes.ram[a] = 0xF8
     fc0 = nes.ram[0x14]
     global START_STATE
     START_STATE = (list(nes.ram[0x7C0:0x7E0]) + [nes.ram[0x40], nes.ram[0xA6], nes.ram[0x728], nes.ram[0x14A]]
                    + list(nes.ram[0x7A0:0x7C0]) + [nes.ram[0x15]] + list(nes.ram[0x760:0x7A0]) + list(nes.ram[0x7F0:0x7F4]) + list(nes.ram[0x131:0x137]) + list(nes.ram[0x14E:0x152])
-                   + list(nes.ram[0x13E:0x144]) + [nes.ram[0xA5], nes.ram[0x152], nes.ram[0xAA]])
+                   + list(nes.ram[0x13E:0x144]) + [nes.ram[0xA5], nes.ram[0x152], nes.ram[0xAA]]
+                   + [nes.ram[0x4E0], nes.ram[0x4E1]])
     out = []
     prev_rng = nes.ram[0x26]                    # a frame's logic uses $26 as the frame before left it
     cam0 = None
@@ -91,6 +92,8 @@ def run_nes(rom, steps, frames, start=None, state=None):
                 cam0 = fd
             arr = tuple(nes.ram[0x738 + i] for i in range(8))
             en = tuple(nes.ram[0x7C0 + 8 * k + i] for k in range(4) for i in range(4))
+            if STAGE == 3:                      # the fortress: its slots 4-7 (and 0-3 as g2)
+                en = tuple(nes.ram[0x7A0 + 16 * k + i] for k in range(4) for i in range(4))
             extra = (nes.ram[0xA6], nes.ram[0x728], nes.ram[0x14A] | nes.ram[0x14B] << 8)
             flk = tuple(nes.ram[0x7A0 + 8 * k + i] for k in range(4) for i in range(4))
             g2 = tuple(nes.ram[0x760 + 16 * k + i] for k in range(4) for i in range(4))
@@ -108,6 +111,7 @@ PADS = []
 POKES = []                                      # (address, value) put into the NES's RAM at the start
 LAGS = 0
 STAGE = 0
+NO_ENEMIES = False                              # --no-enemies: the fortress's left out
 RNG = []                                        # the NES's $26 each frame, for the test build
 
 
@@ -169,7 +173,10 @@ def main():
                     "tools/scripts/to_1_1.txt, to_1_2.txt)")
     ap.add_argument("--poke", help="ADDR=VAL,... (hex) into the NES's RAM at the start, e.g. 150=1 for a "
                     "feather; the ST gets Pit's items ($014E-$0151) from it")
+    ap.add_argument("--no-enemies", action="store_true", help="the fortress: its enemies cleared on both")
     args = ap.parse_args()
+    global NO_ENEMIES
+    NO_ENEMIES = args.no_enemies
     if args.poke:
         POKES.extend((int(a, 16), int(v, 16)) for a, v in (p.split("=") for p in args.poke.split(",")))
     steps = parse(args.script)
@@ -203,8 +210,8 @@ def main():
             return [(en[k], en[k + 1], en[k + 3]) if en[k + 1] else None for k in range(0, 16, 4)]
         same = (nx == sx and ny == sy and (dn is None or dn == ds) and arrows(narr) == arrows(sarr)
                 and arrows(nfl) == arrows(sfl)
-                and (STAGE == 3 or enemies(nen) == enemies(sen) and enemies(nflk) == enemies(sflk)
-                     and enemies(ng2) == enemies(sg2))
+                and enemies(nen) == enemies(sen) and enemies(ng2) == enemies(sg2)
+                and (STAGE == 3 or enemies(nflk) == enemies(sflk))
                 and tuple(nextra) == tuple(sextra) and tuple(nsc) == ssc)
         if not same:
             bad += 1

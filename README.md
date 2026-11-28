@@ -8,7 +8,8 @@ You need your own ROM: put it in `ext/KidIcarus.nes`. Nothing from the ROM is in
 ## Status
 
 Stages 1-1 to 1-3: the scrolling, Pit's movement and shooting, World 1's enemies (snakes, jumpers, flyers, crawlers, hoppers, pop-ups) and moving platforms, the exit from one stage to the next through the score corridor, and the chamber doors (the treasure chamber, the enemies' chamber, the shop, the black market, the training room and the god's chamber all work), the feather that saves Pit from a fall, the pause screen with Pit's items, passwords both ways and the title. After 1-3 comes the fortress (1-4): its rooms and the ways between them
-are in, its enemies and boss not yet. What is left is in [PLAN.md](PLAN.md).
+are in, with its first enemies (flyers, walkers, the snakes from the jars); the eggplant wizards, the centurions
+and the boss not yet. What is left is in [PLAN.md](PLAN.md).
 
 Controls: joystick or cursor keys. Up jumps (hold it for a higher jump), fire shoots, down ducks or drops
 through a platform. To shoot upwards, hold fire and push up; while up stays pushed, every press of fire

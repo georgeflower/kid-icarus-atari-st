@@ -200,7 +200,12 @@ V_FT            = 1302                  | .w  $0724: the frames of going out
 V_FPST          = 1304                  | .w  Pit's own state ($0721 & 15): 1, 3 up through the top, 4 down
                                         |     through the floor, 5 coming in from the top, 6 from the bottom
 V_FPT           = 1306                  | .w  $0724,x ($0704+$20): frames before climbing
-V_SIZE          = 1308
+V_ETAB          = 1308                  | .l  hearts left (16 by type / 8), damage (16), hit points (16): the
+                                        |     stages' tables or the fortress's ($7232, $7243, $7221)
+V_FPIC          = 1312                  | .l  the fortress: its enemies' pictures (in stage_buf)
+V_FKIND         = 1316                  | .w  the fortress: the room's byte of $712F (enemies, places)
+V_JAR           = 1318                  | .w  the fortress: where the snakes come from ($04E0 y, $04E1 x; y 0 none)
+V_SIZE          = 1320
 SAVESIZE        = 2*SLOTS*SLOT                  | two areas: only two buffers have sprites at a time
 .ifdef TEST
 TESTSIZE        = TEST_FRAMES*74                | as REC in test.s
@@ -828,6 +833,9 @@ game_clear:
 
 | ---- the stage ----------------------------------------------------------------------------------
 new_stage:
+        lea     stage_table(%pc),%a0            | the enemies' hearts and damage by type
+        add.l   #enemy_hearts-stage_table,%a0
+        move.l  %a0,V_ETAB(%a5)
         cmp.w   #3,V_STAGE(%a5)
         beq     fort_start
         lea     stage_table(%pc),%a0            | the stage's blocks and maps unpacked into stage_buf
@@ -1374,6 +1382,8 @@ draw_sprites:
         bsr     draw_jumper                     | slots 12-14, 34-36
         bsr     draw_shot                       | slot 37
         bsr     draw_flock                      | slots 18-25
+        cmp.w   #3,V_STAGE(%a5)
+        beq     draw_fort                       | the fortress's enemies: slots 26-33
         bra     draw_group2                     | slots 26-33
 
 | The fire arrows' flames (slots 15, 16): pose by the turn ($D893); with the fire arrows working and the first
@@ -1796,6 +1806,7 @@ clear_hud:                                      | keeps d4-d7
         .include "pause.s"
         .include "title.s"
         .include "fortress.s"
+        .include "fortobj.s"
         .include "lz.s"
 .ifdef TEST
         .include "test.s"

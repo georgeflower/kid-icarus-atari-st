@@ -88,9 +88,13 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Done: World 1's fortress, first part: after 1-3 Pit enters 1-4, its 30 rooms drawn from the ROM, through
   the side doors, up through the tops and down through the floors, Pit's moves and the room changes matching
   the NES frame by frame.
-- Next in the fortress: its enemies (the eggplant wizard among them), the centurions and the hammers that
-  free them, Twinbellows, the fade between rooms, the map, pencil and torch, the status icons (hammers,
-  centurions). Then `$27` (not in World 1).
+- Done: the fortress's first enemies (`fortobj.s`): the flyers of rooms of kind 1 and 2, the walkers of kinds
+  3 and 4, the snakes from the jars, and the statues on their pillars (drawn and solid), matching the NES
+  frame by frame (`fort_fly`, `fort_shoot`).
+- Next in the fortress: the eggplant wizards (kind 6) and the eggplant curse with the hospital that cures it,
+  kind 5, the centurions and the hammers that free them from the statues, the map item, Twinbellows, the fade
+  between rooms, the pencil and torch, the status icons (hammers, centurions). Then `$27` (not in World 1).
+- Speed in the fortress: a room of four walkers and a snake (`fort_shoot`) loses 14 frames in 519.
 - Speed: crowded screens (the flock diving with four hoppers or platforms) lose one frame in three or four.
 - Later: the NES's death (a fall, the game over and the password screen), score and skill points, bottles,
   sounds.

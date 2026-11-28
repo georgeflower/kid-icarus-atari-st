@@ -23,6 +23,8 @@ run weapons   $T tools/scripts/jumper.txt --state build/w1_jumper.pkl --poke 13E
 run fort_walk $T tools/scripts/fort_walk.txt --state build/f1_start.pkl
 run fort_down $T tools/scripts/fort_down.txt --state build/f1_r1d.pkl
 run fort_up   $T tools/scripts/fort_up.txt --state build/f1_r25.pkl
+run fort_fly  $T tools/scripts/fort_fly.txt --state build/f1_r1c.pkl
+run fort_shoot $T tools/scripts/fort_shoot.txt --state build/f1_r1d.pkl
 printf '%-10s ' room20; python3 tools/room_test.py 20 274 room20 520 1 2>&1 | grep differ
 printf '%-10s ' room22; FCADJ=1 CHAMST=0x80 python3 tools/room_test.py 22 4 room22 700 2>&1 | grep differ
 printf '%-10s ' room25; FCADJ=1 CHAMST=0x80 HEARTS=500 python3 tools/room_test.py 25 5 room25 700 2>&1 | grep differ

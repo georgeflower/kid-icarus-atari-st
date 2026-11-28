@@ -244,7 +244,7 @@ big_end:
 2:      moveq   #0,%d0
         move.b  E_FL(%a2),%d0
         lsr.b   #3,%d0
-        lea     enemy_hearts(%pc),%a0
+        move.l  V_ETAB(%a5),%a0
         move.b  0(%a0,%d0.w),%d1
         bne.s   3f
         clr.b   E_TG(%a2)                       | worth nothing: gone next frame
@@ -405,8 +405,8 @@ touch_pit:
         moveq   #0,%d0                          | $DB4E
         move.b  E_FL(%a2),%d0
         lsr.b   #3,%d0
-        lea     enemy_damage(%pc),%a0
-        move.b  0(%a0,%d0.w),%d0
+        move.l  V_ETAB(%a5),%a0
+        move.b  16(%a0,%d0.w),%d0
         sub.b   %d0,HEALTH(%a5)
         bcc.s   7f
         clr.b   HEALTH(%a5)

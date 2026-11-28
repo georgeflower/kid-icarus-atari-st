@@ -341,15 +341,32 @@ damage, a table), read it from the disassembly rather than guessing.
   left (`$9827`: y, x, state, x speed; from the top state 5 down to line `$28`, from the bottom state 6 up to
   `$AA`). Health is not cut by falling: the floor is solid. The fortress reads the pad before its logic: a
   state's first frame is the only one late. The bow's range is 16 there. The status words are name table 2,
-  rows 25-26 (`$91C0`). Not done: the fade, the enemies, the centurions and hammers, the boss, the map,
-  pencil and torch, the status icons.
+  rows 25-26 (`$91C0`). Not done: the fade, the eggplant wizards, kind 5, the centurions and hammers, the
+  boss, the map, pencil and torch, the status icons.
   On the ST in `fortress.s`: `make_w1.py` packs the 35 blocks and each room's map of blocks (the map numbers
   come from `fort_mt`); a room is a stage of 15 rows with the camera at -2, drawn into the shown buffer only
   (`fort_view`, 6 VBLs). 1-3's corridor leads there; `make START_STAGE=3` starts there. Tests (`pit_test.py`
   with a fortress state gives the ST the NES's input per finished frame): `fort_walk.txt` from
   `build/f1_start.pkl` (through a door into `$1C`), `fort_down.txt` from `build/f1_r1d.pkl` (down through
-  `$1D`'s floor), `fort_up.txt` from `build/f1_r25.pkl` (up through `$25`'s top), states by
-  `tools/make_fort_states.py`; all match the NES frame by frame (enemies left out on both).
+  `$1D`'s floor), `fort_up.txt` from `build/f1_r25.pkl` (up through `$25`'s top), `fort_fly.txt` from
+  `build/f1_r1c.pkl`, `fort_shoot.txt` from `build/f1_r1d.pkl`, states by `tools/make_fort_states.py`; all
+  match the NES frame by frame, enemies included (`--no-enemies` leaves them out on both).
+- **The fortress's enemies** (bank 5 `$82C4` places them when a room is built, `$82EC` runs them after Pit and
+  the arrows, but not on the frame Pit leaves, `$931F`): the room's byte at `$712F` gives the kind in the high
+  nibble and a list in the low. A room's build first clears `$0700-$07FF` (`$EF02`: zeros, `$F8` in every
+  fourth byte), and the placing comes a frame later. The slots are `$0760-$07DF` (8 x 16 bytes); the hit
+  points (`$7221`), hearts' worth (`$7232`) and damage (`$7243`) by type / 8 are the fortress's own (on the
+  ST `V_ETAB` points at the stage's or the fortress's tables). Kind 1/2: eight flyers `$48`/`$50` as the
+  enemies' chamber's (bank 6 `$87E5`, `$8800`, `$88A7`) with hit points and points (`$83CC`); 3/4: four walkers
+  `$38`/`$40` (`$8605`) placed by `$716F` (4 per list), walking ledges and turning at walls, edges and x
+  `$F0`/8 (`$8669`); 0, 3, 4, 5, 6: the snakes (`$831C`): while none is there slot `$C0` probes at y =
+  frame counter * 16, Pit's x for a jar (sample `$04D5` = `$6F`), keeps it in `$04E0`/`$04E1`, and each of
+  the four 8-byte slots `$C0-$D8` appears there in its quarter of 256 frames, then runs as a stage snake;
+  6: the eggplant wizards (`$874E`, slots `$60`/`$80`, placed by `$71B3`; their eggplants in `$78`/`$98`,
+  `$87C4`: touching Pit hurts and sets `pit_eggplant`); 5: `$88C9`; `$F`: the boss (`$7000`). The pictures
+  are poses at `$7254` (4 sprites each). The statues (`$71BD`: room and kind, position; map numbers
+  `$6A-$6D`, palette 3) are put into the room by `$960E` and are solid; the hammer breaks them (`$93EF`).
+  On the ST in `fortobj.s`; `fort_fly` (room `$1C`) and `fort_shoot` (`$1D`) match the NES, enemies included.
 - Worlds 1 and 3 scroll up; World 2 scrolls sideways; fortresses are flip-screen mazes; the sky world
   ends in a sideways shooter. In the vertical stages the screen wraps left to right.
 
@@ -479,6 +496,7 @@ atari_st/src/shop.s      the chambers' text, the shop and the black market, the 
 atari_st/src/pause.s     the pause screen: numbers, bars, the items' pictures
 atari_st/src/title.s     the title
 atari_st/src/fortress.s  World 1's fortress: its rooms, Pit going from room to room
+atari_st/src/fortobj.s   the fortress's enemies
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)
 atari_st/tools/          make_prg.py, make_disk.py, lzpack.py, check_reach.py (from the Zelda port)

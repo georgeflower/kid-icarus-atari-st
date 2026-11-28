@@ -6,7 +6,7 @@
 | ($9807: by the way he left, $47).
 | On the ST a room is a stage of 15 rows (the stage's drawing, Pit's own movement and samples): the camera at
 | -2, as the fortress samples the map ($8B0B: row (y - 2) / 16) and shows it 2 lines down.
-| Not done yet: the fade, its enemies, the centurions, the boss, the map, the hammers' use, the status icons.
+| Its enemies: fortobj.s. Not done yet: the fade, the centurions, the boss, the map, the hammers' use, the status icons.
 
 F_ROOM0 = 0x1B                                  | the first room
 F_CAM   = -2
@@ -20,6 +20,12 @@ fort_start:
         lea     stage_table(%pc),%a1
         add.l   #stage_buf-stage_table,%a1
         bsr     lz_unpack
+        lea     stage_table(%pc),%a0
+        add.l   #fort_etab-stage_table,%a0
+        move.l  %a0,V_ETAB(%a5)
+        lea     stage_table(%pc),%a0
+        add.l   #stage_buf+FORT_SPR-stage_table,%a0
+        move.l  %a0,V_FPIC(%a5)
         lea     stage_table(%pc),%a0
         add.l   #stage_buf-stage_table,%a0
         move.l  %a0,V_SMT(%a5)
@@ -38,10 +44,12 @@ fort_start:
 .endif
         clr.w   V_FDIR(%a5)
         clr.w   V_FLY(%a5)
+        clr.w   V_SCROLLED(%a5)                 | (no camera)
         bsr     stage_objects
         bsr     fort_enter
         move.w  #5,V_FSTATE(%a5)
         bsr     fort_room
+        bsr     fort_place
         move.l  V_SPAL(%a5),%a0
         bra     set_colours
 
@@ -74,6 +82,7 @@ fort_room:
         clr.l   V_ARR+4(%a5)
         move.b  #0xF8,V_ARR(%a5)
         move.b  #0xF8,V_ARR+4(%a5)
+        bsr     fort_clear                      | $EF02
         bsr.s   fort_view
         bra     fort_status
 | stage_view for a room: the camera does not move, so only the buffer shown is drawn (a quarter of the time)
@@ -195,7 +204,8 @@ fort_frame:
         move.w  #0xF8,V_INV(%a5)                | (as $0728 reads then)
         move.w  #4,V_FSTATE(%a5)
         bra     frame_end
-3:      bsr     fort_enter                      | 4: Pit where he comes in ($9807), then 5
+3:      bsr     fort_enter                      | 4: Pit where he comes in ($9807), the enemies ($82C4), then 5
+        bsr     fort_place
         move.w  #5,V_FSTATE(%a5)
         bra     frame_end
 2:      addq.w  #1,V_FT(%a5)                    | going out: 47 frames ($E173), then the next room
@@ -212,6 +222,10 @@ fort_frame:
 4:      bsr     fort_pit                        | $98B5
         bsr     crystals                        | ($D8EF)
         bsr     arrows
+        cmp.w   #5,V_FSTATE(%a5)                | $931F: not once Pit is going out
+        bne.s   5f
+        bsr     fort_objs                       | $82EC (fortobj.s)
+5:
         bsr     weapons_frame                   | $E195, $C453
         bra     frame_end
 

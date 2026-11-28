@@ -8,7 +8,7 @@ score_kill:
         moveq   #0,%d0
         move.b  E_FL(%a2),%d0
         lsr.b   #3,%d0
-        lea     enemy_hearts(%pc),%a0
+        move.l  V_ETAB(%a5),%a0
         move.b  0(%a0,%d0.w),%d0
         bsr.s   points
         lea     V_SCORE(%a5),%a0
