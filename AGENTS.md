@@ -93,7 +93,8 @@ damage, a table), read it from the disassembly rather than guessing.
   A waiting slot appears at (8, `$80`) in its quarter of every 256 frames. Alive: samples `$E08B`, y += `$27`
   (1 when the camera moved), arrow hit `$D994` (|dy| < 12, |dx| < 8), touching Pit `$DA41` (push 4 apart,
   `$0728` = 127, health minus `$7E40[type]`), walk/fall `$9017`, speeds and moves `$DBF8`/`$DC23`, drawing
-  `$C7D5`. Hit: puff for 24 frames, then a heart worth 1 until the timer ends (`$DEEA`).
+  `$C7D5`. Hit: puff for 24 frames, then a heart worth 1 until the timer ends (`$DEEA`). The picture faces
+  left; `$C828` mirrors it while the target's low nibble is under 8 (going right): pictures 11-14 on the ST.
 - **The jumper (type `$68`)** (bank 2 `$8F09` places it, `$8C28` runs it; done on the ST in `jumper.s`): uses
   walker slot 0 plus `$07C6` (leap timer), `$07C7` (hit points, `$7E20`: 10) and `$07C8` (flash timer).
   A table per stage (`$7D6F`, per screen: a line in the high nibble against `$FD`, x in the low) places it
@@ -233,9 +234,14 @@ damage, a table), read it from the disassembly rather than guessing.
   screens (`$8208[door & 15]` into the list at `$7BF6`; the first is the corridor), coloured by the
   palette at `$7DA7`; World 1 has two rooms (`$77C5`, `$7810`). Seen by poking `$20` into the map beside
   Pit; `tools/make_room_state.py ext/KidIcarus.nes NN` makes `build/w1_roomNN.pkl` that way (and with
-  `--cdl` logs the room's code for the disassembly). On the ST in `chamber.s`: the room is drawn into two
-  buffers (0 and 1, at display lines 48 and 50, the room drawn 2 lines higher in the second) and the
-  sprites go into the one not shown, which then is: no racing the beam. `tools/room_test.py` compares a
+  `--cdl` logs the room's code for the disassembly). On the ST in `chamber.s`: a room is shown as
+  the fortress's rooms are (see there): drawn once into buffer 3, copied to 2 and 0 (their rings moved by
+  `V_BOFF` so that all three windows are screen addresses) and to 1, the clean copy the sprites are put
+  back from (`room_copies`, `room_turn` in `fortress.s`; the words by `room_text` in `shop.s`); the three
+  are shown in turn and the sprites drawn in one that is not on screen, so nothing races the beam and a
+  late frame costs only its own lateness. (First the rooms had two buffers at display lines 48 and 50:
+  the picture shook by 2 lines every frame, and a frame over a VBL waited a whole one, so the enemies'
+  chamber with all eight flying ran at 30 pictures a second; now 60.) `tools/room_test.py` compares a
   room on both machines (see the file; its variables: HEARTS, HEALTH, SKILL, CARD, STATE, FCADJ, CHAMST).
 - **The treasure chamber** (`$20`/`$21`): `$8362` puts eight pots in the object slots `$0760-$07DF` (16 bytes
   apart: y, flags, timer, x) at World 1's places (`$83C7`: y in the high nibble + 9, x in the low * 16 + 5),
@@ -336,7 +342,12 @@ damage, a table), read it from the disassembly rather than guessing.
   colours and the pictures built from those tables; `make PAUSESHOT=1` is a check build that opens it at
   frame 30 with things had (matches the NES with the same pokes).
 - **Pit's death in a room**: with health out and no bottle `$0721` gets `$40` and no enemy touches him any
-  more (`$DA4C`); the ST leaves the room and dies in the stage.
+  more (`$DA4C`); the room stays for the 78 frames, the tune of his end starts and 96 frames later
+  "SACRED WORDS" comes, as in a stage. On the ST `r_dead` in `chamber.s` does the waits and the tune in the
+  room and the frame loop goes on to the password screen without showing the stage. (It used to leave
+  the room the usual way, where `stage_objects` clears the flag of his end: Pit was back in the stage
+  with no health and played on.) `make START_DOOR=0x22 START_HEALTH=1` is a check build that starts in that
+  chamber with one health.
 - **Camera** (bank 2 `$9411`): while Pit is above line 128 the camera moves up one line a frame and Pit down
   one, until the stage's top. It never moves down. `$FD`/`$1A` count the camera down.
 - **The fortress** (area 3 = stage 1-4, bank 5; decoded in `tools/fortress.py`, which says where each table is):
@@ -532,9 +543,15 @@ damage, a table), read it from the disassembly rather than guessing.
   `$AAFA-$BB31`, made by `make_w1.py`) by their NES addresses; it writes the NES's registers through
   `apu_w` into a small model of the chip (envelopes, length counters, sweeps, the linear counter), and
   `ym_out` sets the YM2149 from what each channel plays: A and B the pulse channels (period * 18308 >> 14;
-  the duty is lost), C the triangle as a square at level 11 (twice the period) with the noise mixed in
-  while it sounds (the NES's 16 noise periods as the YM's 5 bits); the NES's linear levels become the
-  YM's 3 dB steps (`ym_vol`). `tools/sound_model.py` is that model in Python. `snd_frame` runs from the
+  the duty is lost), C the triangle as a square at level 11 (twice the period) or the noise alone (the NES's 16
+  noise periods as the YM's 5 bits); the NES's linear levels become the YM's 3 dB steps (`ym_vol`).
+  **The noise**: tone and noise together on a YM channel give the noise chopped up by the tone, which is
+  not the NES's sound, so one of the two has channel C: the noise while its level is 10 or more (or the
+  triangle is silent), else the triangle. The noise is four steps (12 dB) softer than `ym_vol` gives: the
+  YM's noise is all in hearing, most of the NES's high-pitched noise above it, and at full level an
+  arrow's hiss was a snare drum over the music (the author's ears). The noise is heard by its length as
+  the frame's writes left it, not after the clocks: the songs' drums and the chambers' steps have length
+  2 (one frame) and were silent. `tools/sound_model.py` is that model in Python. `snd_frame` runs from the
   VBL (as the NES's from its NMI), so the music keeps its speed when the game loses frames.
   **Its cost** (budget first): the first version took about 8,000 cycles a frame and cost the crowded
   scenes a frame in ten. Now about 3,500 with a song playing: the chip's clocks between one frame's
@@ -608,17 +625,32 @@ damage, a table), read it from the disassembly rather than guessing.
   that drawing run into the next frame's top border. Pieces that sit side by side on the NES are drawn as one 16-pixel-wide picture (the
   jumper's rows, a flyer of the flock), made by `compose` in `tools/make_w1.py`; `draw_sprite`'s plane
   loop is unrolled. A crowded screen (jumper, flock, four flyers, Pit shooting) still loses about one frame
-  in three on the ST; the NES lags there too. Pit is drawn first; the walkers last
-  (so they cover Pit where they overlap; on the NES Pit is in front).
+  in three on the ST; the NES lags there too.
+  **The order of drawing**: with many sprites the drawing starts when the beam leaves the picture and
+  runs on into the next picture, and the sprites drawn last, if they were at the top, were shown taken
+  off: the four flyers (drawn after Pit, the walkers and the flock) came and went. So when the drawing
+  will reach the next picture's first sprites (`show` reckons a line and a half of the beam for each
+  sprite line just put back), `draw_sprite` only keeps what it is asked (`V_SORT`, `V_Q`, a list per
+  band of 8 lines) and `ds_flush` draws them from the top band down; within a band the one asked for
+  first (Pit) comes last, in front. Otherwise they are drawn as they come (Pit first, the walkers over
+  him), which costs nothing. `restore_sprites` goes back through the slots in the order they were drawn
+  (`V_ORD`, per save area), whatever that was. `wait_beam` no longer looks at the next picture's top lines:
+  what is there is drawn first. The keeping costs about 430 cycles a sprite: 7,000 in the hopper scene.
+  A picture 8 pixels wide (slot + `$80`: the walkers, hearts, puffs, arrows, flames, crystals, the
+  pop-up's shot) that does not reach the second word is drawn into the first only, in half the time.
 - **Controls (decided by the author)**: up jumps (NES A, held for height), fire shoots (NES B), down ducks
   or drops through. Up pushed while fire is held aims upward (NES up) until up is let go. Keys: cursor keys,
   Space or Alt = fire. Esc or Tab opens the NES's pause screen (`pause.s`); in it, Esc or Tab goes back
   (the stage is drawn again by `stage_view`), Q leaves the game. Return is SELECT (the hammer in hand or
   away, in the fortress). `read_pad` in `main.s` turns this into NES pad bits.
-- **Timing with sound**: frames lost with the engine left out (`NOSND=1`) and with a song playing, as the
-  tests run now: hopper 2 and 8 (of 100), platform 13 and 20 (of 190), feather 2 and 8 (of 350),
-  fort_hammer 17 and 28 (of 388); the other tests lose what they lost. A count of -1 is a first frame
-  that ended late and was caught up.
+- **Timing with sound**: frames lost with a song playing, as the tests run now: hopper 13 (of 100),
+  platform 22 (of 190), feather 13 (of 350), fort_hammer 18 (of 388); the other tests lose 0 to 2 (the
+  fortress's first three 10, the room's build). Before the crowded screens were drawn in order the first
+  three lost 8, 20 and 8; fort_hammer lost 28 until a save slot's place came from a table (`slot_offs`)
+  instead of two multiplies. With the engine left out (`NOSND=1`) they lost 6 to 11 fewer. A count of -1
+  is a first frame that ended late and was caught up. To time a part of a frame, the beam is no use
+  outside the picture (`beam_line` gives 200 below it and 300 after a VBL, which `PROF.BIN` shows as 44):
+  read MFP timer A instead (control `$FFFA19` = 7, data `$FFFA1F` cleared first: 651 cycles a count).
 - **Timing**: `pit_test.py` lists the frames that took more than a VBL. A Hatari profile was tried but gave
   no data with the debugger's breakpoints. Variables for the test build (given to `pit_test.py` through the
   environment, so its own `make` uses them): `NOBEAM=1` skips the wait for the beam, `PROF=1` draws no
@@ -674,7 +706,7 @@ damage, a table), read it from the disassembly rather than guessing.
   buffers, save slots, 2 KB kept for the stack at the top: `STACKRES`); the author's TOS 1.02 leaves
   406 KB. The buffers are 392 lines each (62,720 bytes: the ring and its copy, no spare), and the
   program's own 4 KB stack section, which nothing used, is gone. With the sound in the game the program
-  is about 113 KB (116.5 KB was 2 KB under EmuTOS's limit): the pause screen's data (6.2 KB, packed to
+  is about 115 KB (116.5 KB was 2 KB under EmuTOS's limit: little room left): the pause screen's data (6.2 KB, packed to
   1.9 KB) is unpacked when it opens into a scroll buffer that is not the one shown (`V_UNP`; the stage
   is drawn again in all four afterwards), the entry screen's (3.5 KB to 1.4 KB) into `stage_buf` with
   its name table first, which is the copy typed into (`pack_tail` in `make_w1.py`: `o_...` are the
@@ -691,7 +723,10 @@ damage, a table), read it from the disassembly rather than guessing.
 - Emulator: Hatari 2.4 or later with EmuTOS 512k (never committed; the nes2st repo has a copy). A headless
   check: `SDL_VIDEODRIVER=dummy hatari --tos etos512k.img --machine st --memsize 0 --disk-a KID001.ST
   --auto 'A:\ICARUS.PRG' --fast-forward true --sound off --avirecord --avi-file out.avi --run-vbls 1500`,
-  then pick frames out of the AVI with ffmpeg. Keys can be sent with `--cmd-fifo FIFO` and lines such as
+  then pick frames out of the AVI with ffmpeg. **A recording made with `--fast-forward true` leaves frames
+  out**: a picture that shakes or sprites that come and go every other frame look fine in it. To look at
+  the picture, record with `--fast-forward false --frameskips 0` and compare frames that follow each
+  other (the rooms' shake and the flyers that went missing were both there for weeks). Keys can be sent with `--cmd-fifo FIFO` and lines such as
   `hatari-event keydown 72` / `keyup 72` (ST scan codes) written to the FIFO while it runs. A single
   character is taken as that key, not a scan code: Esc is `keydown 01`, not `keydown 1`.
 

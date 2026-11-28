@@ -15,7 +15,7 @@ LD := $(TOOLCHAIN_PREFIX)ld
 OBJCOPY := $(TOOLCHAIN_PREFIX)objcopy
 NM := $(TOOLCHAIN_PREFIX)nm
 
-ASFLAGS := -m68000 -I $(BUILD_DIR)/generated -I $(SRC_DIR) $(if $(NOBEAM),--defsym NOBEAM=1) $(if $(NOSND),--defsym NOSND=1) $(if $(PROF),--defsym PROF$(PROF)=1) $(if $(START_STAGE),--defsym START_STAGE=$(START_STAGE)) $(if $(START_EXIT),--defsym START_EXIT=1) $(if $(START_ROOM),--defsym TEST_ROOM=$(START_ROOM)) $(if $(PAUSESHOT),--defsym PAUSESHOT=1) $(if $(BOSSHP),--defsym BOSSHP=$(BOSSHP))
+ASFLAGS := -m68000 -I $(BUILD_DIR)/generated -I $(SRC_DIR) $(if $(NOBEAM),--defsym NOBEAM=1) $(if $(NOSND),--defsym NOSND=1) $(if $(PROF),--defsym PROF$(PROF)=1) $(if $(START_STAGE),--defsym START_STAGE=$(START_STAGE)) $(if $(START_EXIT),--defsym START_EXIT=1) $(if $(START_ROOM),--defsym TEST_ROOM=$(START_ROOM)) $(if $(PAUSESHOT),--defsym PAUSESHOT=1) $(if $(BOSSHP),--defsym BOSSHP=$(BOSSHP)) $(if $(START_DOOR),--defsym START_DOOR=$(START_DOOR) $(if $(START_STAGE),,--defsym START_STAGE=0)) $(if $(START_HEALTH),--defsym START_HEALTH=$(START_HEALTH))
 LDFLAGS := -T link.ld -nostdlib -e _start
 
 OBJ := $(BUILD_DIR)/icarus.o

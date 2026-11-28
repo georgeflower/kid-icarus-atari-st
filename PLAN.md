@@ -115,11 +115,21 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Speed: the sound engine takes about 3,500 cycles a frame with a song playing (it took 8,000 at first):
   the crowded test scenes lose 6 to 11 frames more than without it. Next there: the engine's own frame
   (four tracks, two envelopes), or time won back from the sprites.
+- Done, from the author's first play with sound: the rooms no longer shake (two buffers stood 2 lines
+  apart) and are shown from three buffers in turn like the fortress's, so the enemies' chamber keeps 60
+  pictures a second with all eight flying (it ran at 30); the snakes face the way they walk; the flyers no
+  longer come and go (crowded screens are drawn from the top of the picture down, since that drawing runs
+  into the next picture); the noise is plain noise, 12 dB softer, and takes the bass's channel instead of
+  being chopped up by it; the songs' drums and the rooms' steps, lost since the engine was made faster,
+  are heard again; Pit's end in a room happens in the room (he used to walk out of it with no health
+  and play on).
+- Speed: drawing crowded screens in order costs about 5% of a frame in the heaviest test scenes (hopper
+  13 lost frames in 100, was 8; platform 22 in 190, was 20). Narrow pictures (8 pixels) are drawn in half
+  the time when they fit one word. Next there: save and put back only 8 bytes a line under those.
 - World 1 is complete. Not in it yet: the stage item that turns enemies into hammers (bank 2 `$8498`).
   Next: `$27` (not in World 1), World 2 (sideways scrolling).
 - Speed: the stages could put sprites back from a clean copy too when the camera stands still (needs a
-  fifth buffer or a smaller one: no memory for it now). The chambers flip buffers without waiting after a
-  late frame (as the fortress did at first): check for flicker there.
+  fifth buffer or a smaller one: no memory for it now).
 - Speed: crowded screens (the flock diving with four hoppers or platforms) lose one frame in three or four.
 - Later: the NES's death as it looks (the ST stands still while the tune of Pit's end starts).
 - The view moves in two-line steps while the NES camera moves one line a frame; if that shows, eight buffers

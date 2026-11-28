@@ -187,6 +187,37 @@ draw_text_cells:
         bne.s   2b
         rts
 
+| r_show in a chamber: the same for the three buffers shown in turn, and into the clean copy
+room_text:
+        lea     V_TXG(%a5),%a2
+        lea     V_TXD3(%a5),%a3
+        cmp.w   #3,V_K(%a5)
+        beq.s   1f
+        lea     V_TXD(%a5),%a3
+        tst.w   V_K(%a5)
+        beq.s   1f
+        lea     TXSIZE(%a3),%a3
+1:      moveq   #0,%d7
+2:      move.b  (%a2)+,%d0
+        cmp.b   (%a3)+,%d0
+        beq.s   8f
+        move.b  %d0,-1(%a3)
+        cmp.b   #0xFF,%d0
+        beq.s   8f
+        movem.l %d0/%d7/%a2-%a3,-(%sp)
+        bsr.s   draw_cell
+        move.l  V_WIN(%a5),-(%sp)
+        move.l  V_PWIN(%a5),V_WIN(%a5)
+        move.l  4(%sp),%d0
+        move.l  8(%sp),%d7
+        bsr.s   draw_cell
+        move.l  (%sp)+,V_WIN(%a5)
+        movem.l (%sp)+,%d0/%d7/%a2-%a3
+8:      addq.w  #1,%d7
+        cmp.w   #TXSIZE,%d7
+        bne.s   2b
+        rts
+
 | character d0 at place d7 of V_TXG: cleared to colour 0, then the font's ink in FONT_COLOUR
 draw_cell:
         move.w  %d7,%d1

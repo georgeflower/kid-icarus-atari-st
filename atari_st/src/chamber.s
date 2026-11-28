@@ -51,33 +51,36 @@ chamber:
         add.l   %a0,%d0
         move.l  %d0,V_SCOLL(%a5)
         move.w  #16,V_SROWS(%a5)
-        moveq   #1,%d7                          | the room in buffers 0 and 1: the sprites are drawn in the
-1:      move.w  %d7,V_K(%a5)                    | one not shown, and the two take turns (still screen: no
-        move.w  %d7,%d0                         | beam to race)
-        add.w   %d0,%d0
-        add.w   #48,%d0                         | (48 + 2 k: a screen address in buffer k)
-        move.w  %d0,V_DISP(%a5)
-        move.w  %d7,%d1
+        move.w  #46,V_DISP(%a5)                 | The room as the fortress's rooms (fortress.s): drawn in
+        move.l  #0xFFFA0000,V_BOFF(%a5)         | buffer 3 and copied to 2 and 0, whose rings are moved so
+        move.l  #0xFFFE0000,V_BOFF+4(%a5)       | that all three windows are screen addresses, and to 1,
+        clr.w   V_PRIS(%a5)                     | the clean copy the sprites are put back from. The three
+        clr.w   V_SLOFF(%a5)                    | are shown in turn, the sprites drawn in one that is not
+        clr.b   V_AREA(%a5)                     | on screen: a frame that ends late costs only its own
+        move.b  #1,V_AREA+2(%a5)                | lateness. (With two buffers a late frame waited a whole
+        clr.b   V_AREA+3(%a5)                   | VBL: the enemies' chamber ran at half speed.)
+        moveq   #3,%d1
+        move.w  %d1,V_K(%a5)
+        move.w  V_DISP(%a5),%d0
         bsr     window
         move.l  %a0,V_WIN(%a5)
-        lea     V_AREA(%a5),%a0
-        move.b  %d7,0(%a0,%d7.w)
-        movem.l %d7/%a3-%a4,-(%sp)
-        move.w  V_DISP(%a5),%d0
-        sub.w   #46,%d0
+        moveq   #0,%d0
         bsr     room_draw
         move.l  V_WIN(%a5),%a0
         bsr     draw_hud
-        movem.l (%sp)+,%d7/%a3-%a4
-        lea     V_RHUD(%a5),%a0
+        lea     V_HUDA(%a5),%a0
+        clr.l   (%a0)+
+        clr.l   (%a0)+
+        clr.l   (%a0)+
+        clr.l   (%a0)+
         move.w  V_HEARTS(%a5),%d0
         lsl.w   #8,%d0
         move.b  V_HEALTH+1(%a5),%d0
-        add.w   %d7,%a0
-        add.w   %d7,%a0
-        move.w  %d0,(%a0)
-        dbra    %d7,1b
-        move.l  V_WIN(%a5),%a0                  | buffer 0 shown
+        move.w  %d0,V_FHUD(%a5)
+        move.w  %d0,V_FHUD+2(%a5)
+        move.w  %d0,V_FHUD+4(%a5)
+        bsr     room_copies
+        move.l  V_WIN(%a5),%a0                  | buffer 3 shown
         bsr     set_base
         move.w  #0x99,V_PY(%a5)                 | $81C2: Pit at (153, 200) facing left
         move.w  #0xC8,V_PX(%a5)
@@ -120,7 +123,7 @@ CHAMHEARTS = 50
 .endif
 
 r_frame:
-        bsr     wait_vbl
+        bsr     wait_frame
         bsr     random
         bsr     text_step                       | $95D4
         move.w  V_RSTATE(%a5),%d0
@@ -178,16 +181,45 @@ r_shop: bsr     read_pad
         bsr     room_frame
         bsr     weapons_frame                   | $E195, $C453
         bsr     text_flush                      | (the NMI clears the words at once, $9556)
-r_draw: tst.w   V_PITDEAD(%a5)                  | Pit's health ran out: back to the stage, where he dies
+r_draw: tst.w   V_PITDEAD(%a5)                  | Pit's health ran out
+.ifdef CHAMBERTEST
         bne     r_leave
+.else
+        bne     r_dead
+.endif
         bsr     r_show
         addq.w  #1,V_FC(%a5)
 .ifdef CHAMBERTEST
         bsr     cham_log
 .endif
         bra     r_frame
+.ifndef CHAMBERTEST
+| Pit's end in a room is in the room, as on the NES ($DA4C: nothing touches him any more): the picture
+| stands for 78 frames, the tune of his end ($C0AE), 96 more; then the frame loop goes on to "SACRED WORDS"
+| (main.s) without showing the stage.
+r_dead: bsr     r_show
+        moveq   #77,%d7
+1:      bsr     wait_vbl
+        dbra    %d7,1b
+        snd     4,0x80
+        moveq   #95,%d7
+2:      bsr     wait_vbl
+        dbra    %d7,2b
+        clr.l   V_BOFF(%a5)
+        clr.l   V_BOFF+4(%a5)
+        clr.w   V_PRIS(%a5)
+        clr.w   V_SLOFF(%a5)
+        move.w  (%sp)+,V_SROWS(%a5)
+        move.l  (%sp)+,V_SCOLL(%a5)
+        move.w  V_RCAM(%a5),V_CAM(%a5)
+        rts
+.endif
 r_leave:
         bsr     all_black
+        clr.l   V_BOFF(%a5)                     | (the stage's buffers: no rings moved, sprites saved)
+        clr.l   V_BOFF+4(%a5)
+        clr.w   V_PRIS(%a5)
+        clr.w   V_SLOFF(%a5)
 
         move.w  (%sp)+,V_SROWS(%a5)             | back to the stage ($8212)
         move.l  (%sp)+,V_SCOLL(%a5)
@@ -202,34 +234,8 @@ r_leave:
 
 | the sprites into the buffer not shown, which is then shown from the next VBL
 r_show:
-        move.w  V_K(%a5),%d1
-        eor.w   #1,%d1
-        move.w  %d1,V_K(%a5)
-        move.w  %d1,%d0
-        add.w   %d0,%d0
-        add.w   #48,%d0
-        move.w  %d0,V_DISP(%a5)
-        move.w  %d1,%d0
-        bsr     restore_sprites
-        move.w  V_K(%a5),%d1                    | the status, if this buffer's is out of date
-        move.w  V_DISP(%a5),%d0
-        bsr     window
-        move.l  %a0,V_WIN(%a5)
-        lea     V_RHUD(%a5),%a1
-        add.w   V_K(%a5),%a1
-        add.w   V_K(%a5),%a1
-        move.w  V_HEARTS(%a5),%d0
-        lsl.w   #8,%d0
-        move.b  V_HEALTH+1(%a5),%d0
-        cmp.w   (%a1),%d0
-        beq.s   1f
-        move.w  %d0,(%a1)
-        move.l  %a0,-(%sp)
-        lea     HUD_TOP*LINE(%a0),%a0
-        bsr     clear_hud
-        move.l  (%sp)+,%a0
-        bsr     draw_hud
-1:      bsr     draw_text_cells                 | the words (background: after the sprites are put back)
+        bsr     room_turn                       | (fortress.s)
+        bsr     room_text                       | the words (background: after the sprites are put back)
         bsr     draw_sprites
         bsr     draw_pots
         bsr     draw_lair

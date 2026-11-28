@@ -132,6 +132,9 @@ fort_draw:
         move.l  %d0,V_FST+4(%a5)
         move.l  %d0,V_FST+8(%a5)
         move.l  %d0,V_FST+12(%a5)
+| The room in buffer 3 (window V_DISP) into buffers 2, 0 and 1; buffer 1 is the clean copy from here on
+| (V_PRIS). The chambers use it too (chamber.s).
+room_copies:
         lea     V_TXD3(%a5),%a0                 | (the third buffer's text: none)
         moveq   #TXSIZE/4-1,%d0
 0:      move.l  #-1,(%a0)+
@@ -218,6 +221,33 @@ fort_restore:
 | ends late leaves its buffer waiting for the next VBL while the next frame is drawn in the third), with no
 | waiting for the beam.
 fort_show:
+        bsr.s   room_turn
+        tst.w   V_FRD(%a5)                      | a statue gone: its map row again, here and (the first
+        beq.s   3f                              | time) in the clean copy
+        move.w  V_FRDROW(%a5),%d6
+        lsl.w   #4,%d6
+        moveq   #15,%d5
+2:      move.w  %d6,%d0
+        move.w  V_K(%a5),%d1
+        bsr     render_line
+        cmp.w   #3,V_FRD(%a5)
+        bne.s   21f
+        move.w  %d6,%d0
+        moveq   #1,%d1
+        bsr     render_line
+21:     addq.w  #1,%d6
+        dbra    %d5,2b
+        subq.w  #1,V_FRD(%a5)
+3:      cmp.w   #0x15,V_FLAY(%a5)
+        bcs.s   4f
+        bsr     fort_text
+4:      bsr     f_status
+        bsr     draw_sprites
+        move.l  V_WIN(%a5),%a0
+        bra     set_base
+| The next of the three buffers: its sprites taken off, its window in V_WIN, its status brought up to date
+| (and the clean copy's). The chambers use it too.
+room_turn:
         move.w  V_K(%a5),%d0                    | 3, 2, 0 in turn
         subq.w  #1,%d0
         bpl.s   0f
@@ -260,29 +290,7 @@ fort_show:
         clr.l   (%a1)+
         clr.l   (%a1)+
         clr.l   (%a1)+
-1:      tst.w   V_FRD(%a5)                      | a statue gone: its map row again, here and (the first
-        beq.s   3f                              | time) in the clean copy
-        move.w  V_FRDROW(%a5),%d6
-        lsl.w   #4,%d6
-        moveq   #15,%d5
-2:      move.w  %d6,%d0
-        move.w  V_K(%a5),%d1
-        bsr     render_line
-        cmp.w   #3,V_FRD(%a5)
-        bne.s   21f
-        move.w  %d6,%d0
-        moveq   #1,%d1
-        bsr     render_line
-21:     addq.w  #1,%d6
-        dbra    %d5,2b
-        subq.w  #1,V_FRD(%a5)
-3:      cmp.w   #0x15,V_FLAY(%a5)
-        bcs.s   4f
-        bsr     fort_text
-4:      bsr     f_status
-        bsr     draw_sprites
-        move.l  V_WIN(%a5),%a0
-        bra     set_base
+1:      rts
 | the buffer's number among the three: 0 for buffer 0, 1 for 2, 2 for 3
 fort_bi:
         move.w  V_K(%a5),%d0

@@ -108,6 +108,7 @@ apu_c:  lea     V_APU(%a5),%a0
         envq    32
         lenq    0, 5
         lenq    12, 5
+        move.b  32+4(%a0),32+2(%a0)             | (the noise's length before the clocks, for ym_out)
         lenq    32, 5
         lenq    24, 7
         lea     V_APU(%a5),%a1
@@ -307,8 +308,8 @@ ym_out: lea     V_APU(%a5),%a0
         move.b  ym_noise-ym_vol(%a6,%d0.w),%d0
         ymw     6, 6
         or.b    #0x38,%d5                       | (noise off on all three)
-        tst.b   32+4(%a0)
-        beq.s   9f
+        tst.b   32+2(%a0)                       | (its length as the frame's writes left it: a drum of
+        beq.s   9f                              | one frame, length 2, is heard)
         moveq   #15,%d0
         and.b   32(%a0),%d0
         btst    #4,32(%a0)
@@ -316,9 +317,13 @@ ym_out: lea     V_APU(%a5),%a0
         move.b  32+7(%a0),%d0
 8:      move.b  0(%a6,%d0.w),%d0
         beq.s   9f
-        and.b   #0x1F,%d5                       | noise on C
-        cmp.b   %d4,%d0
-        bls.s   9f
+        subq.b  #4,%d0                          | four steps softer: the YM's noise is all in hearing
+        tst.b   %d4                             | with the triangle sounding one of the two has the
+        beq.s   82f                             | channel (the tone would chop the noise up): the noise
+        cmp.b   #10,%d0                         | from level 10
+        bcs.s   9f
+82:     and.b   #0x1F,%d5                       | noise on C, its tone off
+        or.b    #4,%d5
         move.b  %d0,%d4
 9:      cmp.b   V_YM+7(%a5),%d5
         beq.s   10f

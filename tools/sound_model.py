@@ -7,7 +7,8 @@ times, lengths and sweeps once more). Here the clocks between one frame's writes
 together after the writes (four for the envelopes and the linear counter, two for the lengths and the
 sweeps: cheaper on the ST), and then the YM2149's registers are set from what each channel plays:
   A, B   the two pulse channels (period * 2 MHz / 1.79 MHz; the duty is lost)
-  C      the triangle as a square at a fixed level, and the noise mixed in while it sounds
+  C      the triangle as a square at a fixed level, or the noise alone, four steps softer, while it is
+         nearly as loud
 """
 LENGTHS = [10, 254, 20, 2, 40, 4, 80, 6, 160, 8, 60, 10, 14, 12, 26, 14,
            12, 16, 24, 18, 48, 20, 96, 22, 192, 24, 72, 26, 16, 28, 32, 30]
@@ -132,7 +133,9 @@ class Apu:
     def frame(self, writes):
         for reg, v in writes:
             self.write(reg, v)
-        self.quarter()                          # the rest of this frame's clocks...
+        self.nheard = self.n.len                # the noise is heard by its length now: a drum of one
+        self.quarter()                          # frame (length 2) would be gone after the clocks
+        # the rest of this frame's clocks...
         self.quarter()
         self.half()
         self.quarter()
@@ -152,10 +155,15 @@ class Apu:
         tri = bool(self.tlen and self.tlin and self.tper >= 2)
         per = min(max(((self.tper + 1) * 18308) >> 13, 1), 4095)
         out += [per & 0xFF, per >> 8]
-        nv = VOL[self.n.level()] if self.n.len else 0
+        nv = VOL[self.n.level()] if self.nheard else 0
+        if nv:                                  # four steps softer than the pulse channels (the YM's
+            nv -= 4                             # noise is all in hearing, most of the NES's above it)
+        if tri and nv < TRI_VOL - 1:            # one of the two has the channel (noise and tone together
+            nv = 0                              # would be the noise chopped up by the tone): the noise
+                                                # while it is nearly as loud as the triangle
         out.append(NOISE[self.n.mode & 15])
-        out.append((0 if tri else 4) | 0x18 | (0 if nv else 0x20))
-        vols.append(max(TRI_VOL if tri else 0, nv))
+        out.append((0 if tri and not nv else 4) | 0x18 | (0 if nv else 0x20))
+        vols.append(nv or (TRI_VOL if tri else 0))
         return out + vols
 
 

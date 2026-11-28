@@ -129,7 +129,12 @@ walker:
         btst    #3,FC(%a5)
         bne.s   3f
         moveq   #1,%d0
-3:      move.b  %d0,1(%a3)
+3:      moveq   #0x0F,%d1                       | $C828: mirrored while it goes right (pictures 11-14)
+        and.b   E_TG(%a2),%d1
+        cmp.b   #8,%d1
+        bcc.s   6f
+        add.b   #11,%d0
+6:      move.b  %d0,1(%a3)
         addq.b  #2,%d0
         move.b  %d0,(%a3)
         move.b  E_X(%a2),%d1
@@ -593,5 +598,6 @@ walker_pic2:                                    | d2 = save slot
         bsr     nes_row
         move.w  %d1,%d0
         move.w  %d2,%d1
+        or.w    #0x80,%d1                       | (8 pixels wide)
         moveq   #8,%d6
         bra     draw_sprite
