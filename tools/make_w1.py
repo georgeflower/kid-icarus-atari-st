@@ -692,11 +692,31 @@ def words(L, label, pictures, comment=""):
             L.append("        .word " + ",".join("0x%04X" % v for v in ln))
 
 
+ROM_PRG_SHA1 = "85de67a28e01ef680f2ff6aae80e4315491ceee9"
+
+
+def check_rom(path):
+    """The port reads tables at fixed places in the ROM, so it has to be the very dump it was made from."""
+    import hashlib
+    d = open(path, "rb").read()
+    got = hashlib.sha1(d[16:16 + 0x20000]).hexdigest()
+    if d[:4] == b"NES\x1a" and len(d) == 16 + 0x20000 and got == ROM_PRG_SHA1:
+        return
+    raise SystemExit(
+        "%s is not the ROM this port is made from.\n"
+        "  Needed: Kid Icarus (USA, Europe) (Rev 1), an iNES file of 131,088 bytes (16-byte header, 128 KB\n"
+        "          PRG, no CHR); SHA-1 of the file without its header: %s\n"
+        "  Found:  %d bytes, header %s, SHA-1 without the header: %s\n"
+        "  Another revision or region has its tables in other places and cannot be used."
+        % (path, ROM_PRG_SHA1, len(d), d[:16].hex(), got))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("rom")
     ap.add_argument("outdir")
     args = ap.parse_args()
+    check_rom(args.rom)
     w1 = World1(args.rom)
     nes_pal = w1.palette(0)                       # the sprite palettes are the same in all three stages
     base = Palette()
