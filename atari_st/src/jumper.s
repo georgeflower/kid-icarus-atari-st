@@ -155,7 +155,11 @@ j_alive:
         move.b  #0x02,E_TG(%a2)
 11:     move.b  #0xF8,(%a0)
         bra     j_struck
-2:      move.b  E_FL(%a2),%d0
+2:      tst.w   V_HAMT(%a5)                     | $8D58: under the harp it is a hammer too (its own frame
+        beq.s   21f                             | ends there, the probes' goes on); gone when the timer
+        bsr     hammer_form                     | is at 1
+        rts
+21:     move.b  E_FL(%a2),%d0
         and.b   #7,%d0
         cmp.b   #2,%d0
         beq     j_leap

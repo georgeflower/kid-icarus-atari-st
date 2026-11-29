@@ -8,6 +8,7 @@ run() { printf '%-10s ' "$1"; shift; "$@" --tos "$TOS" 2>&1 | grep -E "frames co
 for s in pit_walk pit_climb pit_more pit_shoot pit_enemies; do run $s $T tools/scripts/$s.txt; done
 run pit_fall  $T tools/scripts/pit_fall.txt --start 34,100
 run pit_kill  $T tools/scripts/pit_kill.txt --start 110,60
+run harp      $T tools/scripts/pit_enemies.txt --start 110,60 --poke 3E=FF
 run pit_heart $T tools/scripts/pit_heart.txt --start 110,60
 run jumper    $T tools/scripts/jumper.txt --state build/w1_jumper.pkl
 run flock     $T tools/scripts/flock.txt --state build/w1_flock.pkl --frames 540
@@ -29,6 +30,7 @@ run w2_fly    $T tools/scripts/w2_fly.txt --state build/w2_1.pkl --poke 15=03,76
 run w2_thief  $T tools/scripts/w2_walk.txt --state build/w2_1.pkl --poke 13E=1,13F=1,760=9A,761=38,763=F7,770=9A,771=38,773=F7,780=9A,781=38,783=F7,790=9A,791=38,793=F7
 run w2_tall   $T tools/scripts/w2_hop.txt --state build/w2_1.pkl --poke 7C1=48,7C9=48,7D1=48,7D9=48
 run w2_plat   $T tools/scripts/w2_plat.txt --state build/w2_1.pkl --poke 760=80,761=78,762=C0,763=58
+run w2_harp   $T tools/scripts/w2_harp.txt --state build/w2_1.pkl --poke 751=80,A1=00
 run fort_walk $T tools/scripts/fort_walk.txt --state build/f1_start.pkl
 run fort_down $T tools/scripts/fort_down.txt --state build/f1_r1d.pkl
 run fort_up   $T tools/scripts/fort_up.txt --state build/f1_r25.pkl

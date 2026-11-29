@@ -124,6 +124,7 @@ walker_live:                                    | (World 2's snakes come in here
         snd     1,0x08
         bra     score_kill                      | $8FC9
 2:      bsr     touch_pit                       | $DA41
+        bsr     hammer_form                     | $DF9D
         bsr     walk_ai                         | $9017
         bsr     move_obj                        | $DBF8
         moveq   #0,%d0                          | $C7D5: bottom $8C/$8D, top $8A/$8B; the top sways
@@ -329,7 +330,7 @@ add_hearts:
 | a0 then that one
 hit_arrows:
         tst.w   V_HAM(%a5)
-        bne     ham_hit                         | ($D9E1, fortmore.s)
+        bne     ham_hit_far                         | ($D9E1, fortmore.s)
         lea     V_ARR(%a5),%a0
         bsr.s   arrow_hit
         beq.s   9f
@@ -353,6 +354,8 @@ hit_all:
 hit_crystals:
         btst    #2,V_WON(%a5)                   | (none without the crystals)
         beq.s   8b
+        tst.w   V_HAMT(%a5)                     | ($DA1F: nor under the harp)
+        bne.s   8b
         lea     V_CRY(%a5),%a0
         bsr.s   arrow_hit
         beq.s   1f
@@ -409,7 +412,19 @@ touch_pit:
         not.b   %d0
 3:      cmp.b   #8,%d0
         bcc     9f
-        cmp.b   #0x0C,PX(%a5)                   | $DB86: for every enemy slot (below $F0) the NES's
+        tst.w   V_HAMT(%a5)                     | $DA7F: under the harp the enemy is taken as a hammer
+        beq.s   4f                              | ($DAD7, $EAFE: up to 99, the points of 1 to skill)
+        move.b  #0xF8,E_Y(%a2)
+        clr.b   E_FL(%a2)
+        snd     1,0x10
+        cmp.b   #0x63,V_ITEMS+2(%a5)
+        bcc     9f
+        addq.b  #1,V_ITEMS+2(%a5)
+        moveq   #1,%d0
+        bsr     points
+        lea     V_SKILL(%a5),%a0
+        bra     add3
+4:      cmp.b   #0x0C,PX(%a5)                   | $DB86: for every enemy slot (below $F0) the NES's
         bcc.s   5f                              | `cpx` leaves carry clear, so Pit always goes left
         move.b  #8,PX(%a5)
         bra.s   6f
@@ -566,7 +581,7 @@ draw_group:
         add.w   %d0,%a4
         moveq   #0,%d0                          | the top picture
         move.b  (%a2),%d0
-        cmp.b   #0xFC,%d0                       | none, or drawn otherwise ($FC, $FD, $FE)
+        cmp.b   #0xFB,%d0                       | none, or drawn otherwise ($FB, $FC, $FD, $FE)
         bcc.s   3f
         moveq   #0,%d3
         move.b  E_Y(%a4),%d3

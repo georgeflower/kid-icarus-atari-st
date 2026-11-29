@@ -463,7 +463,7 @@ ham_hit:
         cmp.b   #4,V_ARR+2(%a5)
         bne.s   8f
         lea     V_ARR(%a5),%a0
-        bsr     arrow_hit
+        bsr     arrow_hit_far
         bne.s   8f
         bsr.s   ham_used
         moveq   #0,%d0
@@ -575,7 +575,7 @@ f_cent:
         and.b   #0x30,%d0
         cmp.b   #0x10,%d0
         bne.s   4f
-        bsr     heart_taken                     | $948F
+        bsr     heart_taken_far                     | $948F
         bne.s   31f
         move.w  #7,V_HEALTH(%a5)
         bra.s   0b
@@ -587,7 +587,7 @@ f_cent:
         move.b  #0xA8,%d1
 41:     move.b  %d1,E_TG(%a2)
         move.w  %d0,-(%sp)
-        bsr     move_obj                        | $DBF8
+        bsr     move_obj_far                        | $DBF8
         move.w  (%sp)+,%d0
         moveq   #19,%d1
         cmp.b   #0x20,%d0

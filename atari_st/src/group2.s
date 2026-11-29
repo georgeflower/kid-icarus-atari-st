@@ -148,6 +148,7 @@ g_hit3:                                         | (World 2's flyer too: $9E87)
         snd     1,0x08
         bra     score_kill                      | $8569
 2:      bsr     touch_pit                       | $DA41
+        bsr     hammer_form                     | $DF9A
         bsr     move_obj                        | $DBF8
         moveq   #0,%d0
         move.b  E_TG(%a2),%d1
@@ -262,6 +263,7 @@ crawler:
         snd     1,0x08
         bra     score_kill                      | $8AB7
 6:      bsr     touch_pit                       | $DA41
+        bsr     hammer_form                     | $DF9A
         bsr     c_ai                            | $8AD7
         bsr     move_obj                        | $DBF8
         moveq   #0,%d0                          | $8B0D: $50 or $52 every 8 frames
@@ -369,7 +371,8 @@ hopper:
         snd     1,0x08
         bra     score_kill                      | $8788
 2:      bsr     touch_pit                       | $DA41
-        bsr.s   h_hop                           | $87D8
+        bsr     hammer_form                     | $DF9A
+        bsr     h_hop                           | $87D8
         move.b  E_VY(%a2),%d0                   | $DC12, $DC01: move by the speeds as they are
         lea     E_Y(%a2),%a0
         bsr     step_pos

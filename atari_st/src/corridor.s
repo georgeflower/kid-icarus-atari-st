@@ -72,6 +72,7 @@ corr_rooms:
         move.l  %a0,V_SCOLL(%a5)
         move.w  #15,V_SROWS(%a5)
         snd     4,0x40                          | $91D3: the corridor's tune (the stage's music plays until it)
+        clr.w   V_HAMT(%a5)                     | ($C3C9: the harp's timer ends)
         move.w  #8,V_PX(%a5)                    | $91B7: Pit at (144, 8)
         move.w  #0x90,V_PY(%a5)
         clr.w   V_ST(%a5)                       | on the ground ($1E); he drops off the doorway step

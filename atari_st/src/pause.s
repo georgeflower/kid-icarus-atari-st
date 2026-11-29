@@ -114,7 +114,7 @@ pause:
         moveq   #0,%d7                          | (the torch's mark: its frames)
 
         move.l  V_WIN(%a5),%a0
-        bsr     set_base
+        bsr     set_base_far
         lea     stage_table(%pc),%a0            | (far)
         add.l   #pause_pal-stage_table,%a0
         bsr     set_colours

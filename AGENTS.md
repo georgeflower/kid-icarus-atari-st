@@ -595,9 +595,8 @@ damage, a table), read it from the disassembly rather than guessing.
   eggplant curse; `$40` the hammer swung; `$80` Pit hurt. `$0383`: `$01` the flock's wings (every 64
   frames) and its end, `$02` the jumper's steps (every 32 frames) and leap, `$80` the last pot's item,
   the god's gift, a container gained. `$0384`: `$04` the boss hit and his fireballs, `$08` a wrong
-  password. `$0382` (haggling, `$8CA5`) is no sound. Not done: the stage's item that turns enemies into
-  hammers (bank 2 `$8498`, `hammer_timer` `$3E`: the object is not in the port at all) and its sounds
-  (`$84B0`, `$DAE1`, `$DF83`).
+  password. `$0382` (haggling, `$8CA5`) is no sound. The stage's item and the harp ask for `$0381` = `$10`
+  (`$84B0`, `$DAE1`) and `$0383` = `$40` (`$DF83`): see World 2's enemies.
 - **World 2 (areas 4: stages 2-1 to 2-3)**: its code is the second half of bank 2 with its own row of 22
   JMPs (from `$99FA`; World 1's row is at `$8000`); `world_kind` (`$012F`) is 1 there (3 in the sky world).
   Its tables are in bank 2's ROM, not in WRAM (decoded in `tools/world2.py`): the screens of a stage at
@@ -734,17 +733,32 @@ damage, a table), read it from the disassembly rather than guessing.
   `$A8D1` (a block `$6E` under Pit falls away into slot `$E0`) is never called and no map has `$6E`.
   **The shot's picture number** was written as a byte into a word (`V_SHOTPIC`): the pop-up's shot was
   drawn from a wrong place in both worlds. Fixed.
-  **The stage's item** (`$AA07`, slot `$50`; not done): `$A9F9` at the stage's start (flags `$80`, x 0,
-  index `$A1` 0); the table at `$BC2A` (how many: 3; stage, screen, place, kind) is gone through in
-  order: an entry behind the camera is passed, one ahead waited for; at its screen (`$04D1`) with `$FE`
-  = the place's low nibble * 16 it appears: y = the place's high nibble * 16, x 0, flags `$81`. Each
-  frame x - `$27`; x under 2: `$0381` = `$10` and waiting again (so it is only there if the camera moves
-  on the frame after); Pit touching it (`$D9C2`): kind 0 `hammer_timer` = `$FF` (pose `$19` of `$C667`),
-  kind 1 health + 7 (pose `$36` of `$C4CD`). Only 2-1 has any: screens 1 (kind 0) and `$0D` (kind 1).
-  `hammer_timer` (`$DF78` once a frame: `$0383` = `$40` every 64 frames, one off every second frame):
-  enemies whose code calls `$DF9D` (or `$DF9A`) after touching Pit are shown as hammers (tiles `$AA`,
-  `$AB`), sink a line every 4 frames and are gone when it reaches 1; `$DA7F` in the touch gives Pit a
-  hammer instead of hurting him. `pit_test.py` leaves the item out on the NES (hook at `$9B20`).
+  **The stage's item** (slot `$50`; World 1 bank 2 `$8426`/`$8434`, World 2 `$A9F9`/`$AA07`; on the ST in
+  `item.s`): set up with the stage's objects (`$8163`, `$9AF7`: flags `$80`, index `$A1` 0; also when Pit
+  comes back from a chamber) and run last in the frame. The table (World 1 `$7E07`: five; World 2
+  `$BC2A`: three, all in 2-1; how many, then stage, screen, place, kind) is gone through in order: an
+  entry behind the camera is passed, one ahead waited for. World 1: at its screen (`$04D1`) with `$FD` =
+  the place's high nibble * 16 it appears at the top, x = the low nibble * 16, and goes down with the
+  camera; at y `$F8` it is gone. World 2: with `$FE` = the place's low nibble * 16 it appears at y = the
+  high nibble * 16, x 0, which is the right edge once the camera has moved a pixel; x under 2: gone. Going
+  it asks for `$0381` = `$10` and waits for the next entry. Pit touching it (`$D9C2`): kind 0, the harp
+  (pose `$19` of `$C667`): `hammer_timer` (`$3E`) = `$FF`; kind 1, a drink (pose `$36` of `$C4CD`):
+  health + 7.
+  **The harp** (`hammer_timer`): `$DF78` at the start of Pit's frame (`$CBEE`, through `$7F09`; in the
+  chambers too): `$0383` = `$40` every 64 frames, one off every second frame. An enemy whose code calls
+  `$DF9D` (or `$DF9A`) after touching Pit is shown as a hammer (tiles `$AA`, `$AB`, palette 1, at its x
+  from its y), sinks a line every 4 frames and does nothing else (the call does not return); with the
+  timer at 1 it is gone (`$DFDF`). They are: World 1's snakes, flock, flyer, crawler, hopper, pop-up and
+  jumper (`$8D58`); World 2's snakes, pop-up, `$20`, `$28`, `$40`, `$50` and `$48`; not the thief, the
+  platforms or anything in a chamber. `$DA7F` in the touch: with the timer running the enemy is taken
+  (`$DAD7`: y `$F8`, flags 0, `$0381` = `$10`, `$EAFE`: a hammer more up to 99, the points of 1 to
+  skill); Pit's hurt counter still keeps enemies off. Crystals hit nothing meanwhile (`$DA1F`); arrows
+  do. The timer ends with the stage's objects set up again (`$C3D6`: a new stage, back from a chamber)
+  and in the corridor (`$C3C9`). On the ST `hammer_form` in `item.s` (it drops its caller's return
+  address, as the NES does) and picture marker `$FB` (a 16 x 16 picture from y + 1). Tests: `harp`
+  (`pit_enemies.txt --poke 3E=FF`) and `w2_harp.txt` (`--poke 751=80,A1=00`: the item runs; Pit jumps into
+  the harp at frame 651; rocks and snakes turn into hammers); both match, the item's slot, the hammers
+  and the timer compared too (the test's record is 104 bytes now).
   `w2_run_poses` in `make_w1.py` runs `$C4CD` in py65 with World 2's tables for such poses' sprites.
   **`$C667`'s poses in World 2** are in bank 2: 16 bytes a pose (four sprites: dy, tile, attributes, dx;
   dy `$7F`: none) at `$9C00` for poses 0-15 and `$9D00` for 16-31 (the header's `$7F52`/`$7F54`);
@@ -788,9 +802,14 @@ damage, a table), read it from the disassembly rather than guessing.
   is kept in every buffer's margin (`V_WHUD`). The walk test loses no frame.
 - **The stages' data on the disk** (`disk.s`): the play build (`--defsym DISKDATA=1`, what `make` makes)
   reads each stage's pack, the fortress's and the title's from files in the disk's folder DATA
-  (`STAGE11.DAT` ... `FORT1.DAT`, `TITLE.DAT`: `add_pack` in `make_w1.py` writes them to `build/data`)
-  into a pack buffer of the largest file's size, when the pack asked for is not the one there (`pack_get`:
-  0-2 World 1's stages, 3 its fortress, 4-6 World 2's, 7 the title, 8 World 2's rooms). GEMDOS reads with the system's VBL
+  (`STAGE11.DAT` ... `FORT1.DAT`, `TITLE.DAT`: `add_pack` in `make_w1.py` writes them to `build/data`;
+  `pack_get`: 0-2 World 1's stages, 3 its fortress, 4-6 World 2's, 7 the title, 8 World 2's rooms).
+  **Where a pack is read to**: a stage's, the title's and the fortress's go into the scroll buffers'
+  memory, which is free at that moment (the picture is made black first; all buffers are drawn again
+  after the unpacking), so they need no memory of their own and every start of a stage reads its file.
+  Only what has to stay while the picture is in use is in the pack buffer (`PACK_RES`, 3 KB): World 2's
+  rooms, and the fortress's table and rooms' packs, which `fort_start` copies there (the first 2,953
+  bytes of its file). First the pack buffer held the largest file (9 KB). GEMDOS reads with the system's VBL
   routine back and the sound chip's levels down; the keyboard stays ours. A file missing ends the game
   with its name. The fortress's pack begins with 65 entries of start and end (the rooms', the blocks').
   The test and check builds keep the packs in the program (`pack_tab`); `make EMBED=1` does so for a play
@@ -800,7 +819,7 @@ damage, a table), read it from the disassembly rather than guessing.
   (`ROOMS2.DAT`): `w2_rooms` unpacks it into the scroll buffers' memory when a door or the corridor needs
   it (behind buffer 3's window for a room, where the map numbers stay while Pit is inside; clear of the
   window in use for the corridor), which puts the stage's pack out of the pack buffer: a stage begun
-  again after a chamber reads its file again. With the snakes the game was at about 382 KB; with all of World 2's enemies at about 390 KB (it still starts on EmuTOS 512k: 2 KB to spare).
+  again after a chamber reads its file again. With the snakes the game was at about 382 KB; with all of World 2's enemies at about 390 KB; with the packs read into the scroll buffers' memory and the item and harp in, about 387 KB (a save slot more: 41).
 - The code is about 44 KB, the tables after it: a `lea table(%pc)` from the first code reaches only the
   first tables, and the test build (larger: `test.s`) is the first to fail (`draw_walkers` now takes
   `spr16_gfx` with `far`). The fortress's files call `nes_row`, `draw_sprite`, `frame_end` and
@@ -845,6 +864,9 @@ damage, a table), read it from the disassembly rather than guessing.
   is a first frame that ended late and was caught up. To time a part of a frame, the beam is no use
   outside the picture (`beam_line` gives 200 below it and 300 after a VBL, which `PROF.BIN` shows as 44):
   read MFP timer A instead (control `$FFFA19` = 7, data `$FFFA1F` cleared first: 651 cycles a count).
+  With World 2's enemies, the item and the harp in (a few more tests a frame in every enemy): hopper 17,
+  platform 26, feather 17, fort_hammer 26; World 2's four hoppers with the snakes while scrolling
+  (`w2_frog`) 24 of 632.
 - **Timing**: `pit_test.py` lists the frames that took more than a VBL. A Hatari profile was tried but gave
   no data with the debugger's breakpoints. Variables for the test build (given to `pit_test.py` through the
   environment, so its own `make` uses them): `NOBEAM=1` skips the wait for the beam, `PROF=1` draws no
@@ -982,6 +1004,7 @@ atari_st/src/fortboss.s  the boss's room: Twinbellows, his fireballs and burst, 
 atari_st/src/world2.s    the sideways stages: the eight buffers, their scrolling, the camera, samples
 atari_st/src/w2enemy.s   World 2's enemies: the snakes from the jars, the pop-up and its shot, type $48, the second
                          group ($20, $28, $38, $40, $50) and the moving platforms
+atari_st/src/item.s      the stage's item (the harp, the drink) and the harp's effect: enemies as hammers
 atari_st/src/disk.s      the packs: files in the disk's folder DATA (play build) or bytes in the program
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)

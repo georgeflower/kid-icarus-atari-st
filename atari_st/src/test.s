@@ -40,7 +40,7 @@ test_random:
         move.b  0(%a0,%d0.w),V_RNG+1(%a5)
 9:      rts
 
-REC     = 96                            | bytes logged a frame
+REC     = 104                           | bytes logged a frame
 
 | the NES's enemies, counter, health, hurt counter and hearts at the start (from tools/pit_test.py)
 test_init:
@@ -124,6 +124,13 @@ test_init:
         bsr     shop_kind
         move.l  (%sp)+,%a0
 41:
+        lea     V_ITEM(%a5),%a1                 | the stage's item ($0750-$0753), its table's index ($A1),
+        move.b  (%a0)+,(%a1)+                   | the harp's timer ($3E)
+        move.b  (%a0)+,(%a1)+
+        move.b  (%a0)+,(%a1)+
+        move.b  (%a0)+,(%a1)+
+        move.b  (%a0)+,V_ITEMI+1(%a5)
+        move.b  (%a0)+,V_HAMT+1(%a5)
         cmp.w   #3,V_STAGE(%a5)                 | the fortress: $0760-$07DF are its eight slots
         bne.s   6f
         lea     V_LAIR(%a5),%a1
@@ -226,6 +233,10 @@ test_log:
         move.l  V_CRY+4(%a5),(%a0)+
 42:     move.l  V_SREQ(%a5),(%a0)+              | what the frame asked of the sound engine ($0380-$0385)
         move.w  V_SREQ+4(%a5),(%a0)+
+        move.l  V_ITEM(%a5),(%a0)+              | the stage's item, the hammers, the harp's timer
+        move.b  V_ITEMS+2(%a5),(%a0)+
+        move.b  V_HAMT+1(%a5),(%a0)+
+        clr.w   (%a0)+
         addq.w  #1,T_FRAME(%a4)
 .ifndef NOSND
         movem.l %d1-%d7/%a0-%a4/%a6,-(%sp)      | and the engine's frame (the game runs it from the VBL);

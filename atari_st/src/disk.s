@@ -1,13 +1,17 @@
 | Packs: the packed data of the stages, the fortress and the title (tools/make_w1.py: add_pack). The play
-| build (--defsym DISKDATA=1, the Makefile's own) keeps them as files in the disk's folder DATA and reads
-| the one asked for into the pack buffer (V_PACKB, PACKSIZE bytes above the save slots), unless it is the
-| one there: a stage begun again reads nothing. Other builds (the tests') keep them in the program.
+| build (--defsym DISKDATA=1, the Makefile's own) keeps them as files in the disk's folder DATA. A stage's
+| pack, the title's and the fortress's are read into the scroll buffers' memory, which is free then (the
+| picture is made black first, and everything in the buffers is drawn again after the unpacking), so they
+| cost no memory of their own. Two things have to stay while the picture is in use and go into the pack
+| buffer (V_PACKB, PACKSIZE bytes above the save slots): World 2's rooms (pack 8, kept until something
+| else is put there) and the fortress's rooms (fort_start copies its pack's first part there).
+| Other builds (the tests') keep the packs in the program.
 | A file is read by GEMDOS with the system's own VBL routine back (its floppy code counts on it); the
 | keyboard stays ours, so the pad is right when the game goes on. With the file missing the game ends
 | and says which (leave_super).
 
-| d0.w = a pack's number (0-2 World 1's stages, 3 its fortress, 4-6 World 2's stages, 7 the title)
-| -> a0 = its bytes, a2 = their end. Uses d0, d1.
+| d0.w = a pack's number (0-2 World 1's stages, 3 its fortress, 4-6 World 2's stages, 7 the title, 8 World
+| 2's rooms) -> a0 = its bytes, a2 = their end. Uses d0, d1.
 pack_get:
 .ifndef DISKDATA
         lea     stage_table(%pc),%a0
@@ -18,11 +22,32 @@ pack_get:
         add.l   0(%a0,%d0.w),%a0
         rts
 .else
-        cmp.w   V_PACKN(%a5),%d0
-        beq     8f
         movem.l %d2-%d7/%a1/%a3-%a6,-(%sp)
         move.w  %d0,%d7
-        move.w  #-1,V_PACKN(%a5)                | (the buffer holds nothing whole from here on)
+        cmp.w   #8,%d7
+        beq.s   1f
+        bsr     all_black_far                   | into the scroll buffers' memory
+        move.l  V_BUF(%a5),%a3
+        move.l  #0x4000,%d4
+        bsr.s   pack_read
+        move.l  V_BUF(%a5),%a0
+        bra.s   9f
+1:      cmp.w   V_PACKN(%a5),%d7                | World 2's rooms: into the pack buffer, if not there
+        beq.s   2f
+        move.w  #-1,V_PACKN(%a5)
+        move.l  V_PACKB(%a5),%a3
+        move.l  #PACKSIZE,%d4
+        bsr.s   pack_read
+        move.l  %d5,V_PACKE(%a5)
+        move.w  %d7,V_PACKN(%a5)
+2:      move.l  V_PACKE(%a5),%d5
+        move.l  V_PACKB(%a5),%a0
+9:      move.l  %d5,%a2
+        movem.l (%sp)+,%d2-%d7/%a1/%a3-%a6
+        rts
+
+| pack d7's file read to a3 (d4.l bytes at most) -> d5 = its end
+pack_read:
         bsr     tos_on
         lea     stage_table(%pc),%a0
         add.l   #pack_names-stage_table,%a0
@@ -36,8 +61,8 @@ pack_get:
         addq.l  #8,%sp
         move.l  %d0,%d6
         bmi.s   7f
-        move.l  V_PACKB(%a5),-(%sp)
-        move.l  #PACKSIZE,-(%sp)
+        move.l  %a3,-(%sp)
+        move.l  %d4,-(%sp)
         move.w  %d6,-(%sp)
         move.w  #0x3F,-(%sp)                    | Fread
         trap    #1
@@ -49,14 +74,8 @@ pack_get:
         addq.l  #4,%sp
         tst.l   %d5
         ble.s   7f
-        add.l   V_PACKB(%a5),%d5
-        move.l  %d5,V_PACKE(%a5)
-        move.w  %d7,V_PACKN(%a5)
-        bsr     tos_off
-        movem.l (%sp)+,%d2-%d7/%a1/%a3-%a6
-8:      move.l  V_PACKB(%a5),%a0
-        move.l  V_PACKE(%a5),%a2
-        rts
+        add.l   %a3,%d5
+        bra     tos_off
 7:      bsr     tos_off                         | no such file: the game ends and says so
         addq.w  #1,%d7
         move.w  %d7,V_DERR(%a5)

@@ -143,6 +143,12 @@ f_move:
         bne.s   9f
         cmp.b   INV(%a5),%d1
         bne.s   9f
+        tst.w   V_HAMT(%a5)                     | (taken as a hammer: $DA41 comes back with carry clear,
+        beq.s   21f                             | and its frame ends as when Pit is hurt)
+        tst.b   E_FL(%a2)
+        beq.s   9f
+21:     moveq   #2,%d1                          | $9285: $DF9A (the hammer in the flock's own pictures)
+        bsr     hammer_form2
         move.w  V_SCROLLED(%a5),%d0
         add.b   %d0,E_Y(%a2)
         bsr     move_obj                        | $DBF8
@@ -213,7 +219,9 @@ draw_flock:
 | save slot (two per object)
 draw_big:
         moveq   #0,%d7
-1:      cmp.b   #0xFC,(%a2)                     | ($FC: a picture of $C4CD, a line higher)
+1:      cmp.b   #0xFC,(%a2)                     | ($FC: a picture of $C4CD, a line higher; $FB: a hammer
+        beq.s   0f                              | under the harp, 8 lines lower)
+        cmp.b   #0xFB,(%a2)
         beq.s   0f
         cmp.b   #0xFE,(%a2)
         bne.s   2f
@@ -235,6 +243,9 @@ draw_big:
         cmp.b   #0xFC,(%a2)
         bne.s   0f
         subq.w  #1,%d3
+0:      cmp.b   #0xFB,(%a2)
+        bne.s   0f
+        addq.w  #8,%d3
 0:      bsr     nes_row
         moveq   #0,%d0
         move.b  2(%a2),%d0

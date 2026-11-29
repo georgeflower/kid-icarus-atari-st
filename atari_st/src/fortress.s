@@ -15,7 +15,18 @@ F_CAM   = -2
 fort_start:
         moveq   #3,%d0                          | the fortress's pack: 65 entries of start and end (the
         bsr     pack_get_far                    | rooms', then the blocks'), then those packs
+.ifdef DISKDATA
+        move.l  %a0,%a2                         | (read from the disk it is in the scroll buffers' memory:
+        move.l  V_PACKB(%a5),%a1                | the table and the rooms' packs, all that comes before the
+        move.l  %a1,V_FPACK(%a5)                | blocks', go into the pack buffer, where they stay)
+        move.w  #-1,V_PACKN(%a5)
+        move.l  64*8(%a0),%d0
+1:      move.b  (%a2)+,(%a1)+
+        subq.l  #1,%d0
+        bne.s   1b
+.else
         move.l  %a0,V_FPACK(%a5)
+.endif
         move.l  %a0,%a2                         | the blocks into stage_buf
         add.l   64*8+4(%a0),%a2
         add.l   64*8(%a0),%a0
@@ -280,12 +291,12 @@ room_turn:
         lea     HUD_TOP*LINE(%a0),%a0
         bsr     clear_hud
         move.l  V_PWIN(%a5),%a0
-        bsr     draw_hud
+        bsr     draw_hud_far
         move.l  V_WIN(%a5),%a0
         lea     HUD_TOP*LINE(%a0),%a0
         bsr     clear_hud
         move.l  V_WIN(%a5),%a0
-        bsr     draw_hud
+        bsr     draw_hud_far
         lea     V_HUDA(%a5),%a1
         clr.l   (%a1)+
         clr.l   (%a1)+
@@ -355,7 +366,7 @@ fort_view:
         bsr     window_far
         move.l  %a0,V_WIN(%a5)
         move.l  %a0,-(%sp)
-        bsr     draw_hud
+        bsr     draw_hud_far
         move.l  (%sp)+,%a0
         lea     V_HUDA(%a5),%a1                 | (it stays: nothing clears it)
         clr.l   (%a1)+
@@ -502,7 +513,7 @@ fort_pit:
         move.w  V_FPST(%a5),%d0
         cmp.w   #3,%d0
         bcc     f_climb
-        bsr     pit_update                      | ($DFF0, $CFE1 and the rest, as in a stage)
+        bsr     pit_update_far                      | ($DFF0, $CFE1 and the rest, as in a stage)
         cmp.b   #0x2F,V_SAMP+2(%a5)             | $98E0: the opening in the top, up held at line $20-$27
         beq.s   1f
         cmp.b   #0x2E,V_SAMP+3(%a5)

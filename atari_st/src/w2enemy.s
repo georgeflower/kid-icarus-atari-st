@@ -141,6 +141,7 @@ w2_popup:
         snd     1,0x08
         bra     score_kill
 1:      bsr     touch_pit                       | $DA41
+        bsr     hammer_form                     | $A2BA: $DF9A
 2:      addq.b  #1,6(%a2)                       | $A2BD, $A2CC
         move.b  6(%a2),%d0
         cmp.b   #0xFF,%d0
@@ -382,7 +383,8 @@ w2g_hit:                                        | (the second group's hit: $A414
         snd     1,0x08
         bra     score_kill
 2:      bsr     touch_pit                       | $DA41
-        bsr.s   w2h_hop                         | $A08A
+        bsr     hammer_form                     | $A018: $DF9A
+        bsr     w2h_hop                         | $A08A
         move.b  E_VY(%a2),%d0                   | $DC12, $DC01
         lea     E_Y(%a2),%a0
         bsr     step_pos
@@ -473,6 +475,7 @@ w2_rock:
         bsr     hit_all                         | $D9C8, $DA1F
         beq     w2g_hit
         bsr     touch_pit                       | $DA41
+        bsr     hammer_form                     | $A576: $DF9A
         move.b  #0x60,E_TG(%a2)                 | $A58B
         bsr     move_obj                        | $DBF8
         move.b  #0xFC,(%a3)                     | $A591: pose $63 of $C4CD
@@ -526,7 +529,8 @@ w2_frog:
         bsr     hit_all                         | $D9C8, $DA1F
         beq     w2g_hit
         bsr     touch_pit                       | $DA41
-        bsr.s   w2f_hop                         | $A4BE
+        bsr     hammer_form                     | $A401: $DF9A
+        bsr     w2f_hop                         | $A4BE
         move.b  E_VY(%a2),%d0                   | $DC12, $DC01
         lea     E_Y(%a2),%a0
         bsr     step_pos
@@ -682,6 +686,7 @@ w2_flyer:
 5:      bsr     hit_all                         | $9E6D: $D9C8, $DA1F
         beq     g_hit3                          | $9E87: state 3 when its hit points are out
         bsr     touch_pit                       | $DA41
+        bsr     hammer_form                     | $9E7A: $DF9A
         bsr     move_obj                        | $DBF8
         moveq   #27,%d0                         | $9F23: pose $54, $55 when its x speed is not negative
         tst.b   E_VX(%a2)
@@ -949,6 +954,7 @@ w2_tall:
         snd     1,0x08
         bra     score_kill
 5:      bsr     touch_pit                       | $DA41
+        bsr     hammer_form                     | $A72E: $DF9D
         bsr     w2ta_walk                       | $A7C4
         bsr     move_obj                        | $DBF8
         lea     16(%a2),%a0                     | $A812: the head, 16 lines up, a line lower on frames

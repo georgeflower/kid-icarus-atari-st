@@ -44,6 +44,7 @@ popup:
         snd     1,0x08
         bra     score_kill                      | $9115
 2:      addq.b  #1,6(%a2)                       | $90F0, $911B
+        bsr     hammer_form                     | $90F3: $DF9A
         move.b  6(%a2),%d0
         cmp.b   #0x7F,%d0
         beq     j_gone                          | down again: gone ($DD55)

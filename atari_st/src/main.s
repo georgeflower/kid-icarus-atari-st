@@ -85,7 +85,7 @@ V_PITDEAD       = 336                   | .w  Pit's health ran out
 V_LASTVBL       = 80                    | .w  VBL count when the frame began
 V_SAVEP         = 338                   | .l  save slots (above the screen buffers): two areas of SLOTS, V_AREA says whose
 V_TESTP         = 342                   | .l  the test build's log (after the save slots)
-SLOTS           = 40                    | 0-1 Pit, 2-3 arrows, 4-11 walkers, 12-14 jumper, 15-17 flames, 18-25 flock, 26-33 second group, 34-36 its jumper, 37 shot, 38-39 crystals
+SLOTS           = 41                    | 0-1 Pit, 2-3 arrows, 4-11 walkers, 12-14 jumper, 15-17 flames, 18-25 flock, 26-33 second group, 34-36 its jumper, 37 shot, 38-39 crystals, 40 the stage's item
 SLOT            = 6+(PIT_LINES-8)*16    | .w lines, .l address, the lines (16 bytes each); the largest is Pit's body
 V_STAGE         = 346                   | .w  0-2: stage 1-1 to 1-3
 V_SPAL          = 348                   | the stage (copied from stage_table): .l palette
@@ -284,15 +284,19 @@ V_WDOORS        = V_WHUD+48             | .l  a sideways stage's list of chamber
 V_RW2           = V_WHUD+52             | .w  the chamber was entered from a sideways stage
 V_AREA          = V_WHUD+54             | .b x8: the save area (0, 1) of each buffer's sprites
 V_WTYPES        = V_WHUD+62             | .l  a sideways stage's enemy types by screen: the walkers', the group's
-V_SIZE          = V_WHUD+66
+V_ITEM          = V_WHUD+66             | the stage's item ($0750): y, flags ($80 waiting, $81 there), kind, x
+V_ITEMI         = V_WHUD+70             | .w  $A1: the next entry of its table
+V_HAMT          = V_WHUD+72             | .w  $3E: the harp's timer; while it runs enemies are hammers
+V_ITEMPIC       = V_WHUD+74             | .w  the item's picture (-1: none)
+V_SIZE          = V_WHUD+76
 .ifdef DISKDATA
-PACKSIZE        = (PACK_MAX+255) & -256         | the pack buffer: the largest file
+PACKSIZE        = (PACK_RES+255) & -256         | the pack buffer: what has to stay (disk.s)
 .else
 PACKSIZE        = 0
 .endif
 SAVESIZE        = 2*SLOTS*SLOT                  | two areas: only two buffers have sprites at a time
 .ifdef TEST
-TESTSIZE        = TEST_FRAMES*96                | as REC in test.s
+TESTSIZE        = TEST_FRAMES*104               | as REC in test.s
 .else
 .ifdef CORRTEST
 TESTSIZE        = 4096
@@ -626,6 +630,7 @@ frame:
 .endif
         bsr     shot                            | $9175
 60:
+        bsr     item_frame                      | $8434, $AA07: the stage's item
         bsr     weapons_frame_far                   | $E195, $C453: the sacred treasures' list and switch
         tst.w   V_DOOR(%a5)                     | a chamber door: the room, then back here
         beq.s   6f
@@ -854,7 +859,7 @@ ikbd_desk:
 nofile_text:
         .asciz  "Not found: "
 nomem_text:
-        .asciz  "Not enough memory (needs about 390 KB free).\r\n"
+        .asciz  "Not enough memory (needs about 387 KB free).\r\n"
         .even
 
 wait_vbl:
@@ -1062,6 +1067,7 @@ game_clear:
 | ---- the stage ----------------------------------------------------------------------------------
 new_stage:
         bsr     w2_off
+        bsr     item_reset                      | $8426, $A9F9
         clr.l   V_BOFF(%a5)
         clr.l   V_BOFF+4(%a5)
         clr.w   V_PRIS(%a5)
@@ -1726,7 +1732,8 @@ draw_sprites:
         beq     draw_shop_far                   | its shop: the keeper and the items (slots 4-7)
         bra     draw_fort_far                       | its enemies: slots 26-33
 5:      bsr     draw_flock                      | slots 18-25
-        bra     draw_group2                     | slots 26-33
+        bsr     draw_group2                     | slots 26-33
+        bra     draw_item                       | slot 40
 
 | The fire arrows' flames (slots 15, 16): pose by the turn ($D893); with the fire arrows working and the first
 | flame not flying, a flame beside Pit (slot 17, $D797: by the frame, above him while up is held, else at
@@ -2339,14 +2346,25 @@ weapons_frame_far:
         bra     weapons_frame
 title_far:
         bra     title
+draw_hud_far:
+        bra     draw_hud
+pit_update_far:
+        bra     pit_update
+heart_taken_far:
+        bra     heart_taken
+ham_hit_far:
+        bra     ham_hit
 leave_far:
         bra     leave
 pack_get_far:
         bra     pack_get
+all_black_far:
+        bra     all_black
         .include "lz.s"                         | (in the middle: called from both ends of the code)
         .include "disk.s"                       | (the packs: files on the disk, or in the program)
         .include "world2.s"                     | (in the middle too: it calls both ways)
         .include "w2enemy.s"                    | (World 2's enemies)
+        .include "item.s"                      | (the stage's item, the harp's hammers)
 .ifdef TEST
         .include "test.s"
 .endif

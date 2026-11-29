@@ -25,6 +25,7 @@ chamber:
         bsr     stage_music                     | $8266: the room's tune, or none
         move.w  V_ST(%a5),-(%sp)                | (Pit's state and fall speed stay: $81C2 sets only y, x, x
         move.w  V_YS(%a5),-(%sp)                | speed)
+        move.w  #-1,V_ITEMPIC(%a5)              | (the stage's item is not in the room; the harp's timer runs on)
         bsr     stage_objects                   | no enemies, arrows or saved sprites
         move.w  (%sp)+,V_YS(%a5)
         move.w  (%sp)+,V_ST(%a5)
@@ -246,6 +247,7 @@ r_leave:
         bra.s   2f
 1:      bsr     shut_door
 2:      bsr     stage_objects
+        bsr     item_reset                      | ($8163, $9AF7: the item is looked for again, the harp's timer ends)
         bsr     stage_view
         move.l  V_SPAL(%a5),%a0
         bra     set_colours

@@ -66,6 +66,7 @@ sample_points:                                  | (dy, dx) for $04D3-$04D9
 
 | ---- one frame of Pit ---------------------------------------------------------------------------
 pit_update:
+        bsr     hamt_tick                       | $CBEE: the harp's timer ($7F09 = $DF78)
         cmp.b   #0xE8,PY(%a5)                   | $CBFF: out at the bottom with a feather: it starts ($CCB3)
         bcs.s   0f
         tst.b   V_ITEMS+1(%a5)

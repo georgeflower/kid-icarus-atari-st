@@ -341,7 +341,8 @@ for pose in range(8):
     pairs = [top[0:2], top[2:4], bottom]
     for a, b in pairs:
         JUMPER_ROWS.append([(a, 0, 0, 0), (b, 0, 8, 0)] if pose % 2 == 0 else [(b, 0x40, 0, 0), (a, 0x40, 8, 0)])
-FLOCK_PICS = [[(0x78, 0, 0, 0), (0x79, 0, 2, 8)], [(0x78, 0x40, 2, 0), (0x79, 0x40, 0, 8)]]
+FLOCK_PICS = [[(0x78, 0, 0, 0), (0x79, 0, 2, 8)], [(0x78, 0x40, 2, 0), (0x79, 0x40, 0, 8)],
+              [(0xAA, 0x100, 4, 0), (0xAB, 0x100, 4, 8)]]      # (2: as a hammer under the harp, palette 1)
 
 
 # The score corridor's background tiles (index used by corridor.s's layout): bricks in palette 0, the
@@ -693,6 +694,8 @@ def fortress_data(rom, L, base):
             tab += [65 * 8 + len(body), 65 * 8 + len(body) + len(pk)]
             body += pk
     add_pack(3, "FORT1.DAT", b"".join(v.to_bytes(4, "big") for v in tab) + body)
+    global FORT_RES                             # the part that stays in memory: the table and the rooms' packs
+    FORT_RES = tab[128]
     L.append("        .even")
     return len(braw) + 240 + 272
 
@@ -801,6 +804,8 @@ def packs_out(L, datadir):
     nums = sorted(PACKS)
     assert nums == list(range(len(nums)))
     L.append("PACK_MAX = %d                   | the largest pack" % max(len(d) for _, d in PACKS.values()))
+    L.append("PACK_RES = %d                   | the pack buffer: the fortress's rooms or World 2's rooms"
+             % max(FORT_RES, len(PACKS[8][1]) if 8 in PACKS else 0))
     L.append(".ifdef DISKDATA")
     L.append("pack_names:                     | per pack 20 bytes: its file on the disk")
     for n in nums:
@@ -913,7 +918,8 @@ def main():
     arrows = [sprite8(w1, t, a, sprite_pal, base) for t, a in ARROWS]
     p2 = nes_pal[16 + 2 * 4:20 + 2 * 4]
     jrows = [compose(w1, parts, 8, p2, base) for parts in JUMPER_ROWS]
-    flockp = [compose(w1, parts, 16, p2, base) for parts in FLOCK_PICS]
+    flockp = [compose(w1, [(t, a & 0xFF, dx, dy) for t, a, dx, dy in parts], 16,
+                      nes_pal[20:24] if parts[0][1] & 0x100 else p2, base) for parts in FLOCK_PICS]
     spr16 = [sprite16(w1, t, a, nes_pal[16 + sp * 4:20 + sp * 4], base) for t, sp, a in SPR16]
     p3 = nes_pal[16 + 3 * 4:20 + 3 * 4]
     for t in (0xD4, 0xD6):                      # the hopper (type $50), poses $14, $15 ($C667): 8, 9
@@ -941,6 +947,13 @@ def main():
                   [(0x2A, 0x00, 0, 0), (0x2A, 0x00, 8, 0), (0x2A, 0x80, 0, 8), (0x2A, 0x80, 8, 8)],   # ($8903: poses
                   [(0xBF, 0x80, 0, 0), (0xBF, 0xC0, 8, 0), (0xBE, 0x80, 0, 8), (0xBE, 0xC0, 8, 8)]):  # $10-$13): 23-26
         spr16.append(compose(w1, parts, 16, rp2, base))
+    # 27: an enemy as a hammer under the harp ($DF9D: tiles $AA, $AB at x, from y); 28: the harp (pose $19 of
+    # $C667); 29: the drink (pose $36 of $C4CD)
+    ITEM_PICS = (([(0xAA, 0, 4, 0), (0xAB, 0, 4, 8)], 1),
+                 ([(0x3D, 0, 0, 0), (0x3D, 0x40, 7, 0), (0x4D, 0, 0, 8), (0x4D, 0x40, 7, 8)], 0),
+                 ([(0x48, 0, 0, 0), (0x58, 0, 0, 8)], 1))
+    for parts, q in ITEM_PICS:
+        spr16.append(compose(w1, parts, 16, nes_pal[16 + 4 * q:20 + 4 * q], base))
     spr8 = [sprite8(w1, e[0], e[2] if len(e) > 2 else 0, nes_pal[16 + e[1] * 4:20 + e[1] * 4], base) for e in SPR8]
     hud = [sprite8(w1, t, 0, hud_pal, base) for t in HUD_TILES]
     font = []                                    # background tiles $00-$2F: 0-9, signs, A-Z ($16-$2F)
@@ -981,6 +994,8 @@ def main():
     L.append("        .byte " + ",".join("%d" % w1.prg[7 * 0x4000 + 0xCA88 - 0xC000 + i] for i in range(64)))
     L.append("fixed_objects:                  | $7B60: per second-group slot 8 x (stage, screen, line, -), $FF ends")
     L.append("        .byte " + ",".join("%d" % w1.b(0x7B60 + i) for i in range(128)))
+    L.append("w1_items:                       | $7E07: the stage items: how many, then stage, screen, place, kind")
+    L.append("        .byte " + ",".join("%d" % w1.b(0x7E07 + i) for i in range(1 + 4 * w1.b(0x7E07))))
     L.append("enemy_hearts:                   | hearts left by type, $7E30")
     L.append("        .byte " + ",".join("%d" % w1.b(0x7E30 + i) for i in range(16)))
     L.append("enemy_damage:                   | damage by type, $7E40")      # small tables first (in reach)
@@ -1026,6 +1041,8 @@ def main():
         sp = w2_run_poses(args.rom, [n])[n]
         w2s16.append(compose(w2o, [(t, a & 0xC0, dx + 4, dy + 9) for dy, t, a, dx in sp], 16,
                              w2sp[4 * (sp[0][2] & 3):4 * (sp[0][2] & 3) + 4], base))
+    for parts, q in ITEM_PICS:                  # 39: the hammer an enemy becomes; 40: the harp; 41: the drink
+        w2s16.append(compose(w2o, parts, 16, w2sp[4 * q:4 * q + 4], base))
     words(L, "w2_spr16", w2s16, "World 2's 16 x 16 sprites: spr16_gfx's 10-20, then its own")
     words(L, "w2_plat_gfx", [compose(w2o, [(0x9A, 0, 0, 0), (0x9A, 0, 8, 0)], 8, w2sp[4:8], base)],
           "World 2's moving platform (pose $1B): half of it, 16 x 8")

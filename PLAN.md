@@ -130,7 +130,7 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   program and README or CONTROLS texts go into a folder DATA on the disk (the game has no such files).
 - Memory: the stages', the fortress's and the title's packed data are files in the disk's folder DATA,
   read when a stage begins (32 KB out of the program, a 9 KB buffer in): about 380 KB in all again.
-- World 1 is complete. Not in it yet: the stage item that turns enemies into hammers (bank 2 `$8498`).
+- World 1 is complete (its stage items, the harp and the drink, came with World 2: see below).
   Next: `$27` (not in World 1), World 2 (sideways scrolling).
 - Speed: the stages could put sprites back from a clean copy too when the camera stands still (needs a
   fifth buffer or a smaller one: no memory for it now).
@@ -162,11 +162,16 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   every kind the stages ask for.
 - Fixed on the way: Pit can no longer go above line 16 (the NES puts him back; seen riding a platform to
   the top), and the pop-up's shot is drawn as its own picture.
-- Next: the stage's item (`$AA07`: 2-1 has a harp and a drink) with the harp's effect in both worlds
-  (enemies become hammers: `hammer_timer`), `$27`'s own code, lava and ice checked against the NES,
-  states and tests in 2-2 and 2-3.
-- Memory: about 390 KB of about 392 on EmuTOS 512k (406 KB on the author's machine). Before more is
-  added: each world's own pictures out of the program and into its stage's pack.
+- Done: the stage's item in both worlds (the harp and the drink: World 1 has five, 2-1 two) and the
+  harp's effect: for about 8 seconds enemies are hammers that sink and can be taken (`harp`,
+  `w2_harp.txt`).
+- Done, memory: a stage's pack is read into the scroll buffers' memory instead of a buffer of its own;
+  only 3 KB stay (the fortress's rooms, World 2's rooms). About 387 KB of about 392 on EmuTOS 512k (406
+  KB on the author's machine).
+- Next: `$27`'s own code, lava and ice checked against the NES, states and tests in 2-2 and 2-3 (the
+  platforms and `$48` are only tested poked into 2-1), 2-3's end and what comes after it.
+- Memory, before World 3: each world's own pictures out of the program (World 1's and World 2's are
+  both in it: about 5 KB each).
 - The picture moves every second frame while scrolling (2 pixels at 30 a second). If that shows on the
   real machine: 16 buffers of 1 pixel do not fit; sync scrolling would be the way.
 

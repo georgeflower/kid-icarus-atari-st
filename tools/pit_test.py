@@ -65,13 +65,9 @@ def run_nes(rom, steps, frames, start=None, state=None):
         nes.ram[0x723], nes.ram[0x720] = start
     for a, v in POKES:
         nes.ram[a] = v
-    if STAGE >= 4:                              # World 2: the enemy routines the ST does not have yet are
-        def no_item(m):                         # left out (the item, $9B20), and the slots start empty (but
-                                                # for what --poke put there)
-            m.cpu.pc = 0x9B23
-        poked = set(a for a, v in POKES)
-        hooks_extra = {0x9B20: no_item}         # (the walkers and the second group run: the ST has all
-                                                # their kinds)
+    if STAGE >= 4:                              # World 2: the slots start empty (but for what --poke put
+        poked = set(a for a, v in POKES)        # there; the item's too: 751=80 has it run)
+        hooks_extra = {}
         for a in list(range(0x740, 0x7F8)):
             if a not in poked:
                 nes.ram[a] = 0
@@ -93,7 +89,8 @@ def run_nes(rom, steps, frames, start=None, state=None):
                    + [nes.ram[0x4E0], nes.ram[0x4E1], nes.ram[0x6F]]
                    + [nes.ram[0x3C], nes.ram[0x156], nes.ram[0x13D], nes.ram[0x724], nes.ram[0x6B]]
                    + list(nes.ram[0x4E2:0x4E7]) + [nes.ram[0x106], nes.ram[0x105]]
-                   + [nes.ram[0x4EB], nes.ram[0x3A]])
+                   + [nes.ram[0x4EB], nes.ram[0x3A]]
+                   + list(nes.ram[0x750:0x754]) + [nes.ram[0xA1], nes.ram[0x3E]])
     out = []
     prev_rng = nes.ram[0x26]                    # a frame's logic uses $26 as the frame before left it
     cam0 = None
@@ -135,7 +132,8 @@ def run_nes(rom, steps, frames, start=None, state=None):
             g2 = tuple(nes.ram[0x760 + 16 * k + i] for k in range(4) for i in range(4))
             sc = tuple(nes.ram[0x131:0x137])
             fl = tuple(nes.ram[0x740 + i] for i in range(16))
-            out.append((nes.ram[0x723], nes.ram[0x720], fd, arr, en, extra, flk, g2, sc, fl, tuple(req)))
+            item = tuple(nes.ram[0x750:0x754]) + (nes.ram[0x14F], nes.ram[0x3E])    # the stage's item, the
+            out.append((nes.ram[0x723], nes.ram[0x720], fd, arr, en, extra, flk, g2, sc, fl, tuple(req), item))    # hammers, the harp's timer
             req[:] = [0] * 6
             RNG.append(prev_rng)
             prev_rng = nes.ram[0x26]
@@ -203,7 +201,7 @@ def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
     if not os.path.exists(log):
         raise SystemExit("the ST test wrote no log (did it run? is --tos right?)")
     d = open(log, "rb").read()
-    return [struct.unpack(">4H8B16B2BH16B16B6B16B6B", d[i:i + 96]) for i in range(0, len(d), 96)]
+    return [struct.unpack(">4H8B16B2BH16B16B6B16B6B8B", d[i:i + 104]) for i in range(0, len(d), 104)]
 
 
 def main():
@@ -239,7 +237,10 @@ def main():
     bad = 0
     snd_bad = []
     for i, (a, b) in enumerate(zip(nes, st)):
-        nx, ny, nfd, narr, nen, nextra, nflk, ng2, nsc, nfl, nreq = a
+        nx, ny, nfd, narr, nen, nextra, nflk, ng2, nsc, nfl, nreq, nitem = a
+        sitem = b[91:97]
+        def item(v):         # the item when it is there (flags' low bits), else only its flags; hammers, timer
+            return (v[:4] if v[1] & 15 else v[1], v[4], v[5]) if STAGE != 3 else v[4]
         sx, sy, scam, vbl = b[:4]
         sarr = b[4:12]
         sen = b[12:28]
@@ -266,10 +267,12 @@ def main():
                 and arrows(nfl) == arrows(sfl)
                 and enemies(nen) == enemies(sen) and enemies(ng2) == enemies(sg2)
                 and (enemies(nflk) == enemies(sflk) if STAGE != 3 else not BOSS or tuple(nflk) == tuple(sflk))
-                and tuple(nextra) == tuple(sextra) and tuple(nsc) == ssc)
+                and tuple(nextra) == tuple(sextra) and tuple(nsc) == ssc and item(nitem) == item(sitem))
         if not same:
             bad += 1
             if bad <= 15:
+                if item(nitem) != item(sitem):
+                    print("frame %4d  item, hammers, timer: NES %s  ST %s" % (i, nitem, tuple(sitem)))
                 print("frame %4d  NES x %3d y %3d cam -%d %s %s %s %s %s fl %s\n            ST  x %3d y %3d cam -%d %s %s %s %s %s fl %s"
                       % (i, nx, ny, dn or 0, arrows(narr), enemies(nen), nextra, enemies(nflk), str(enemies(ng2)) + " score/skill %s" % (nsc,), arrows(nfl),
                          sx, sy, ds, arrows(sarr), enemies(sen), sextra, enemies(sflk), str(enemies(sg2)) + " score/skill %s" % (ssc,), arrows(sfl)))
