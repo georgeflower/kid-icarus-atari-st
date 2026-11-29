@@ -2,10 +2,12 @@
 | stage's item $AA07). They are World 1's kinds in new clothes: the same slots, samples, hits and ends
 | (enemies.s), but the camera moves sideways, so each loses the camera's step from its x ($9F17) where
 | World 1's gain it on their y.
-| Done: the snakes (type $10), the pop-up ($18) and its shot. Not yet: $48, the second group, the item.
+| Done: the snakes (type $10), the pop-up ($18) and its shot, the second group's $50. Not yet: $48, the
+| second group's $20, $28, $38, $40 and platform ($78), the item.
 
 w2_enemies:
         bsr.s   w2_walkers                      | $A597
+        bsr     w2_group                        | $9F30
         bra     w2_shot                         | $A327
 
 | $A597: with all four slots free they get the type of the camera's screen ($BCF9 by $04D1), at most four
@@ -253,3 +255,173 @@ w2_shot:
 8:      clr.b   1(%a2)
         move.b  #0xF8,(%a2)
         rts
+
+| $9F30: the second group (V_G2, as $0760-$079F). With all four slots free they get the type of the
+| camera's screen ($BC3F by $04D1; 13: none), at most four times running ($DCD5), and wait at (154, 247);
+| else each runs by its type.
+w2_group:
+        lea     V_G2(%a5),%a2
+        move.b  E_FL(%a2),%d0
+        or.b    16+E_FL(%a2),%d0
+        or.b    32+E_FL(%a2),%d0
+        or.b    48+E_FL(%a2),%d0
+        bne.s   5f
+        move.w  V_CX(%a5),%d0
+        lsr.w   #8,%d0
+        addq.w  #1,%d0
+        move.w  V_WCOLS(%a5),%d1                | (the group's list follows the walkers': screens + 2 each)
+        lsr.w   #4,%d1
+        addq.w  #2,%d1
+        add.w   %d1,%d0
+        move.l  V_WTYPES(%a5),%a0
+        move.b  0(%a0,%d0.w),%d0
+        cmp.b   #13,%d0
+        beq.s   9f
+        lsl.b   #3,%d0
+        cmp.b   #0x50,%d0                       | (for now only the kinds that are done are given: the
+        bne.s   9f                              | others would stand waiting for ever)
+        move.b  %d0,%d1                         | $DCD5
+        and.b   #0xF8,%d1
+        move.b  V_TYPECNT2+1(%a5),%d2
+        and.b   #0xF8,%d2
+        cmp.b   %d1,%d2
+        bne.s   3f
+        move.b  V_TYPECNT2+1(%a5),%d2
+        and.b   #7,%d2
+        cmp.b   #3,%d2
+        bcc.s   9f
+        addq.b  #1,V_TYPECNT2+1(%a5)
+        bra.s   4f
+3:      move.b  %d1,V_TYPECNT2+1(%a5)
+4:      moveq   #3,%d1
+6:      move.b  %d0,E_FL(%a2)
+        move.b  #0x9A,E_Y(%a2)
+        move.b  #0xF7,E_X(%a2)
+        lea     16(%a2),%a2
+        dbra    %d1,6b
+9:      rts
+5:      moveq   #0,%d7
+1:      move.w  %d7,%d0
+        lsl.w   #4,%d0
+        lea     V_G2(%a5),%a2
+        add.w   %d0,%a2
+        lea     V_G2PIC(%a5),%a3
+        move.w  %d7,%d0
+        lsl.w   #2,%d0
+        add.w   %d0,%a3
+        move.w  #0xFFFF,(%a3)
+        move.b  E_FL(%a2),%d0
+        and.b   #0xF8,%d0
+        cmp.b   #0x50,%d0
+        bne.s   2f
+        bsr.s   w2_hopper
+2:      addq.w  #1,%d7
+        cmp.w   #4,%d7
+        bne.s   1b
+        rts
+
+| $9FEE: type $50: it comes up from the bottom (y $F0) at x $40, $60, $80 or $A0 when the frame counter
+| is its slot's number * 32, rises for 120 frames, slower and slower, and falls again; it never lands.
+| Two hit points ($BE96). a2 = it, a3 = its picture, d7 = its number.
+w2_hopper:
+        bsr     esamples                        | $E0BF
+        move.w  V_SCROLLED(%a5),%d1             | $9F17
+        sub.b   %d1,E_X(%a2)
+        cmp.b   #0xF8,E_X(%a2)                  | $DD40
+        bcc     g_gone
+        cmp.b   #0xF8,E_Y(%a2)
+        bcc     g_gone
+        move.b  E_FL(%a2),%d0
+        and.w   #7,%d0
+        beq     w2h_wait
+        cmp.w   #1,%d0
+        bne     dying_noscroll                  | $DD9D
+        bsr     hit_all                         | $D9C8, $DA1F
+        bne.s   2f
+        move.b  #0xF8,(%a0)
+        snd     0,0x80                          | $9DD0
+        tst.b   G_FL(%a2)                       | $DCE1
+        bne.s   9f
+        bsr     arrow_power
+        sub.b   %d0,G_HP(%a2)
+        beq.s   3f
+        bcs.s   3f
+        move.b  #16,G_FL(%a2)
+9:      rts
+3:      addq.b  #1,E_FL(%a2)                    | $A642
+        move.b  #0xFF,E_TG(%a2)
+        snd     1,0x08
+        bra     score_kill
+2:      bsr     touch_pit                       | $DA41
+        bsr.s   w2h_hop                         | $A08A
+        move.b  E_VY(%a2),%d0                   | $DC12, $DC01
+        lea     E_Y(%a2),%a0
+        bsr     step_pos
+        move.b  E_VX(%a2),%d0
+        lea     E_X(%a2),%a0
+        bsr     step_pos
+        move.b  #0xFE,(%a3)                     | $A0B2: pose 4
+        move.b  #21,1(%a3)
+        move.b  E_X(%a2),%d0
+        subq.b  #4,%d0
+        move.b  %d0,2(%a3)
+        tst.b   G_FL(%a2)                       | $DD16
+        beq.s   9b
+        subq.b  #1,G_FL(%a2)
+        rts
+
+| $A08A: its timer ($0706): from $80 up one a frame while rising (the y speed is its top nibble), at $F8
+| it turns (timer and both speeds 1), then up to $78 while falling
+w2h_hop:
+        move.b  6(%a2),%d0
+        bmi.s   1f
+        bne.s   2f
+        move.w  %d7,%d1                         | $A091: resting (it never is: for the record)
+        lsl.b   #4,%d1
+        add.b   FC(%a5),%d1
+        and.b   #0x3F,%d1
+        bne.s   9f
+        move.b  #0x40,E_VX(%a2)
+        move.b  PX(%a5),%d1
+        cmp.b   E_X(%a2),%d1
+        bcc.s   3f
+        move.b  #0xB0,E_VX(%a2)
+3:      move.b  #0x80,6(%a2)
+9:      rts
+1:      addq.b  #1,%d0                          | $A070
+        move.b  %d0,6(%a2)
+        cmp.b   #0xF8,%d0
+        bcc.s   4f
+        and.b   #0xF0,%d0
+        move.b  %d0,E_VY(%a2)
+        rts
+4:      move.b  #1,6(%a2)                       | $A083
+        move.b  #1,E_VX(%a2)
+        move.b  #1,E_VY(%a2)
+        rts
+2:      cmp.b   #0x78,%d0                       | $A051
+        bcc.s   5f
+        addq.b  #1,%d0
+5:      move.b  %d0,6(%a2)
+        and.b   #0xF0,%d0
+        move.b  %d0,E_VY(%a2)
+        rts
+
+| $A03C, $9FBC: it starts
+w2h_wait:
+        move.w  %d7,%d0
+        lsl.b   #5,%d0
+        cmp.b   FC(%a5),%d0
+        bne.s   9f
+        clr.b   E_VX(%a2)
+        clr.b   E_VY(%a2)
+        move.b  #0x80,6(%a2)
+        lea     stage_table(%pc),%a0
+        add.l   #w2_hp-stage_table,%a0
+        move.b  10(%a0),G_HP(%a2)
+        clr.b   G_FL(%a2)
+        move.b  #0xF0,E_Y(%a2)
+        add.b   #0x40,%d0
+        move.b  %d0,E_X(%a2)
+        addq.b  #1,E_FL(%a2)
+9:      rts

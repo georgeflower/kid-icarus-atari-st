@@ -70,8 +70,10 @@ def run_nes(rom, steps, frames, start=None, state=None):
             m.cpu.pc = 0x9B1D                   # slots start empty (but for what --poke put there)
         def no_item(m):
             m.cpu.pc = 0x9B23
-        hooks_extra = {0x9B1A: no_group, 0x9B20: no_item}
         poked = set(a for a, v in POKES)
+        hooks_extra = {0x9B20: no_item}
+        if 0x761 not in poked:                  # (the group runs when --poke gives it a type: its kinds
+            hooks_extra[0x9B1A] = no_group      # done on the ST so far: $50)
         for a in list(range(0x740, 0x7F8)):
             if a not in poked:
                 nes.ram[a] = 0

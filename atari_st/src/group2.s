@@ -195,8 +195,11 @@ g_gone:                                         | $DD55
 draw_group2:
         lea     V_G2PIC(%a5),%a2
         lea     V_G2(%a5),%a4
-        lea     spr16_gfx(%pc),%a1
-        moveq   #26,%d4
+        far     spr16_gfx,%a1
+        tst.w   V_W2(%a5)                       | (World 2: its own pictures from 10 on)
+        beq.s   0f
+        far     w2_spr16-10*160,%a1
+0:      moveq   #26,%d4
         moveq   #16,%d5
         bsr     draw_big
         bsr     draw_plats
@@ -462,7 +465,7 @@ h_wait:
 | $8B2B: the stage's fixed objects: each slot has 8 entries in $7B60 (stage, screen, camera line); when one
 | matches, the slot becomes a moving platform at (0, $80) going left. $FF ends a slot's list.
 fixed_place:
-        lea     fixed_objects(%pc),%a0
+        far     fixed_objects,%a0
         lea     V_G2(%a5),%a2
         bsr     screen_no
         move.w  %d0,%d4

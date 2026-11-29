@@ -604,7 +604,7 @@ walker_pic:                                     | d0 picture, d3 NES line, d1 x;
         rts
 walker_pic2:                                    | d2 = save slot
         mulu    #80,%d0
-        lea     spr8_gfx(%pc),%a0
+        far     spr8_gfx,%a0
         add.w   %d0,%a0
         bsr     nes_row
         move.w  %d1,%d0

@@ -160,7 +160,7 @@ pose_select:
 | $D3C4/$D44A: an arrow from a free slot, up for the aiming poses, else to the side Pit faces. Keeps d0.
 shoot:
         tst.w   V_HAM(%a5)
-        bne     ham_swing                       | ($D3AC, fortmore.s)
+        bne     ham_swing_far                       | ($D3AC, fortmore.s)
         lea     V_ARR(%a5),%a0
         tst.b   1(%a0)
         bpl.s   1f

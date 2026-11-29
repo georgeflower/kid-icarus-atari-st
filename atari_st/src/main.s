@@ -2297,6 +2297,10 @@ draw_fort_far:
         bra     draw_fort
 draw_egg_far:
         bra     draw_egg
+window_far:
+        bra     window
+ham_swing_far:
+        bra     ham_swing
 leave_far:
         bra     leave
 pack_get_far:

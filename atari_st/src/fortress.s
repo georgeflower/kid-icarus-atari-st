@@ -403,7 +403,7 @@ f_text:                                         | name table row d0 shows 2 line
 1:      movem.l %d0-%d1/%d7/%a2,-(%sp)
         move.w  %d7,%d1
         move.w  V_DISP(%a5),%d0
-        bsr     window
+        bsr     window_far
         lea     2*LINE(%a0),%a0
         move.l  %a0,V_WIN(%a5)
         movem.l (%sp),%d0-%d1/%d7/%a2

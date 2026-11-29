@@ -662,18 +662,31 @@ damage, a table), read it from the disassembly rather than guessing.
   gone at the edges or when the block at (y + 6, x + 4) is `$40` or more; x - `$27`; touching Pit
   (`$DA41` with X = `$F0`: pushed right); 2 pixels a frame; tile `$A9` at its y. On the ST `w2_popup`,
   `w2_shot` in `w2enemy.s`; pictures `w2_spr16` (spr16_gfx's numbers 10-20 in World 2's tiles and
-  colours). `w2_pop.txt` (`--poke 7C1=18,7C9=18,7D1=18,7D9=18` on `build/w2_1.pkl`: the pop-ups come up,
+  colours, then World 2's own from 21). `w2_pop.txt` (`--poke 7C1=18,7C9=18,7D1=18,7D9=18` on `build/w2_1.pkl`: the pop-ups come up,
   one is shot, a shot hurts Pit) matches the NES for 925 frames, sound requests too. (The shot's touch
   had no hurt sound on the ST, in World 1 either: added.) World 2's enemies' greens and purples are
   shown as brown and red: ST colours 0-7 are the sprites' eight (`0F 30 26 07 31 02 15 12`) and the
   stage takes the other eight. `$A6F1`: type `$48` in slot `$C0` (a small state machine, `$EE63`);
   `$DF9D`/`$DF9A` in each is the stage item's effect (`hammer_timer`).
-  The second group (`$9F30`, slots `$60-$90`, types from `$BC3F`; 2-1: 4, 5, 8, 10): `$20` (`$A516`),
-  `$28` (`$A3D7`), `$38` (`$A0EC`), `$40` (`$9FB0` -> `$9E39`), `$50` (`$9FEE`, much of World 1's hopper),
-  and `$78`, the moving platform (`$A9A4`, placed by `$A936` from `$BDB3`: stage, screen, the camera's
-  low byte). `$A327`: the shot in slot `$F0` (type `$70`). `pit_test.py` leaves out on the NES what the
-  ST has not got yet (hooks at `$9B1A`, the second group, and `$9B20`, the item: take them away as
-  those are done); `--poke` may put a type into a slot the test would otherwise empty.
+  The second group (`$9F30`, slots `$60-$90`): first `$A936` places the platforms; with all four slots
+  free they get the type of the screen `$04D1` from the lists at `$BC3F` (2-1: 4, 5, 8, 10; 13: none)
+  through `$DCD5`, and wait at (y `$9A`, x `$F7`); else the kinds run, each over the four slots: `$28`
+  (`$A3D7`), `$38` (`$A0EC`), `$40` (`$9FB0` -> `$9E39`), `$50` (`$9FEE`), `$78` the moving platform
+  (`$A9A4`, placed from `$BDB3`: stage, screen, the camera's low byte), `$20` (`$A516`).
+  Type `$50` (done: `w2_hopper`), a ball of fire out of the ground: samples, x - `$27`, gone at the
+  edges (`$DD40`); waiting, it starts when the frame counter is its slot's number * 32: y `$F0`, x `$40`
+  + slot * 32, speeds 0, timer `$0706` = `$80`, hit points `$BE96[10]` (2), no flash. Alive: arrows and
+  crystals (`$9DD0`, `$DCE1`: 16 frames of flash after a hit that leaves hit points, then `$A642`),
+  touching Pit, the timer (`$A08A`: up one a frame from `$80`, the y speed its top nibble; at `$F8` timer
+  and both speeds 1; then up to `$78` falling: it never lands), the move by its speeds (`$DC12`,
+  `$DC01`), pose 4 of `$C667`. `w2_hop.txt` (the type and the waiting place poked into the four slots)
+  matches the NES for 649 frames. Until the other kinds are done `w2_group` gives the slots only `$50`
+  (a kind without code would wait for ever), and `pit_test.py` leaves the NES's group out (hook at
+  `$9B1A`) unless `--poke` gives slot `$60` a type; the item is left out too (`$9B20`).
+  **`$C667`'s poses in World 2** are in bank 2: 16 bytes a pose (four sprites: dy, tile, attributes, dx;
+  dy `$7F`: none) at `$9C00` for poses 0-15 and `$9D00` for 16-31 (the header's `$7F52`/`$7F54`);
+  `w2pose` in `make_w1.py` makes the pictures from them (the pop-up's were first taken from World 1's
+  tile numbers, which are other pictures in World 2's tiles). `$A327`: the shot in slot `$F0` (above).
 - **The password screen showed zeros from the seventh character on** (found with World 2's first
   password): `pw_group` read the next group through `a4`, which the text routine uses since the font went
   far. The password itself was right (the check build writes `pw_buf`); the picture is now too.
@@ -731,7 +744,9 @@ damage, a table), read it from the disassembly rather than guessing.
   `stage_done` through the stubs, and `main.s` calls `fort_frame` through one. New code in the middle
   pushes the two ends apart: after adding any, build the test build of a World 1 stage, the fortress
   and World 2 and the play build, and route what no longer reaches through a stub (the assembler's
-  "value out of range" names the line, `check_reach.py` the branch).
+  "value out of range" names the line, `check_reach.py` the branch). A `lea table(%pc)` that no
+  longer reaches shows as "relocation truncated ... against `.rodata'" with the place in `.text`
+  (`objdump -dr` on the object finds it): make it `far`.
 - The ST shows NES lines 32-231. `st_colour` keeps NES greys grey (white was pale green). Colours: 1-1's background, Pit, the status and the snakes' blue fill the 16;
   other NES colours are shown as the nearest of those (`tools/make_w1.py` prints which).
 - **Sprites on the shown screen**: when the camera has not moved, sprites are redrawn on the buffer being
@@ -902,7 +917,8 @@ atari_st/src/fortmore.s  the hospital, the shop, kind 5's swords, the hammer, st
                          the status row
 atari_st/src/fortboss.s  the boss's room: Twinbellows, his fireballs and burst, the centurions and their arrows
 atari_st/src/world2.s    the sideways stages: the eight buffers, their scrolling, the camera, samples
-atari_st/src/w2enemy.s   World 2's enemies: the snakes from the jars, the pop-up and its shot (the rest to come)
+atari_st/src/w2enemy.s   World 2's enemies: the snakes from the jars, the pop-up and its shot, the second group's
+                         type $50 (the rest to come)
 atari_st/src/disk.s      the packs: files in the disk's folder DATA (play build) or bytes in the program
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)

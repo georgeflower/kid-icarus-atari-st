@@ -153,6 +153,8 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   392), and the first of its enemies: the snakes that come out of the jars, matching the NES frame by
   frame (`w2_walk.txt`).
 - Done: World 2's pop-up (`$18`) and its shot, matching the NES frame by frame (`w2_pop.txt`).
+- Done: the second group's frame and its type `$50`, the ball of fire that comes up out of the ground
+  (`w2_hop.txt`); pictures now come from World 2's own pose table.
 - Next: `$48`, the second group (`$20`, `$28`, `$38`, `$40`, `$50`, the platform
   `$78`) and their pictures, the shot, the stage's item (`$AA07`), `$27`'s own code, lava and ice checked
   against the NES. Each kind: World 2's code read against World 1's, then a state and a test.

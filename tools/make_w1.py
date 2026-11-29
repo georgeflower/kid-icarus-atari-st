@@ -956,19 +956,33 @@ def main():
     w2o = World2(args.rom)
     w2sp = w2o.palette(0)[16:32]
     w2s16 = []
-    for parts in ([(0xE8, 0, 0, 8), (0xE8, 0x40, 8, 8)],
-                  [(0xE9, 0, 0, 8), (0xEA, 0, 8, 8)],
-                  [(0xEA, 0x40, 0, 8), (0xE9, 0x40, 8, 8)],
-                  [(0xEB, 0, 0, 0), (0xEC, 0, 8, 0), (0xED, 0, 0, 8), (0xEE, 0, 8, 8)],
-                  [(0xEC, 0x40, 0, 0), (0xEB, 0x40, 8, 0), (0xEE, 0x40, 0, 8), (0xED, 0x40, 8, 8)]):
-        w2s16.append(compose(w2o, parts, 16, w2sp[12:16], base))
+
+    def w2pose(n):
+        """A pose of $C667 in World 2 (bank 2 $9C00, $9D00 for $10 on: four sprites of dy, tile, attributes,
+        dx; dy $7F: none) as compose's parts, in a 16 x 16 picture from (y - 8, x - 4), and its palette."""
+        at = (0x9D00 if n >= 16 else 0x9C00) + (n & 15) * 16
+        parts, q = [], 0
+        for i in range(4):
+            dy, t, at_, dx = (w2o.b(at + 4 * i + k) for k in range(4))
+            if dy == 0x7F:
+                continue
+            parts.append((t, at_ & 0xC0, ((dx + 4) & 255), ((dy + 8) & 255)))
+            q = at_ & 3
+        return parts, q
+
+    for n in (9, 0x0A, 0x0B, 0x0C, 0x0D):       # the pop-up (type $18): 10-14 (9 is not used)
+        parts, q = w2pose(n)
+        w2s16.append(compose(w2o, [p for p in parts if p[2] < 16 and p[3] < 16], 16, w2sp[4 * q:4 * q + 4], base))
     for t, a in ((0x4A, 0), (0x5A, 0x40), (0x4B, 0)):
         w2s16.append(compose(w2o, [(t, a, 0, 0), (t, a, 8, 0), (t, a, 0, 8), (t, a, 8, 8)], 16, w2sp[4:8], base))
     for parts in ([(0x27, 0, 4, 4)],
                   [(0x94, 0, 4, 0), (0xAE, 0, 4, 8)],
                   [(0x92, 0, 1, 0), (0x94, 0, 7, 0), (0x93, 0, 1, 8), (0xAE, 0, 7, 8)]):
         w2s16.append(compose(w2o, parts, 16, w2sp[4:8], base))
-    words(L, "w2_spr16", w2s16, "World 2's 16 x 16 sprites: spr16_gfx's 10-20")
+    for n in (4,):                              # 21: type $50 (pose 4)
+        parts, q = w2pose(n)
+        w2s16.append(compose(w2o, parts, 16, w2sp[4 * q:4 * q + 4], base))
+    words(L, "w2_spr16", w2s16, "World 2's 16 x 16 sprites: spr16_gfx's 10-20, then its own")
     words(L, "jumper_gfx", jrows, "the jumper: pose $20-$27, three rows of 16 x 8 each")
     words(L, "flock_gfx", flockp, "the flock: 16 x 16, facing left, right")
     words(L, "plat_gfx", [compose(w1, [(0x9A, 0, 0, 0), (0x9A, 0, 8, 0)], 8, nes_pal[20:24], base)],
