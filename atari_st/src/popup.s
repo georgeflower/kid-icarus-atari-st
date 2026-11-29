@@ -187,9 +187,10 @@ shot_touch:
         addq.b  #4,PX(%a5)
         subq.b  #4,3(%a2)
         move.b  #0x7F,INV(%a5)
+        snd     1,0x80                          | ($DA92: Pit hurt)
         bsr     skill_hurt
-        lea     enemy_damage(%pc),%a0
-        move.b  14(%a0),%d0                     | type $70
+        move.l  V_ETAB(%a5),%a0                 | (the world's own damage table)
+        move.b  16+14(%a0),%d0                  | type $70
         sub.b   %d0,HEALTH(%a5)
         bcc.s   4f
         clr.b   HEALTH(%a5)
@@ -203,7 +204,11 @@ draw_shot:
         bmi.s   9f
         moveq   #0,%d3
         move.b  V_SHOT(%a5),%d3
-        subq.w  #3,%d3
+        addq.w  #1,%d3                          | (World 2's, $A37B: at its y)
+        tst.w   V_W2(%a5)
+        bne.s   1f
+        subq.w  #4,%d3
+1:
         moveq   #0,%d1
         move.b  V_SHOT+3(%a5),%d1
         moveq   #37,%d2

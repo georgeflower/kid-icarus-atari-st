@@ -66,13 +66,18 @@ def run_nes(rom, steps, frames, start=None, state=None):
     for a, v in POKES:
         nes.ram[a] = v
     if STAGE >= 4:                              # World 2: the enemy routines the ST does not have yet are
-        def no_enemies(m):                      # left out (the second group, the shot, the item: $9B1A-
-            m.cpu.pc = 0x9B23                   # $9B20), and the slots start empty
-        hooks_extra = {0x9B1A: no_enemies}
+        def no_group(m):                        # left out (the second group $9B1A, the item $9B20), and the
+            m.cpu.pc = 0x9B1D                   # slots start empty (but for what --poke put there)
+        def no_item(m):
+            m.cpu.pc = 0x9B23
+        hooks_extra = {0x9B1A: no_group, 0x9B20: no_item}
+        poked = set(a for a, v in POKES)
         for a in list(range(0x740, 0x7F8)):
-            nes.ram[a] = 0
+            if a not in poked:
+                nes.ram[a] = 0
         for a in range(0x740, 0x7F8, 4):
-            nes.ram[a] = 0xF8
+            if a not in poked:
+                nes.ram[a] = 0xF8
     else:
         hooks_extra = {}
     if STAGE == 3 and NO_ENEMIES:               # the fortress's enemies left out on both

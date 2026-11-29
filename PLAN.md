@@ -152,7 +152,8 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Done: World 2's rooms as a pack on the disk (6 KB out of the program: about 382 KB in use of about
   392), and the first of its enemies: the snakes that come out of the jars, matching the NES frame by
   frame (`w2_walk.txt`).
-- Next: the pop-up (`$18`), `$48`, the second group (`$20`, `$28`, `$38`, `$40`, `$50`, the platform
+- Done: World 2's pop-up (`$18`) and its shot, matching the NES frame by frame (`w2_pop.txt`).
+- Next: `$48`, the second group (`$20`, `$28`, `$38`, `$40`, `$50`, the platform
   `$78`) and their pictures, the shot, the stage's item (`$AA07`), `$27`'s own code, lava and ice checked
   against the NES. Each kind: World 2's code read against World 1's, then a state and a test.
 - Memory, later: the worlds' own pictures and rooms as one file a world, so that only one world's are in

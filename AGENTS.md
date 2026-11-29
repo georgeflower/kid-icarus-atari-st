@@ -648,14 +648,32 @@ damage, a table), read it from the disassembly rather than guessing.
   place is a jar (`$6F`); alive it is World 1's snake (hits, touching Pit, `$A6A3` = `$9017`, `$DBF8`,
   the picture), gone at y `$F8` or x `$FC`; done (`w2_snake`, which goes on in `walker_live` of
   `enemies.s`), and `w2_walk.txt` now compares them too. Type 3 (`$18`, `$A22C`): the pop-up, in slots
-  `$C0` and `$D0`: World 1's with other numbers (its timer's stretch `$80-$BF`, hit points and the flash
-  `$DD16`, its end `$DD9D`); `$A6F1`: type `$48` in slot `$C0` (a small state machine, `$EE63`); `$DF9D`
-  in each is the stage item's effect (`hammer_timer`).
+  `$C0` and `$D0` (all four get the type): each frame x - `$27`; waiting, when slot * 2 + the frame
+  counter is 0 (once in 256 frames) it takes Pit's line and his x + `$20` (or - `$20` with the random
+  byte's top bit) + its slot's offset (0, `$10`), and comes up if Pit is on the ground and both blocks
+  under it (`$E0BF`, which is `$E08B`) are `$40` or more: timer `$0706` 0, hit points `$BE96[3]` in
+  `$0707`, `$0708`,x cleared (the next slot's y). Alive: gone at the edges (`$DD40`); while the timer is
+  `$80-$BF` arrows (`$D9C8`) and crystals hit it (`$9DD0`: `$0380` = `$80`, `$DCE1`, then `$A642`: state
+  2, `$0381` = 8, the points) and it touches Pit (`$DA41`); the timer goes up, at `$FF` it is gone
+  (`$DD55`); poses of `$C667`: `$0A` to `$3F`, `$0A`/`$0B` by frame counter bit 3, `$0C`/`$0D` while
+  open, when it also spits the shot (`$A2F7`: slot `$F0`, type `$70`, 16 lines up, direction 5 or `$0D`
+  towards Pit). Hit, it ends as `$DD9D`. `$DD55` also clears `$0709`,x, the next slot's type: that is how
+  slots 1 and 3 come free again (`big_end` and the end's timeout do it in World 2). The shot (`$A327`):
+  gone at the edges or when the block at (y + 6, x + 4) is `$40` or more; x - `$27`; touching Pit
+  (`$DA41` with X = `$F0`: pushed right); 2 pixels a frame; tile `$A9` at its y. On the ST `w2_popup`,
+  `w2_shot` in `w2enemy.s`; pictures `w2_spr16` (spr16_gfx's numbers 10-20 in World 2's tiles and
+  colours). `w2_pop.txt` (`--poke 7C1=18,7C9=18,7D1=18,7D9=18` on `build/w2_1.pkl`: the pop-ups come up,
+  one is shot, a shot hurts Pit) matches the NES for 925 frames, sound requests too. (The shot's touch
+  had no hurt sound on the ST, in World 1 either: added.) World 2's enemies' greens and purples are
+  shown as brown and red: ST colours 0-7 are the sprites' eight (`0F 30 26 07 31 02 15 12`) and the
+  stage takes the other eight. `$A6F1`: type `$48` in slot `$C0` (a small state machine, `$EE63`);
+  `$DF9D`/`$DF9A` in each is the stage item's effect (`hammer_timer`).
   The second group (`$9F30`, slots `$60-$90`, types from `$BC3F`; 2-1: 4, 5, 8, 10): `$20` (`$A516`),
   `$28` (`$A3D7`), `$38` (`$A0EC`), `$40` (`$9FB0` -> `$9E39`), `$50` (`$9FEE`, much of World 1's hopper),
   and `$78`, the moving platform (`$A9A4`, placed by `$A936` from `$BDB3`: stage, screen, the camera's
   low byte). `$A327`: the shot in slot `$F0` (type `$70`). `pit_test.py` leaves out on the NES what the
-  ST has not got yet (its hook at `$9B1A`: move it on as the kinds are done).
+  ST has not got yet (hooks at `$9B1A`, the second group, and `$9B20`, the item: take them away as
+  those are done); `--poke` may put a type into a slot the test would otherwise empty.
 - **The password screen showed zeros from the seventh character on** (found with World 2's first
   password): `pw_group` read the next group through `a4`, which the text routine uses since the font went
   far. The password itself was right (the check build writes `pw_buf`); the picture is now too.
@@ -884,7 +902,7 @@ atari_st/src/fortmore.s  the hospital, the shop, kind 5's swords, the hammer, st
                          the status row
 atari_st/src/fortboss.s  the boss's room: Twinbellows, his fireballs and burst, the centurions and their arrows
 atari_st/src/world2.s    the sideways stages: the eight buffers, their scrolling, the camera, samples
-atari_st/src/w2enemy.s   World 2's enemies: the snakes from the jars (the rest to come)
+atari_st/src/w2enemy.s   World 2's enemies: the snakes from the jars, the pop-up and its shot (the rest to come)
 atari_st/src/disk.s      the packs: files in the disk's folder DATA (play build) or bytes in the program
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)

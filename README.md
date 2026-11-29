@@ -17,7 +17,7 @@ are in, with its enemies (flyers, walkers, the snakes from the jars, the swords,
 do turn Pit into an eggplant), the hospital that cures him, the shop, the hammer (Return) that breaks the
 statues and frees the centurions, the map with pencil and torch on the pause screen, and Twinbellows at
 the end with the centurions fighting beside Pit. Music and sound effects are the game's own, played by
-its sound engine on the ST's sound chip. After Twinbellows comes World 2, which scrolls sideways: its three stages with their chambers (shops, treasure and training rooms), the score corridor, its music and passwords; of its enemies only the snakes from the jars are there yet. What is left is in [PLAN.md](PLAN.md).
+its sound engine on the ST's sound chip. After Twinbellows comes World 2, which scrolls sideways: its three stages with their chambers (shops, treasure and training rooms), the score corridor, its music and passwords; of its enemies the snakes from the jars and the pop-ups are there, the rest not yet. What is left is in [PLAN.md](PLAN.md).
 
 Controls: joystick or cursor keys. Up jumps (hold it for a higher jump), fire shoots, down ducks or drops
 through a platform. To shoot upwards, hold fire and push up; while up stays pushed, every press of fire

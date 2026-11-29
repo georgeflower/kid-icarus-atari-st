@@ -21,6 +21,7 @@ run fire      $T tools/scripts/pit_kill.txt --start 110,60 --poke 13E=1,A6=27,AA
 run crystals  $T tools/scripts/pit_kill.txt --start 110,60 --poke 140=1,A6=31,AA=3
 run weapons   $T tools/scripts/jumper.txt --state build/w1_jumper.pkl --poke 13E=1,13F=1,140=1,A6=31,AA=3
 run w2_walk   $T tools/scripts/w2_walk.txt --state build/w2_1.pkl
+run w2_pop    $T tools/scripts/w2_pop.txt --state build/w2_1.pkl --poke 7C1=18,7C9=18,7D1=18,7D9=18
 run fort_walk $T tools/scripts/fort_walk.txt --state build/f1_start.pkl
 run fort_down $T tools/scripts/fort_down.txt --state build/f1_r1d.pkl
 run fort_up   $T tools/scripts/fort_up.txt --state build/f1_r25.pkl

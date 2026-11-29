@@ -228,6 +228,9 @@ dying_noscroll:                                 | (for callers that have taken t
         cmp.b   #0x08,%d1
         beq     remove
         clr.b   E_X(%a2)
+        tst.w   V_W2(%a5)                       | ($DD55 clears $0709,x too: in the walkers' slots the next
+        beq     remove                          | slot's type, which is how World 2's pop-up frees the slot
+        clr.b   9(%a2)                          | after it)
         bra     remove
 
 | $DD9D: a 16 x 16 puff for 24 frames, then a heart by the type's worth ($7E30: under 3 small, 3-4
@@ -272,6 +275,9 @@ big_end:
         bsr     add_hearts                      | ($DD55: the slot cleared, x and target too)
         clr.b   E_X(%a2)
         clr.b   E_TG(%a2)
+        tst.w   V_W2(%a5)                       | (and $0709,x, as above)
+        beq.s   9f
+        clr.b   9(%a2)
 9:      rts
 
 | $D99B with Pit: Z set when he touches the heart (|dy| < 12, |dx| < 8)
@@ -534,6 +540,10 @@ draw_walkers:
         lea     V_ESPR(%a5),%a2                 | the pop-ups: 16 x 16 pictures
         lea     V_EN(%a5),%a4
         far     spr16_gfx,%a1                   | (far: past 32 KB in the test build)
+        tst.w   V_W2(%a5)                       | (World 2: its own pictures for 10-20)
+        beq.s   0f
+        far     w2_spr16-10*160,%a1
+0:
         moveq   #4,%d4
         moveq   #8,%d5
         bsr     draw_big

@@ -1724,7 +1724,7 @@ draw_sprites:
         bsr     draw_fmore_far                  | the fortress: the map, the hammer
         cmp.w   #0x16,V_FLAY(%a5)
         beq     draw_shop_far                   | its shop: the keeper and the items (slots 4-7)
-        bra     draw_fort                       | its enemies: slots 26-33
+        bra     draw_fort_far                       | its enemies: slots 26-33
 5:      bsr     draw_flock                      | slots 18-25
         bra     draw_group2                     | slots 26-33
 
@@ -1836,7 +1836,7 @@ draw_pit:
 1:      bsr     pit_recol
 0:
         tst.w   V_EGG(%a5)
-        bne     draw_egg                        | (fortobj.s)
+        bne     draw_egg_far                        | (fortobj.s)
         move.w  V_PY(%a5),%d3
         sub.w   #16,%d3
         bsr     nes_row
@@ -2293,6 +2293,10 @@ random_far:
         bra     random
 arrow_far:
         bra     arrow
+draw_fort_far:
+        bra     draw_fort
+draw_egg_far:
+        bra     draw_egg
 leave_far:
         bra     leave
 pack_get_far:

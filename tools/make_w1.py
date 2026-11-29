@@ -951,6 +951,24 @@ def main():
     L.append("        .even")
     words(L, "spr8_gfx", spr8, "8 x 8 sprites (list in tools/make_w1.py)")
     words(L, "spr16_gfx", spr16, "16 x 16 sprites (list in tools/make_w1.py)")
+    # World 2's own 16 x 16 pictures, with spr16_gfx's numbers from 10 on: the pop-up's poses in World 2's
+    # tiles (10-14), the big end's puffs and hearts in its colours (15-20)
+    w2o = World2(args.rom)
+    w2sp = w2o.palette(0)[16:32]
+    w2s16 = []
+    for parts in ([(0xE8, 0, 0, 8), (0xE8, 0x40, 8, 8)],
+                  [(0xE9, 0, 0, 8), (0xEA, 0, 8, 8)],
+                  [(0xEA, 0x40, 0, 8), (0xE9, 0x40, 8, 8)],
+                  [(0xEB, 0, 0, 0), (0xEC, 0, 8, 0), (0xED, 0, 0, 8), (0xEE, 0, 8, 8)],
+                  [(0xEC, 0x40, 0, 0), (0xEB, 0x40, 8, 0), (0xEE, 0x40, 0, 8), (0xED, 0x40, 8, 8)]):
+        w2s16.append(compose(w2o, parts, 16, w2sp[12:16], base))
+    for t, a in ((0x4A, 0), (0x5A, 0x40), (0x4B, 0)):
+        w2s16.append(compose(w2o, [(t, a, 0, 0), (t, a, 8, 0), (t, a, 0, 8), (t, a, 8, 8)], 16, w2sp[4:8], base))
+    for parts in ([(0x27, 0, 4, 4)],
+                  [(0x94, 0, 4, 0), (0xAE, 0, 4, 8)],
+                  [(0x92, 0, 1, 0), (0x94, 0, 7, 0), (0x93, 0, 1, 8), (0xAE, 0, 7, 8)]):
+        w2s16.append(compose(w2o, parts, 16, w2sp[4:8], base))
+    words(L, "w2_spr16", w2s16, "World 2's 16 x 16 sprites: spr16_gfx's 10-20")
     words(L, "jumper_gfx", jrows, "the jumper: pose $20-$27, three rows of 16 x 8 each")
     words(L, "flock_gfx", flockp, "the flock: 16 x 16, facing left, right")
     words(L, "plat_gfx", [compose(w1, [(0x9A, 0, 0, 0), (0x9A, 0, 8, 0)], 8, nes_pal[20:24], base)],
@@ -1322,7 +1340,7 @@ def main():
     L += W2L
     packs_out(L, os.path.join(args.outdir, "..", "data"))
     # draw_sprite leaves plane 3 of a sprite out (only clears it under the mask): sprites must use ST colours 0-7
-    for lab in ("pit_frames", "spr16_gfx", "spr8_gfx", "jumper_gfx", "flock_gfx", "arrow_gfx", "pot_gfx", "plat_gfx", "shop_gfx", "flame_gfx", "crystal_gfx", "pause_gfx"):
+    for lab in ("pit_frames", "spr16_gfx", "w2_spr16", "spr8_gfx", "jumper_gfx", "flock_gfx", "arrow_gfx", "pot_gfx", "plat_gfx", "shop_gfx", "flame_gfx", "crystal_gfx", "pause_gfx"):
         i = L.index(lab + ":") + 1 if (lab + ":") in L else None
         words_ = []
         while i is not None and i < len(L) and L[i].strip().startswith(".word"):

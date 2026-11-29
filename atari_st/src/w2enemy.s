@@ -2,11 +2,11 @@
 | stage's item $AA07). They are World 1's kinds in new clothes: the same slots, samples, hits and ends
 | (enemies.s), but the camera moves sideways, so each loses the camera's step from its x ($9F17) where
 | World 1's gain it on their y.
-| Done: the snakes (type $10). Not yet: the pop-up ($18), $48, the second group, the item.
+| Done: the snakes (type $10), the pop-up ($18) and its shot. Not yet: $48, the second group, the item.
 
 w2_enemies:
         bsr.s   w2_walkers                      | $A597
-        rts
+        bra     w2_shot                         | $A327
 
 | $A597: with all four slots free they get the type of the camera's screen ($BCF9 by $04D1), at most four
 | times running ($DCD1); else each slot runs.
@@ -55,7 +55,7 @@ w2_walkers:
         addq.w  #1,%d7
         cmp.w   #4,%d7
         bne.s   6b
-        rts
+        bra     w2_popups                       | $A22C
 
 | $A5F8: a snake (type $10). a2 = slot, a3 = its pictures, d7 = slot number (kept)
 w2_snake:
@@ -95,3 +95,161 @@ w2_snake:
         addq.b  #4,E_X(%a2)
         addq.b  #1,E_FL(%a2)
 9:      rts
+
+| $A22C: the pop-up (type $18) in slots 0 and 2: World 1's (popup.s) with a longer round. It comes up
+| beside Pit once in 256 frames, is open to arrows and touch while its timer ($0706) is $80-$BF and spits
+| its shot then, and is gone when the timer has run round. It has a hit point ($BE96) and ends as the big
+| ones do ($DD9D); gone, it frees the slot after it too ($DD55 clears $0709,x), which is how slots 1 and
+| 3, given the type with it, come free again.
+w2_popups:
+        lea     V_EN(%a5),%a2
+        lea     V_ESPR(%a5),%a3
+        moveq   #0,%d7
+        bsr.s   w2_popup
+        lea     V_EN+16(%a5),%a2
+        lea     V_ESPR+8(%a5),%a3
+        moveq   #1,%d7
+w2_popup:
+        move.b  E_FL(%a2),%d0
+        move.b  %d0,%d1
+        and.b   #0xF8,%d1
+        cmp.b   #0x18,%d1
+        bne     9f
+        move.w  #0xFFFF,(%a3)
+        move.w  V_SCROLLED(%a5),%d1             | $9F17
+        sub.b   %d1,E_X(%a2)
+        and.w   #7,%d0
+        beq     w2p_wait
+        cmp.w   #1,%d0
+        bne     dying_noscroll                  | $DD9D
+        cmp.b   #0xF8,E_X(%a2)                  | $A29F: $DD40
+        bcc     j_gone
+        cmp.b   #0xF8,E_Y(%a2)
+        bcc     j_gone
+        move.b  6(%a2),%d0
+        cmp.b   #0x80,%d0
+        bcs.s   2f
+        cmp.b   #0xC0,%d0
+        bcc.s   2f
+        bsr     hit_all                         | $D9C8, $DA1F
+        bne.s   1f
+        move.b  #0xF8,(%a0)                     | $A414: the arrow goes; its one hit point too ($DCE1)
+        snd     0,0x80                          | ($9DD0)
+        addq.b  #1,E_FL(%a2)                    | $A642
+        move.b  #0xFF,E_TG(%a2)
+        snd     1,0x08
+        bra     score_kill
+1:      bsr     touch_pit                       | $DA41
+2:      addq.b  #1,6(%a2)                       | $A2BD, $A2CC
+        move.b  6(%a2),%d0
+        cmp.b   #0xFF,%d0
+        beq     j_gone                          | $DD55
+        moveq   #11,%d1                         | pose $0A: coming up
+        cmp.b   #0x40,%d0
+        bcs.s   4f
+        cmp.b   #0x80,%d0
+        bcs.s   3f
+        cmp.b   #0xC0,%d0
+        bcc.s   3f
+        bsr.s   w2p_shoot                       | $A2F0: open, poses $0C/$0D
+        moveq   #13,%d1
+3:      btst    #3,FC(%a5)                      | (else poses $0A/$0B)
+        bne.s   4f
+        addq.b  #1,%d1
+4:      move.b  #0xFE,(%a3)
+        move.b  %d1,1(%a3)
+        move.b  E_X(%a2),%d0
+        subq.b  #4,%d0
+        move.b  %d0,2(%a3)
+9:      rts
+
+| $A2F7: the shot leaves from 16 lines up when its slot is free, the way of Pit
+w2p_shoot:
+        lea     V_SHOT(%a5),%a0
+        move.b  1(%a0),%d0
+        and.b   #0xF8,%d0
+        cmp.b   #0x70,%d0
+        beq.s   9f
+        move.b  #0x70,1(%a0)
+        move.b  E_Y(%a2),%d0
+        sub.b   #0x10,%d0
+        move.b  %d0,(%a0)
+        move.b  E_X(%a2),%d0
+        move.b  %d0,3(%a0)
+        move.b  #0x05,2(%a0)
+        cmp.b   PX(%a5),%d0
+        bcs.s   9f
+        move.b  #0x0D,2(%a0)
+9:      rts
+
+| $A24D: in its frame of every 256 (slot 0: 0, slot 2: -32) it takes Pit's line and his x plus $20 or -$20
+| (the random byte's top bit) and its own offset (0 or $10); it comes up there when Pit is on the ground
+| and the ground under it is solid
+w2p_wait:
+        move.w  %d7,%d1
+        lsl.b   #4,%d1                          | $01: 0 or $10
+        move.b  %d1,%d0
+        add.b   %d0,%d0
+        add.b   FC(%a5),%d0
+        bne.s   9f
+        moveq   #0x20,%d0
+        btst    #7,V_RNG+1(%a5)
+        beq.s   1f
+        move.b  #0xE0,%d0
+1:      add.b   %d0,%d1
+        move.b  PY(%a5),E_Y(%a2)
+        move.b  PX(%a5),%d0
+        add.b   %d1,%d0
+        move.b  %d0,E_X(%a2)
+        tst.b   V_ST+1(%a5)                     | $1E & $C0: Pit in the air or dropping
+        bne.s   9f
+        bsr     esamples                        | $E0BF
+        cmp.b   #0x40,ES3(%a5)
+        bcs.s   9f
+        cmp.b   #0x40,ES4(%a5)
+        bcs.s   9f
+        addq.b  #1,E_FL(%a2)
+        clr.b   6(%a2)
+        lea     stage_table(%pc),%a0            | $9DD6: its hit points, and no flash ($0708,x: the next
+        add.l   #w2_hp-stage_table,%a0          | slot's first byte)
+        move.b  3(%a0),7(%a2)
+        clr.b   8(%a2)
+9:      rts
+
+| $A327: the shot (V_SHOT as $07F0: y, flags, direction, x): gone off the edge or in a block; passes
+| through Pit, hurting him and pushing him right; 2 pixels a frame
+w2_shot:
+        lea     V_SHOT(%a5),%a2
+        move.w  #0xFFFF,V_SHOTPIC(%a5)
+        move.b  1(%a2),%d0
+        and.b   #0xF8,%d0
+        cmp.b   #0x70,%d0
+        bne.s   9f
+        cmp.b   #0xF8,(%a2)
+        bcc.s   8f
+        cmp.b   #0xF8,3(%a2)
+        bcc.s   8f
+        move.b  (%a2),%d2                       | arrow_block ($E06D): the block at (y + 6, x + 4)
+        addq.b  #6,%d2
+        move.b  3(%a2),%d3
+        addq.b  #4,%d3
+        bsr     sample_at
+        move.w  V_SCROLLED(%a5),%d1             | $9F17
+        sub.b   %d1,3(%a2)
+        cmp.b   #0x40,%d0
+        bcc.s   8f
+        bsr     shot_touch                      | $DA41
+        tst.w   V_PITDEAD(%a5)
+        bne.s   8f
+        moveq   #0x0F,%d0                       | $A364
+        and.b   2(%a2),%d0
+        cmp.b   #8,%d0
+        bcc.s   1f
+        addq.b  #2,3(%a2)
+        bra.s   2f
+1:      subq.b  #2,3(%a2)
+2:      move.b  #9,V_SHOTPIC(%a5)               | $A37B: $A9
+9:      rts
+8:      clr.b   1(%a2)
+        move.b  #0xF8,(%a2)
+        rts
