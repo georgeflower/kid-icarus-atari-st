@@ -163,11 +163,17 @@ def world2_data(rom, L, base, report):
     block -> metatile (64 bytes), the map of blocks (16 bytes a column: rows 0-14, one spare) and the
     blocks (128 bytes each), unpacked into stage_buf."""
     w2 = World2(rom)
-    L.append("w2_table:                       | per sideways stage, 16 bytes: its palette and doors (from here); columns, blocks")
+    w2 = World2(rom)
+    L.append("w2_etab:                        | World 2's enemies by type / 8: hearts' worth ($BEA5), damage ($BEB4)")
+    L.append("        .byte " + ",".join("%d" % w2.b(0xBEA5 + i) for i in range(15)) + ",0")
+    L.append("        .byte " + ",".join("%d" % w2.b(0xBEB4 + i) for i in range(16)))
+    L.append("w2_hp:                          | and hit points ($BE96)")
+    L.append("        .byte " + ",".join("%d" % w2.b(0xBE96 + i) for i in range(15)) + ",0")
+    L.append("w2_table:                       | per sideways stage, 16 bytes: its palette and doors (from here); columns, blocks; its enemy types")
     for n in range(1, 4):
         L.append("        .long   w2s%d_pal-w2_table, w2s%d_doors-w2_table" % (n, n))
         L.append("        .word   W2S%d_COLS, W2S%d_BLOCKS" % (n, n))
-        L.append("        .long   0")
+        L.append("        .long   w2s%d_wtypes-w2_table" % n)
     size = 0
     for stage in range(3):
         n = stage + 1
@@ -221,6 +227,12 @@ def world2_data(rom, L, base, report):
             L.append("        .word   %d" % e[0])
             L.append("        .byte   0x%02X,%d,%d,0" % tuple(e[1:]))
         L.append("        .word   -1")
+        nscr = len(w2.screens(stage))           # the enemies' types by screen ($04D1): the walkers' slots
+        for lab, tab in (("wtypes", 0xBCF9), ("gtypes", 0xBC3F)):   # ($BCF9), the second group's ($BC3F)
+            at = w2.b(tab + 2 * stage) | w2.b(tab + 2 * stage + 1) << 8
+            L.append("w2s%d_%s:" % (n, lab))
+            L.append("        .byte " + ",".join("%d" % w2.b(at + i) for i in range(nscr + 2)))
+        L.append("        .even")
         L.append("w2s%d_pal:" % n)
         L.append("        .word " + ",".join("0x%03X" % c for c in st_pal))
         add_pack(3 + n, "STAGE2%d.DAT" % n, packed)       # block -> metatile, map of blocks, blocks
@@ -742,7 +754,7 @@ PACKS = {}                              # number -> (file name, bytes): data the
 
 def add_pack(num, name, data):
     """A pack: in a DISKDATA build the file DATA\\name on the disk, else bytes in the program (pack_tab).
-    Numbers: 0-2 World 1's stages, 3 its fortress, 4-6 World 2's stages, 7 the title."""
+    Numbers: 0-2 World 1's stages, 3 its fortress, 4-6 World 2's stages, 7 the title, 8 World 2's rooms."""
     PACKS[num] = (name, bytes(data))
 
 
@@ -1216,7 +1228,7 @@ def main():
     L.append("room_table:                     | per room, offsets from here: palette, blocks, map, collision")
     L.append("        .long " + ", ".join("r%d_pal-room_table, r%d_mt-room_table, r%d_gfx-room_table, r%d_coll-room_table"
                                          % (k, k, k, k) for k in range(len(rooms))))
-    def room_out(W, RP, k, ptr, pre, col0=None):
+    def room_out(W, RP, k, ptr, pre, col0=None, raw=None):
         pal = Palette()
         pal.nes = list(base.nes)
         pal.mapped = {}
@@ -1235,6 +1247,23 @@ def main():
         st_pal = [st_colour(c) for c in pal.nes] + [0] * (16 - len(pal.nes))
         if col0 is not None:                    # (World 2: the NES's background colour is not black; the
             st_pal[0] = st_colour(col0)         # room shows it as ST colour 0, border and margins too)
+        if raw is not None:                     # (a pack's bytes instead: palette, blocks, map, map numbers)
+            offs = [len(raw)]
+            for c in st_pal:
+                raw += c.to_bytes(2, "big")
+            offs.append(len(raw))
+            for lines in gfx:
+                for planes in lines:
+                    for q in planes:
+                        raw += q.to_bytes(2, "big")
+            offs.append(len(raw))
+            raw += bytes(gmap)
+            offs.append(len(raw))
+            raw += bytes([0x54] * 16) + bytes(mt[:240])
+            report.append(pre + " room %d ($%04X): %d blocks, %d colours, near: %s" % (
+                k, ptr, len(gfx), len(pal.nes),
+                " ".join("%02X->%02X" % kv for kv in sorted(pal.mapped.items())) or "none"))
+            return offs
         L.append("%s%d_pal:" % (pre, k))
         L.append("        .word " + ",".join("0x%03X" % c for c in st_pal))
         L.append("%s%d_mt:" % (pre, k))
@@ -1270,11 +1299,17 @@ def main():
     L.append("w2_door_rooms:                  | World 2: the room behind doors $20-$27")
     L.append("        .byte " + ",".join("%d" % r for r in w2door))
     L.append("        .even")
-    L.append("w2_room_table:                  | as room_table")
-    L.append("        .long " + ", ".join("w2r%d_pal-w2_room_table, w2r%d_mt-w2_room_table, w2r%d_gfx-w2_room_table, w2r%d_coll-w2_room_table"
-                                         % (k, k, k, k) for k in range(len(w2rooms))))
+    # World 2's rooms are a pack of their own (8), unpacked behind a scroll buffer's window when a door or
+    # the corridor needs them: 16 bytes a room as room_table's (from the pack's start), then the rooms
+    w2raw, w2offs = bytearray(), []
     for k, ptr in enumerate(w2rooms):
-        room_out(w2, w2pal, k, ptr, "w2r", w2pal[0])
+        w2offs.append(room_out(w2, w2pal, k, ptr, "w2r", w2pal[0], w2raw))
+    head = b"".join((o + 16 * len(w2rooms)).to_bytes(4, "big") for offs in w2offs for o in offs)
+    w2raw = head + bytes(w2raw)
+    w2pk = lzpack.pack(w2raw)
+    assert lzpack.unpack(w2pk) == w2raw
+    add_pack(8, "ROOMS2.DAT", w2pk)
+    report.append("World 2's rooms: %d bytes packed to %d" % (len(w2raw), len(w2pk)))
 
     stage_buf = max(stage_buf, title_screen(args.rom, PL), fortress_data(args.rom, PL, base))
     sound_data(args.rom, PL)

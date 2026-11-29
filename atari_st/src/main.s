@@ -283,7 +283,8 @@ V_FPACK         = V_WHUD+44             | .l  the fortress's pack: its rooms' ta
 V_WDOORS        = V_WHUD+48             | .l  a sideways stage's list of chamber doors
 V_RW2           = V_WHUD+52             | .w  the chamber was entered from a sideways stage
 V_AREA          = V_WHUD+54             | .b x8: the save area (0, 1) of each buffer's sprites
-V_SIZE          = V_WHUD+62
+V_WTYPES        = V_WHUD+62             | .l  a sideways stage's enemy types by screen: the walkers', the group's
+V_SIZE          = V_WHUD+66
 .ifdef DISKDATA
 PACKSIZE        = (PACK_MAX+255) & -256         | the pack buffer: the largest file
 .else
@@ -614,7 +615,10 @@ frame:
         bsr     camera
         bsr     arrows
         tst.w   V_W2(%a5)                       | (the sideways stages' enemies: not yet)
-        bne.s   60f
+        beq.s   59f
+        bsr     w2_enemies                      | ($9B17 on: w2enemy.s)
+        bra.s   60f
+59:
 .ifndef PROF2
         bsr     flock                           | $91F4
         bsr     walkers
@@ -2281,6 +2285,14 @@ draw_sprite_far:
         bra     draw_sprite
 fort_frame_far:
         bra     fort_frame
+wait_frame_far:
+        bra     wait_frame
+read_pad_far:
+        bra     read_pad
+random_far:
+        bra     random
+arrow_far:
+        bra     arrow
 leave_far:
         bra     leave
 pack_get_far:
@@ -2288,6 +2300,7 @@ pack_get_far:
         .include "lz.s"                         | (in the middle: called from both ends of the code)
         .include "disk.s"                       | (the packs: files on the disk, or in the program)
         .include "world2.s"                     | (in the middle too: it calls both ways)
+        .include "w2enemy.s"                    | (World 2's enemies)
 .ifdef TEST
         .include "test.s"
 .endif

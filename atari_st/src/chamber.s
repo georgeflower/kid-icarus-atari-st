@@ -47,8 +47,10 @@ chamber:
 21:     add.l   #w2_door_rooms-stage_table,%a0  | World 2's rooms ($BB0A)
         move.b  0(%a0,%d0.w),%d0
         lsl.w   #4,%d0
-        lea     stage_table(%pc),%a0
-        add.l   #w2_room_table-stage_table,%a0
+        move.w  %d0,-(%sp)                      | (their pack unpacked behind buffer 3's window, where it
+        move.l  #3*BUFSIZE+260*LINE,%d1         | stays while Pit is in the room: the map numbers)
+        bsr     w2_rooms
+        move.w  (%sp)+,%d0
 22:
         lea     0(%a0,%d0.w),%a1
         move.l  (%a1)+,%d0                      | palette, blocks, map, collision

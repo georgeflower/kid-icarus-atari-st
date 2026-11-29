@@ -634,8 +634,28 @@ damage, a table), read it from the disassembly rather than guessing.
   corridor in World 2's look (`corridor.s`: the screen `$B802` drawn as a room's, no doorways; seen on the
   NES by poking `$29` beside Pit). Music: song `$02` of `$0385`. The pause screen's STAGE and the
   passwords go by the ST's stage number (four a world, the fourth its fortress; area 4 for World 2).
-  `make START_STAGE=4 START_EXIT=1` starts on 2-1's last screen. Not done: the enemies, the stage's item,
-  `$27`'s own code, the rooms' sprites in World 2's colours (they are World 1's pictures).
+  `make START_STAGE=4 START_EXIT=1` starts on 2-1's last screen. Not done: most enemies (below), the
+  stage's item, `$27`'s own code, the rooms' sprites in World 2's colours (they are World 1's pictures).
+- **World 2's enemies** (bank 2 `$9B17` on; on the ST in `w2enemy.s`): World 1's slots and kinds again, in
+  code of their own: only a fifth of it is World 1's instruction for instruction, mostly because the camera's step comes off each enemy's x (`$9F17`) where
+  World 1 adds it to the y. Their tables by type / 8: hit points `$BE96`, hearts' worth `$BEA5`, damage
+  `$BEB4` (the bank's header at `$99A0` has the pointers the fixed bank reads through `$7F42-$7F59`;
+  `w2_etab`, `w2_hp`).
+  The walkers' slots (`$A597`): when all four are free they get the type of the screen `$04D1` (= `$1B`:
+  the camera's screen and one) from the lists at `$BCF9` (per stage; 2-1: types 0, 2, 3), through
+  `$DCD1`. Type 2 (`$10`), the snakes (`$A5F8`): a waiting slot looks at y = (slot * 64 + frame counter) &
+  `$F0`, x = the same number's low nibble * 16, and comes out 4 pixels on when the block under that
+  place is a jar (`$6F`); alive it is World 1's snake (hits, touching Pit, `$A6A3` = `$9017`, `$DBF8`,
+  the picture), gone at y `$F8` or x `$FC`; done (`w2_snake`, which goes on in `walker_live` of
+  `enemies.s`), and `w2_walk.txt` now compares them too. Type 3 (`$18`, `$A22C`): the pop-up, in slots
+  `$C0` and `$D0`: World 1's with other numbers (its timer's stretch `$80-$BF`, hit points and the flash
+  `$DD16`, its end `$DD9D`); `$A6F1`: type `$48` in slot `$C0` (a small state machine, `$EE63`); `$DF9D`
+  in each is the stage item's effect (`hammer_timer`).
+  The second group (`$9F30`, slots `$60-$90`, types from `$BC3F`; 2-1: 4, 5, 8, 10): `$20` (`$A516`),
+  `$28` (`$A3D7`), `$38` (`$A0EC`), `$40` (`$9FB0` -> `$9E39`), `$50` (`$9FEE`, much of World 1's hopper),
+  and `$78`, the moving platform (`$A9A4`, placed by `$A936` from `$BDB3`: stage, screen, the camera's
+  low byte). `$A327`: the shot in slot `$F0` (type `$70`). `pit_test.py` leaves out on the NES what the
+  ST has not got yet (its hook at `$9B1A`: move it on as the kinds are done).
 - **The password screen showed zeros from the seventh character on** (found with World 2's first
   password): `pw_group` read the next group through `a4`, which the text routine uses since the font went
   far. The password itself was right (the check build writes `pw_buf`); the picture is now too.
@@ -676,18 +696,24 @@ damage, a table), read it from the disassembly rather than guessing.
   reads each stage's pack, the fortress's and the title's from files in the disk's folder DATA
   (`STAGE11.DAT` ... `FORT1.DAT`, `TITLE.DAT`: `add_pack` in `make_w1.py` writes them to `build/data`)
   into a pack buffer of the largest file's size, when the pack asked for is not the one there (`pack_get`:
-  0-2 World 1's stages, 3 its fortress, 4-6 World 2's, 7 the title). GEMDOS reads with the system's VBL
+  0-2 World 1's stages, 3 its fortress, 4-6 World 2's, 7 the title, 8 World 2's rooms). GEMDOS reads with the system's VBL
   routine back and the sound chip's levels down; the keyboard stays ours. A file missing ends the game
   with its name. The fortress's pack begins with 65 entries of start and end (the rooms', the blocks').
   The test and check builds keep the packs in the program (`pack_tab`); `make EMBED=1` does so for a play
   build. With World 2 in, the program with its data inside came to 403 KB in all and no longer started on
   EmuTOS 512k (limit about 392 KB); with the files it was 95 KB of program, 252 KB of buffers, 22 KB of
-  save slots, 9 KB of pack buffer and 2 KB of stack: about 380 KB. World 2's rooms (6.5 KB of blocks,
-  in the program) bring it to 387 KB: the rooms' blocks are the next to go into packs.
+  save slots, 9 KB of pack buffer and 2 KB of stack: about 380 KB. World 2's rooms (5.9 KB) are a pack too
+  (`ROOMS2.DAT`): `w2_rooms` unpacks it into the scroll buffers' memory when a door or the corridor needs
+  it (behind buffer 3's window for a room, where the map numbers stay while Pit is inside; clear of the
+  window in use for the corridor), which puts the stage's pack out of the pack buffer: a stage begun
+  again after a chamber reads its file again. With the snakes the game is at about 382 KB.
 - The code is about 44 KB, the tables after it: a `lea table(%pc)` from the first code reaches only the
   first tables, and the test build (larger: `test.s`) is the first to fail (`draw_walkers` now takes
   `spr16_gfx` with `far`). The fortress's files call `nes_row`, `draw_sprite`, `frame_end` and
-  `stage_done` through the stubs, and `main.s` calls `fort_frame` through one.
+  `stage_done` through the stubs, and `main.s` calls `fort_frame` through one. New code in the middle
+  pushes the two ends apart: after adding any, build the test build of a World 1 stage, the fortress
+  and World 2 and the play build, and route what no longer reaches through a stub (the assembler's
+  "value out of range" names the line, `check_reach.py` the branch).
 - The ST shows NES lines 32-231. `st_colour` keeps NES greys grey (white was pale green). Colours: 1-1's background, Pit, the status and the snakes' blue fill the 16;
   other NES colours are shown as the nearest of those (`tools/make_w1.py` prints which).
 - **Sprites on the shown screen**: when the camera has not moved, sprites are redrawn on the buffer being
@@ -858,6 +884,7 @@ atari_st/src/fortmore.s  the hospital, the shop, kind 5's swords, the hammer, st
                          the status row
 atari_st/src/fortboss.s  the boss's room: Twinbellows, his fireballs and burst, the centurions and their arrows
 atari_st/src/world2.s    the sideways stages: the eight buffers, their scrolling, the camera, samples
+atari_st/src/w2enemy.s   World 2's enemies: the snakes from the jars (the rest to come)
 atari_st/src/disk.s      the packs: files in the disk's folder DATA (play build) or bytes in the program
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)

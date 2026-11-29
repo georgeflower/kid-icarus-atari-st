@@ -41,6 +41,12 @@ w2_start:
         move.l  4(%a4),%d0
         add.l   %a3,%d0
         move.l  %d0,V_WDOORS(%a5)
+        move.l  12(%a4),%d0
+        add.l   %a3,%d0
+        move.l  %d0,V_WTYPES(%a5)
+        lea     stage_table(%pc),%a0            | World 2's enemies: hearts' worth and damage by type
+        add.l   #w2_etab-stage_table,%a0
+        move.l  %a0,V_ETAB(%a5)
         move.w  V_STAGE(%a5),%d0
         bsr     pack_get
         lea     stage_table(%pc),%a1
@@ -125,6 +131,21 @@ w2_diff:
         addq.w  #1,%d7
         cmp.w   #W2ROWS,%d7
         bne.s   2b
+        rts
+| World 2's rooms (pack 8: 16 bytes a room, palette, blocks, map, map numbers from the pack's start, then
+| the rooms) unpacked d1.l bytes into the scroll buffers' memory, where no window in use is.
+| -> a0 = the rooms' table. Keeps all but d0, d1, a0.
+w2_rooms:
+        movem.l %d2-%d7/%a1-%a6,-(%sp)
+        move.l  %d1,%d7
+        moveq   #8,%d0
+        bsr     pack_get
+        move.l  V_BUF(%a5),%a1
+        add.l   %d7,%a1
+        move.l  %a1,%d7
+        bsr     lz_unpack
+        move.l  %d7,%a0
+        movem.l (%sp)+,%d2-%d7/%a1-%a6
         rts
 | the door Pit came back through is shut ($8333: $51 over $52): the one with his door's number within
 | three columns of him

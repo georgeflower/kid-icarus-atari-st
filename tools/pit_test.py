@@ -65,10 +65,10 @@ def run_nes(rom, steps, frames, start=None, state=None):
         nes.ram[0x723], nes.ram[0x720] = start
     for a, v in POKES:
         nes.ram[a] = v
-    if STAGE >= 4:                              # World 2's enemies are not on the ST yet: its frame's
-        def no_enemies(m):                      # enemy routines left out ($9B17-$9B20), the slots empty
-            m.cpu.pc = 0x9B23
-        hooks_extra = {0x9B17: no_enemies}
+    if STAGE >= 4:                              # World 2: the enemy routines the ST does not have yet are
+        def no_enemies(m):                      # left out (the second group, the shot, the item: $9B1A-
+            m.cpu.pc = 0x9B23                   # $9B20), and the slots start empty
+        hooks_extra = {0x9B1A: no_enemies}
         for a in list(range(0x740, 0x7F8)):
             nes.ram[a] = 0
         for a in range(0x740, 0x7F8, 4):

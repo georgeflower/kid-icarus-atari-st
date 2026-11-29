@@ -420,16 +420,16 @@ fboss_text:
 
 | one frame of the fortress (bank 5's main loop: $98B5 for Pit, then the room's state)
 fort_frame:
-        bsr     wait_frame
+        bsr     wait_frame_far
 .ifdef PROF4
         moveq   #0,%d1
         bsr     prof_mark
 .endif
-        bsr     read_pad
+        bsr     read_pad_far
 .ifdef TEST
         bsr     test_pad
 .endif
-        bsr     random                          | $EB59
+        bsr     random_far                          | $EB59
         bsr     text_step                       | ($92C3: the chambers' text, $95D4)
         move.w  V_FSTATE(%a5),%d0
         cmp.w   #5,%d0

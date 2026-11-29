@@ -152,7 +152,7 @@ f_carrows:
         move.b  #0x8C,%d0
 2:      move.b  %d0,1(%a2)
 3:      movem.l %d7/%a2/%a4,-(%sp)
-        bsr     arrow                           | $D6A3
+        bsr     arrow_far                           | $D6A3
         movem.l (%sp)+,%d7/%a2/%a4
         addq.w  #4,%a2
         lea     16(%a4),%a4

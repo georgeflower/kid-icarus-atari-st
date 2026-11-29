@@ -149,9 +149,14 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   training, the god), the door shut afterwards, the score corridor in World 2's look, the stage's music,
   STAGE 2-n on the pause screen, passwords for World 2.
 - Fixed on the way: the password screen showed zeros from its seventh character on.
-- Next: World 2's enemies (bank 2 `$A597`, `$9F30`, `$A327`) and their pictures, the stage's item
-  (`$AA07`), `$27`'s own code, lava and ice checked against the NES; the rooms' blocks into packs (387 KB
-  of about 392 are in use).
+- Done: World 2's rooms as a pack on the disk (6 KB out of the program: about 382 KB in use of about
+  392), and the first of its enemies: the snakes that come out of the jars, matching the NES frame by
+  frame (`w2_walk.txt`).
+- Next: the pop-up (`$18`), `$48`, the second group (`$20`, `$28`, `$38`, `$40`, `$50`, the platform
+  `$78`) and their pictures, the shot, the stage's item (`$AA07`), `$27`'s own code, lava and ice checked
+  against the NES. Each kind: World 2's code read against World 1's, then a state and a test.
+- Memory, later: the worlds' own pictures and rooms as one file a world, so that only one world's are in
+  memory at a time (World 1's are in the program now).
 - The picture moves every second frame while scrolling (2 pixels at 30 a second). If that shows on the
   real machine: 16 buffers of 1 pixel do not fit; sync scrolling would be the way.
 

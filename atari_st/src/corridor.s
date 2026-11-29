@@ -16,11 +16,19 @@ corridor:
         dbra    %d0,1b
         cmp.w   #4,V_STAGE(%a5)
         bcs.s   20f
-        lea     stage_table(%pc),%a0            | World 2: its corridor's colours (its background colour is
-        add.l   #w2_room_table-stage_table,%a0  | ST colour 0 there, as in its rooms)
-        move.l  16*W2_CORR(%a0),%d0
+        bsr.s   corr_rooms                      | World 2: its corridor's colours (its background colour is
+        move.l  16*W2_CORR(%a0),%d0             | ST colour 0 there, as in its rooms)
         add.l   %d0,%a0
         bra.s   21f
+| World 2's rooms unpacked clear of the window the corridor is drawn in; a0 = their table
+corr_rooms:
+        move.l  #190000,%d1
+        move.l  V_WIN(%a5),%d0
+        sub.l   V_BUF(%a5),%d0
+        cmp.l   #100000,%d0
+        bcs.s   1f
+        moveq   #0,%d1
+1:      bra     w2_rooms
 20:     lea     stage_table(%pc),%a0            | stage 0's palette
         move.l  (%a0),%d0
         add.l   %a0,%d0
@@ -35,8 +43,8 @@ corridor:
         dbra    %d7,3b
         cmp.w   #4,V_STAGE(%a5)
         bcs.s   22f
-        lea     stage_table(%pc),%a1            | World 2: the corridor's screen ($B802: rocks above and
-        add.l   #w2_room_table-stage_table,%a1  | below, no doorways) as a room's, NES line 32 at the top
+        bsr.s   corr_rooms                      | World 2: the corridor's screen ($B802: rocks above and
+        move.l  %a0,%a1                         | below, no doorways) as a room's, NES line 32 at the top
         move.l  16*W2_CORR+4(%a1),%d0
         lea     0(%a1,%d0.l),%a3
         move.l  16*W2_CORR+8(%a1),%d0

@@ -112,6 +112,7 @@ walker:
         add.b   %d0,E_Y(%a2)
         cmp.b   #0xF8,E_Y(%a2)
         bcc     remove
+walker_live:                                    | (World 2's snakes come in here: w2enemy.s)
         bsr     hit_all         | $D9C8, $DA1F: an arrow hits it
         bne.s   2f
 1:      move.b  #0xF8,(%a0)                     | the arrow goes
