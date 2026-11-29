@@ -31,6 +31,8 @@ sample:
         add.b   PX(%a5),%d3
 | d0 = map number at screen (y d2.b, x d3.b) (keeps d2, d3)
 sample_at:
+        tst.w   V_W2(%a5)                       | (a sideways stage: $AAE1)
+        bne     w2_sample
         moveq   #0,%d0
         move.b  %d2,%d0
         add.w   V_CAM(%a5),%d0
@@ -539,9 +541,14 @@ d1f1:                                           | one pixel left
         cmp.b   #0x70,%d0
         bcc.s   1f
         cmp.b   #0x50,%d0
-        bcs.s   1f
+        bcs.s   2f
         btst    #HELD_D,V_HELD+1(%a5)
         beq.s   9f
+        bra.s   1f
+2:      tst.w   V_W2(%a5)                       | $D203: a sideways stage has a left edge: not past x 6
+        beq.s   1f
+        cmp.b   #6,PX(%a5)
+        bcs.s   9f
 1:      subq.b  #1,PX(%a5)
 d1d2:   move.w  V_DOOR(%a5),%d0                 | $D1D2: a step on the ground in a chamber or the score
         or.w    V_NEXT(%a5),%d0                 | corridor ($3A 1-15) sounds every 16 frames
@@ -557,6 +564,9 @@ d1d2:   move.w  V_DOOR(%a5),%d0                 | $D1D2: a step on the ground in
 | $D044: in the air, walls stop Pit; then move by the speed (every other frame below 8)
 d044:
         move.b  XS(%a5),%d0
+        tst.w   V_W2(%a5)                       | (the walls' own check is the upright stages', $943C; the
+        bne.s   5f                              | sideways ones have none: their $7F0F is an rts)
+        tst.b   %d0
         bpl.s   3f
         cmp.b   #0x50,S6(%a5)
         bcs.s   1f
@@ -697,7 +707,9 @@ camera:
         tst.b   V_INV+1(%a5)                    | (here: the hurt counter, $DD16)
         beq.s   1f
         subq.b  #1,V_INV+1(%a5)
-1:      tst.w   V_CAM(%a5)
+1:      tst.w   V_W2(%a5)
+        bne     w2_camera                       | (world2.s)
+        tst.w   V_CAM(%a5)
         beq.s   9f
         cmp.b   #0x80,PY(%a5)
         bcc.s   9f

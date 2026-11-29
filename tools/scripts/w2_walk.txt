@@ -1,0 +1,19 @@
+# 2-1 from its start: right along the wall and the ground, jumps, shots, a step back, ducking
+20 -
+90 RIGHT
+14 RIGHT+A
+40 RIGHT
+6 B
+30 RIGHT
+20 RIGHT+A
+10 RIGHT+B
+60 RIGHT
+30 LEFT
+8 LEFT+A
+40 LEFT
+20 DOWN
+10 UP
+6 UP+B
+120 RIGHT
+25 RIGHT+A
+100 RIGHT

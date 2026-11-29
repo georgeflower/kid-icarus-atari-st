@@ -23,6 +23,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from world1 import World1  # noqa: E402
+from world2 import World2  # noqa: E402
 import nesrun  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'atari_st', 'tools'))
 import lzpack  # noqa: E402
@@ -140,7 +141,8 @@ def planar16(pixels, opaque=None):
 FIXED_COLOURS = [0x0F, 0x30, 0x26, 0x07, 0x31, 0x02, 0x15, 0x12]   # ST 0-7 in every stage: Pit, status, snakes
 
 
-def block_gfx(w1, m, nes_pal, sub, pal):
+def block_gfx(w1, m, nes_pal, sub, pal, back=0):
+    """A metatile as 16 lines of 4 plane words; `back` is the ST colour of the NES's background colour."""
     tiles = w1.metatile(m)
     lines = []
     for ly in range(16):
@@ -148,9 +150,67 @@ def block_gfx(w1, m, nes_pal, sub, pal):
         for half in range(2):
             t = tiles[(ly >> 3) * 2 + half]
             tp = w1.tile_pixels(t)[ly & 7]
-            px += [pal.index(nes_pal[sub * 4 + c]) if c else 0 for c in tp]
+            px += [pal.index(nes_pal[sub * 4 + c]) if c else back for c in tp]
         lines.append(planar16(px)[1])
     return lines
+
+
+W2_COLPAD = 2                                   # columns after the stage's end (the scroller looks ahead)
+
+
+def world2_data(rom, L, base, report):
+    """World 2's three sideways stages (tools/world2.py): per stage a palette and a pack of
+    block -> metatile (64 bytes), the map of blocks (16 bytes a column: rows 0-14, one spare) and the
+    blocks (128 bytes each), unpacked into stage_buf."""
+    w2 = World2(rom)
+    L.append("w2_table:                       | per sideways stage: its palette (from here); columns, blocks")
+    for n in range(1, 4):
+        L.append("        .long   w2s%d_pal-w2_table" % n)
+        L.append("        .word   W2S%d_COLS, W2S%d_BLOCKS" % (n, n))
+    size = 0
+    for stage in range(3):
+        n = stage + 1
+        spal = w2.palette(stage)
+        pal = Palette()
+        pal.nes = list(base.nes)
+        pal.mapped = {}
+        pal.cap = 16
+        back = pal.index(spal[0])
+        rows, pals = w2.stage_map(stage)
+        cols = len(rows[0])
+        blocks, gfx, mts = {}, [], []
+        cmap = bytearray()
+        for x in range(cols + W2_COLPAD):
+            xx = min(x, cols - 1)
+            for y in range(15):
+                key = (rows[y][xx], pals[y][xx])
+                if key not in blocks:
+                    blocks[key] = len(gfx)
+                    gfx.append(block_gfx(w2, key[0], spal, key[1], pal, back))
+                    mts.append(key[0])
+                cmap.append(blocks[key])
+            cmap.append(0)
+        if len(gfx) > 64:
+            raise SystemExit("stage 2-%d: more than 64 different blocks: %d" % (n, len(gfx)))
+        raw = bytearray(mts) + bytes(64 - len(mts)) + cmap
+        for lines in gfx:
+            for planes in lines:
+                for q in planes:
+                    raw += bytes([q >> 8, q & 255])
+        packed = lzpack.pack(bytes(raw))
+        assert lzpack.unpack(packed) == bytes(raw)
+        size = max(size, len(raw))
+        st_pal = [st_colour(c) for c in pal.nes] + [0] * (16 - len(pal.nes))
+        L.append("W2S%d_COLS = %d" % (n, cols))
+        L.append("W2S%d_BLOCKS = %d" % (n, len(gfx)))
+        L.append("w2s%d_pal:" % n)
+        L.append("        .word " + ",".join("0x%03X" % c for c in st_pal))
+        add_pack(3 + n, "STAGE2%d.DAT" % n, packed)       # block -> metatile, map of blocks, blocks
+        L.append("        .even")
+        report.append("2-%d: %d columns, %d blocks, %d colours, near: %s" % (
+            n, cols, len(gfx), len(pal.nes),
+            " ".join("%02X->%02X" % kv for kv in sorted(pal.mapped.items())) or "none"))
+    return size
 
 
 def sprite8(w1, t, attr, p4, pal):
@@ -398,10 +458,7 @@ def title_screen(rom, L):
                                                                  " ".join("%02X" % c for c in sp.nes)))
     L.append("title_pal:                      | the title's ST colours")
     L.append("        .word " + ",".join("0x%03X" % st_colour(c) for c in (sp.nes + [0x0F] * 16)[:16]))
-    L.append("title_pack:                     | 60 rows of 32 tiles, then the tiles: packed (tools/lzpack.py)")
-    for i in range(0, len(packed), 32):
-        L.append("        .byte " + ",".join("%d" % b for b in packed[i:i + 32]))
-    L.append("title_pack_end:")
+    add_pack(7, "TITLE.DAT", packed)                    # 60 rows of 32 tiles, then the tiles
     L.append("        .even")
     return len(unpacked)
 
@@ -558,21 +615,17 @@ def fortress_data(rom, L, base):
     L.append("        .even")
     L.append("fort_pal:")
     L.append("        .word " + ",".join("0x%03X" % c for c in st_pal))
-    L.append("fort_rooms:                     | per room ($46): its pack's offset from here and end, 0: none")
-    for r in range(64):
-        if r in packs:
-            L.append("        .long   fort_room%02X-fort_rooms, fort_room%02X_end-fort_rooms" % (r, r))
+    # the fortress's pack: 65 entries of start and end (from the pack's start; 0: none) for the 64 rooms
+    # ($46) and the blocks, then those packs
+    tab, body = [], b""
+    for r in list(range(64)) + ["b"]:
+        pk = bpack if r == "b" else packs.get(r)
+        if pk is None:
+            tab += [0, 0]
         else:
-            L.append("        .long   0, 0")
-    L.append("fort_bpack:")
-    for i in range(0, len(bpack), 32):
-        L.append("        .byte " + ",".join("%d" % b for b in bpack[i:i + 32]))
-    L.append("fort_bpack_end:")
-    for r, pk in sorted(packs.items()):
-        L.append("fort_room%02X:" % r)
-        for i in range(0, len(pk), 32):
-            L.append("        .byte " + ",".join("%d" % b for b in pk[i:i + 32]))
-        L.append("fort_room%02X_end:" % r)
+            tab += [65 * 8 + len(body), 65 * 8 + len(body) + len(pk)]
+            body += pk
+    add_pack(3, "FORT1.DAT", b"".join(v.to_bytes(4, "big") for v in tab) + body)
     L.append("        .even")
     return len(braw) + 240 + 272
 
@@ -664,6 +717,44 @@ def entry_screen(rom, L):
     if len(tiles) > 255:
         raise SystemExit("entry screen: too many tiles")
     words(L, "entry_cursor", [lines], "the cursors: sprite tile $0A, palette 1, behind the background")
+
+
+PACKS = {}                              # number -> (file name, bytes): data the play build loads from the disk
+
+
+def add_pack(num, name, data):
+    """A pack: in a DISKDATA build the file DATA\\name on the disk, else bytes in the program (pack_tab).
+    Numbers: 0-2 World 1's stages, 3 its fortress, 4-6 World 2's stages, 7 the title."""
+    PACKS[num] = (name, bytes(data))
+
+
+def packs_out(L, datadir):
+    """pack_tab or pack_names, and the files."""
+    os.makedirs(datadir, exist_ok=True)
+    nums = sorted(PACKS)
+    assert nums == list(range(len(nums)))
+    L.append("PACK_MAX = %d                   | the largest pack" % max(len(d) for _, d in PACKS.values()))
+    L.append(".ifdef DISKDATA")
+    L.append("pack_names:                     | per pack 20 bytes: its file on the disk")
+    for n in nums:
+        path = "DATA\\\\" + PACKS[n][0]
+        assert len(path) - 1 < 20
+        L.append('        .ascii  "%s"' % path)
+        L.append("        .space  %d" % (20 - (len(path) - 1)))
+    L.append(".else")
+    L.append("pack_tab:                       | per pack: its start and end, from here")
+    for n in nums:
+        L.append("        .long   pack%d-pack_tab, pack%d_end-pack_tab" % (n, n))
+    for n in nums:
+        d = PACKS[n][1]
+        L.append("pack%d:                         | %s" % (n, PACKS[n][0]))
+        for i in range(0, len(d), 32):
+            L.append("        .byte " + ",".join("%d" % b for b in d[i:i + 32]))
+        L.append("pack%d_end:" % n)
+    L.append("        .even")
+    L.append(".endif")
+    for n in nums:
+        open(os.path.join(datadir, PACKS[n][0]), "wb").write(PACKS[n][1])
 
 
 def pack_tail(L, first, name, what):
@@ -996,14 +1087,14 @@ def main():
         stage_buf = max(stage_buf, len(raw))
         L.append("S%d_GFX = %d" % (n, gfx_at))
         L.append("S%d_COLL = %d" % (n, coll_at))
-        L.append("s%d_pack:                       | blocks, map of blocks, map numbers (LZ4: %d bytes from %d)" % (n, len(packed), len(raw)))
-        for i in range(0, len(packed), 32):
-            L.append("        .byte " + ",".join("%d" % b for b in packed[i:i + 32]))
-        L.append("s%d_pack_end:" % n)
+        add_pack(n - 1, "STAGE1%d.DAT" % n, packed)       # blocks, map of blocks, map numbers
         L.append("        .even")
         report.append("1-%d: %d rows, %d blocks, %d colours, near: %s" % (
             n, len(rows), len(gfx), len(pal.nes),
             " ".join("%02X->%02X" % kv for kv in sorted(pal.mapped.items())) or "none"))
+
+    W2L = []                                    # (far data, with the pause and entry screens')
+    stage_buf = max(stage_buf, world2_data(args.rom, W2L, base, report))
 
     # the chambers behind the doors $20-$27 ($8208 in bank 6 gives the pair of room screens, the second is
     # the room; the screen list is at $7BF6) in the chambers' colours ($7DA7, palette 31)
@@ -1142,8 +1233,6 @@ def main():
             k, ptr, len(gfx), len(pal.nes),
             " ".join("%02X->%02X" % kv for kv in sorted(pal.mapped.items())) or "none"))
 
-    L.append("stage_packs:                    | per stage: its packed data and end, from here")
-    L.append("        .long   " + ", ".join("s%d_pack-stage_packs, s%d_pack_end-stage_packs" % (n, n) for n in (1, 2, 3)))
     stage_buf = max(stage_buf, title_screen(args.rom, PL), fortress_data(args.rom, PL, base))
     sound_data(args.rom, PL)
     if entry_size > stage_buf:
@@ -1152,6 +1241,8 @@ def main():
     L.append("        .space  %d" % stage_buf)
     L.append("        .even")
     L += PL
+    L += W2L
+    packs_out(L, os.path.join(args.outdir, "..", "data"))
     # draw_sprite leaves plane 3 of a sprite out (only clears it under the mask): sprites must use ST colours 0-7
     for lab in ("pit_frames", "spr16_gfx", "spr8_gfx", "jumper_gfx", "flock_gfx", "arrow_gfx", "pot_gfx", "plat_gfx", "shop_gfx", "flame_gfx", "crystal_gfx", "pause_gfx"):
         i = L.index(lab + ":") + 1 if (lab + ":") in L else None

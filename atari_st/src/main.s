@@ -31,6 +31,11 @@ BUFSIZE         = BUFLINES*LINE         | 62720 = 245 * 256
 VIEW_TOP        = 32                    | first NES line the ST shows
 PF              = 16                    | byte offset of the playfield in a line (two 16-pixel groups)
 PIT_LINES       = 25
+| The sideways stages (world2.s): eight buffers of one picture each, 123 * 256 bytes apart, so that their
+| last 512 bytes (in the black bar under the picture) are the next one's first.
+W2BUFS          = 8
+W2STRIDE        = 123*256
+BUFTOTAL        = 7*W2STRIDE+200*LINE           | 252416: more than the four rings (4 * BUFSIZE = 250880)
 
 | variables (offsets from a5)
 V_VBL           = 0                     | .w  VBL counter (the VBL handler adds one)
@@ -62,7 +67,6 @@ V_WIN           = 70                    | .l  window of the buffer being drawn
 V_AIM           = 74                    | .w  up means aiming (fire was held when up was pushed)
 V_UPPREV        = 76                    | .w  up held last frame
 V_MENUPREV      = 78                    | .w  Esc or Tab held last frame
-V_HUDA          = 82                    | 4 .l: where the status is drawn, per buffer (0 none)
 V_OLDVEC        = 98                    | .l VBL, .l ACIA
 V_OLDBASE       = 106                   | .l  screen address before
 V_OLDRES        = 110                   | .w  resolution and sync before
@@ -256,7 +260,33 @@ V_QH            = 1782                  | .b x25: per band of 8 lines the first 
 V_Q             = 1808                  | SLOTS x 16: picture.l, x.w, line.w, lines.w, slot.b, the next + 1 .b
 V_ORD           = 2448                  | per save area: .w bytes used, SLOTS x .l: the slots in the order drawn
 ORDSIZE         = 2+4*SLOTS
-V_SIZE          = 2448+2*ORDSIZE
+V_HUDA          = 2448+2*ORDSIZE        | 8 .l: where the status is drawn, per buffer (0 none)
+V_W2            = V_HUDA+32             | .w  a sideways stage (world2.s)
+V_CX            = V_W2+2                | .w  its camera: the world x at the NES picture's left ($1B:$FE - $100)
+V_CXMAX         = V_W2+4                | .w  where the camera stops: the last screen
+V_DX            = V_W2+6                | .w  the world x the ST shows (even)
+V_XOFF          = V_W2+8                | .w  V_CX - V_DX: added to every sprite's x
+V_CLIPT         = V_W2+10               | .w  sprites are cut to the picture's lines: its first (0; 4 sideways)
+V_CLIPB         = V_W2+12               | .w  and the line after its last (200; 196)
+V_WCOLS         = V_W2+14               | .w  columns of blocks in the stage
+V_WMAP          = V_W2+16               | .l  the map of blocks, 16 bytes a column
+V_WBLK          = V_W2+20               | .l  the blocks' pictures
+V_WMT           = V_W2+24               | .l  block -> metatile (the map numbers)
+V_WCOL          = V_W2+28               | 8 .w: per buffer, the column of blocks at its left edge
+V_WROW          = V_W2+44               | 8 .w: rows done of the step a buffer is making
+V_WDIFF         = V_W2+60               | 12 x 64: per row shown, a bit a column: its block is not the next's
+V_WHUD          = V_WDIFF+12*64         | 8 .l: the status each buffer shows (hearts, health)
+V_PACKN         = V_WHUD+32             | .w  the pack in the pack buffer, -1: none (disk.s)
+V_DERR          = V_WHUD+34             | .w  a pack's number + 1: its file was not found
+V_PACKB         = V_WHUD+36             | .l  the pack buffer; .l the end of the pack in it
+V_PACKE         = V_WHUD+40
+V_FPACK         = V_WHUD+44             | .l  the fortress's pack: its rooms' table first
+V_SIZE          = V_WHUD+48
+.ifdef DISKDATA
+PACKSIZE        = (PACK_MAX+255) & -256         | the pack buffer: the largest file
+.else
+PACKSIZE        = 0
+.endif
 SAVESIZE        = 2*SLOTS*SLOT                  | two areas: only two buffers have sprites at a time
 .ifdef TEST
 TESTSIZE        = TEST_FRAMES*96                | as REC in test.s
@@ -308,7 +338,9 @@ vars:           .space  V_SIZE
 pit_scratch:    .space  PIT_LINES*10            | Pit in a hurt palette (pit_recol)
 basepage:       .long   0
 old_ssp:        .long   0
+.ifndef STACKRES
 STACKRES        = 2048                          | kept free under the top of memory: the stack is there
+.endif
 
         .text
         .globl  game_start
@@ -334,9 +366,12 @@ start:
         add.l   #255,%d0
         and.l   #0xFFFFFF00,%d0
         move.l  %d0,V_BUF(%a5)
-        add.l   #4*BUFSIZE,%d0
+        add.l   #BUFTOTAL,%d0
         move.l  %d0,V_SAVEP(%a5)
         add.l   #SAVESIZE,%d0
+        move.l  %d0,V_PACKB(%a5)
+        add.l   #PACKSIZE,%d0
+        move.w  #-1,V_PACKN(%a5)
         move.l  %d0,V_TESTP(%a5)
         add.l   #TESTSIZE,%d0
         add.l   #STACKRES,%d0
@@ -398,6 +433,7 @@ start:
         bsr     wait_vbl
         clr.b   0xffff8260.w                    | low resolution
         bclr    #1,0xffff820a.w                 | 60 Hz
+        move.w  #200,V_CLIPB(%a5)
         bsr     game_new                        | a new game
 .ifdef START_STAGE
         move.w  #START_STAGE,V_STAGE(%a5)       | make START_STAGE=N: begin in 1-(N+1)
@@ -575,12 +611,15 @@ frame:
         bsr     doors
         bsr     camera
         bsr     arrows
+        tst.w   V_W2(%a5)                       | (the sideways stages' enemies: not yet)
+        bne.s   60f
 .ifndef PROF2
         bsr     flock                           | $91F4
         bsr     walkers
         bsr     group2                          | $862A
 .endif
         bsr     shot                            | $9175
+60:
         bsr     weapons_frame                   | $E195, $C453: the sacred treasures' list and switch
         tst.w   V_DOOR(%a5)                     | a chamber door: the room, then back here
         beq.s   6f
@@ -597,13 +636,14 @@ frame:
 6:      tst.w   V_NEXT(%a5)                     | through the exit door: the score corridor, then the next
         beq.s   2f                              | stage (after 1-3, 1-1 again)
 stage_done:
+        bsr     w2_off                          | (the corridor is drawn as the upright stages are)
 .ifndef TEST
         bsr     corridor
 .endif
         bsr     rec_take                        | $EAC1: the record of the stage's end
-        move.w  V_STAGE(%a5),%d0                | 1-3 leads into the fortress, 1-4
-        addq.w  #1,%d0
-        cmp.w   #4,%d0
+        move.w  V_STAGE(%a5),%d0                | 1-3 leads into the fortress, 1-4; that into 2-1 (stages
+        addq.w  #1,%d0                          | 4-6); after 2-3, 1-1 again (the rest is not there yet)
+        cmp.w   #7,%d0
         bcs.s   3f
         moveq   #0,%d0
 3:      move.w  %d0,V_STAGE(%a5)
@@ -639,6 +679,10 @@ frame_end:
         bsr     prof_mark
 .endif
         bsr     show                            | scroll, Pit, status; the new screen address
+        tst.w   V_W2(%a5)                       | (a sideways stage: the buffers not shown go on)
+        beq.s   61f
+        bsr     w2_work
+61:
 .ifdef PROF4
         moveq   #4,%d1
         bsr     prof_mark
@@ -709,6 +753,28 @@ leave:
         bsr     test_write
 .endif
 leave_super:
+        move.w  V_DERR(%a5),%d0                 | a pack's file was not there: say which
+        beq.s   1f
+        pea     nofile_text(%pc)
+        move.w  #9,-(%sp)                       | Cconws
+        trap    #1
+        addq.l  #6,%sp
+.ifdef DISKDATA
+        move.w  V_DERR(%a5),%d0
+        subq.w  #1,%d0
+        mulu    #20,%d0
+        far     stage_table,%a0
+        add.l   #pack_names-stage_table,%a0
+        add.l   %d0,%a0
+        move.l  %a0,-(%sp)
+        move.w  #9,-(%sp)
+        trap    #1
+        addq.l  #6,%sp
+.endif
+        move.w  #7,-(%sp)                       | Crawcin
+        trap    #1
+        addq.l  #2,%sp
+1:
         move.l  old_ssp(%pc),-(%sp)
         move.w  #0x20,-(%sp)
         trap    #1
@@ -779,8 +845,10 @@ ikbd_game:
         .byte   0x12,0x14
 ikbd_desk:
         .byte   0x08,0
+nofile_text:
+        .asciz  "Not found: "
 nomem_text:
-        .asciz  "Not enough memory (needs about 260 KB free).\r\n"
+        .asciz  "Not enough memory (needs about 380 KB free).\r\n"
         .even
 
 wait_vbl:
@@ -987,6 +1055,7 @@ game_clear:
 
 | ---- the stage ----------------------------------------------------------------------------------
 new_stage:
+        bsr     w2_off
         clr.l   V_BOFF(%a5)
         clr.l   V_BOFF+4(%a5)
         clr.w   V_PRIS(%a5)
@@ -996,14 +1065,9 @@ new_stage:
         move.l  %a0,V_ETAB(%a5)
         cmp.w   #3,V_STAGE(%a5)
         beq     fort_start
-        far     stage_table,%a0            | the stage's blocks and maps unpacked into stage_buf
-        add.l   #stage_packs-stage_table,%a0
-        move.w  V_STAGE(%a5),%d0
-        lsl.w   #3,%d0
-        move.l  4(%a0,%d0.w),%d1
-        lea     0(%a0,%d1.l),%a2
-        move.l  0(%a0,%d0.w),%d1
-        lea     0(%a0,%d1.l),%a0
+        bhi     w2_start                        | (world2.s)
+        move.w  V_STAGE(%a5),%d0                | the stage's blocks and maps unpacked into stage_buf
+        bsr     pack_get_far
         far     stage_table,%a1
         add.l   #stage_buf-stage_table,%a1
         bsr     lz_unpack
@@ -1115,6 +1179,8 @@ stage_objects:
         rts
 | the stage's four buffers drawn at the camera, the status and the sprites
 stage_view:
+        tst.w   V_W2(%a5)
+        bne     w2_view
         move.l  V_BUF(%a5),%a0                  | clear the buffers (margins too)
         move.w  #4*BUFSIZE/16-1,%d0
         moveq   #0,%d1
@@ -1153,7 +1219,14 @@ stage_view:
 
 | a0 = start of the window showing world line d0 (even) in buffer d1
 window:
-        lea     V_BOFF(%a5),%a0
+        tst.w   V_W2(%a5)                       | (a sideways stage: eight buffers of one picture)
+        beq.s   0f
+        move.l  V_BUF(%a5),%a0
+        move.w  %d1,%d2
+        mulu    #W2STRIDE,%d2
+        add.l   %d2,%a0
+        rts
+0:      lea     V_BOFF(%a5),%a0
         move.w  %d1,%d2
         add.w   %d2,%d2
         add.w   0(%a0,%d2.w),%d0
@@ -1271,6 +1344,8 @@ tidy_old:
 show:
         cmp.w   #3,V_STAGE(%a5)
         beq     fort_show                       | the fortress: two buffers in turn (fortress.s)
+        tst.w   V_W2(%a5)
+        bne     w2_show                         | the sideways stages (world2.s)
         move.w  V_CAM(%a5),%d0
         add.w   #VIEW_TOP,%d0
         and.w   #0xFFFE,%d0
@@ -1307,6 +1382,7 @@ show:
         move.l  (%sp)+,%a0
         bsr     set_base
         bra     draw_sprites
+show_same:
 5:      move.w  V_HEARTS(%a5),%d0               | same buffer: hearts or health changed: the status again
         cmp.w   V_HUDVAL(%a5),%d0               | (in the margin: no sprite there)
         bne.s   7f
@@ -1589,7 +1665,7 @@ draw_sprites:
         bcs.s   0f
         cmp.w   #0x60,V_FKIND(%a5)
         bcc.s   0f
-        bsr     draw_swords
+        bsr     draw_swords_far
 0:      cmp.w   #3,V_STAGE(%a5)                 | (the boss's room: all of it behind him)
         bne.s   0f
         cmp.w   #0xF0,V_FKIND(%a5)
@@ -1639,7 +1715,7 @@ draw_sprites:
         bsr     draw_shot                       | slot 37
         cmp.w   #3,V_STAGE(%a5)
         bne.s   5f
-        bsr     draw_fmore                      | the fortress: the map, the hammer
+        bsr     draw_fmore_far                  | the fortress: the map, the hammer
         cmp.w   #0x16,V_FLAY(%a5)
         beq     draw_shop_far                   | its shop: the keeper and the items (slots 4-7)
         bra     draw_fort                       | its enemies: slots 26-33
@@ -1840,16 +1916,19 @@ ds_now: moveq   #0x7F,%d2                       | the save slot of buffer V_K: i
         lea     0(%a2,%d2.w),%a3
         add.w   V_SLOFF(%a5),%a3
         clr.w   (%a3)
-        tst.w   %d3                             | clip to lines 0-199
-        bpl.s   1f
-        add.w   %d3,%d6
-        neg.w   %d3
-        mulu    #10,%d3
-        add.w   %d3,%a0
-        moveq   #0,%d3
+        add.w   V_XOFF(%a5),%d0                 | (a sideways stage: the picture is up to a pixel behind
+        cmp.w   #256,%d0                        | the camera)
+        bcc     9f
+        move.w  V_CLIPT(%a5),%d1                | clip to the picture's lines (0-199; 4-195 sideways)
+        sub.w   %d3,%d1
+        ble.s   1f
+        sub.w   %d1,%d6
+        add.w   %d1,%d3
+        mulu    #10,%d1
+        add.w   %d1,%a0
 1:      move.w  %d3,%d1
         add.w   %d6,%d1
-        sub.w   #200,%d1
+        sub.w   V_CLIPB(%a5),%d1
         ble.s   2f
         sub.w   %d1,%d6
 2:      tst.w   %d6
@@ -2180,13 +2259,27 @@ stage_sound:
 .endif
 draw_boss_far:                                  | (stubs in the middle of the code: the first code does not
         bra     draw_boss                       | reach the last with a 16-bit branch)
+draw_fmore_far:
+        bra     draw_fmore
+draw_swords_far:
+        bra     draw_swords
 draw_shop_far:
         bra     draw_shop
 nes_row_far:                                    | (and the other way, for the last code)
         bra     nes_row
+stage_done_far:
+        bra     stage_done
+frame_end_far:
+        bra     frame_end
 draw_sprite_far:
         bra     draw_sprite
+leave_far:
+        bra     leave
+pack_get_far:
+        bra     pack_get
         .include "lz.s"                         | (in the middle: called from both ends of the code)
+        .include "disk.s"                       | (the packs: files on the disk, or in the program)
+        .include "world2.s"                     | (in the middle too: it calls both ways)
 .ifdef TEST
         .include "test.s"
 .endif

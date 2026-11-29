@@ -53,6 +53,9 @@ def run_nes(rom, steps, frames, start=None, state=None):
         if n1.ram[0xA0] == 3:                   # the fortress (1-4): its room, no camera
             STAGE, ROOM = 3, n1.ram[0x46]
             BOSS = n1.wram[0x112F + (ROOM & 0x3F)] >= 0xF0
+        elif n1.ram[0xA0] == 4:                 # World 2 (stages 4-6 on the ST): its camera goes sideways
+            STAGE = 4 + n1.ram[0x130]
+            W2CAM.append(cam_x(n1))
         else:
             n0 = nes_state(rom, os.path.join(ROOT, "build", "w1_%d.pkl" % (STAGE + 1)))
             CAM_SHIFT = (n0.ram[0x1A] * 240 + n0.ram[0xFD]) - (n1.ram[0x1A] * 240 + n1.ram[0xFD])
@@ -62,6 +65,16 @@ def run_nes(rom, steps, frames, start=None, state=None):
         nes.ram[0x723], nes.ram[0x720] = start
     for a, v in POKES:
         nes.ram[a] = v
+    if STAGE >= 4:                              # World 2's enemies are not on the ST yet: its frame's
+        def no_enemies(m):                      # enemy routines left out ($9B17-$9B20), the slots empty
+            m.cpu.pc = 0x9B23
+        hooks_extra = {0x9B17: no_enemies}
+        for a in list(range(0x740, 0x7F8)):
+            nes.ram[a] = 0
+        for a in range(0x740, 0x7F8, 4):
+            nes.ram[a] = 0xF8
+    else:
+        hooks_extra = {}
     if STAGE == 3 and NO_ENEMIES:               # the fortress's enemies left out on both
         for a in list(range(0x7C0, 0x7E0)) + list(range(0x7A0, 0x7C0)) + list(range(0x760, 0x7A0)):
             nes.ram[a] = 0
@@ -88,7 +101,8 @@ def run_nes(rom, steps, frames, start=None, state=None):
         for k in range(6):
             if m.ram[0x380 + k]:
                 req[k] = m.ram[0x380 + k]
-    nes.hooks = {0xC85E: sound_hook}
+    nes.hooks = dict(hooks_extra)
+    nes.hooks[0xC85E] = sound_hook
     for n, b in steps:
         nes.pad = nesrun.parse_buttons(b)
         for _ in range(n):
@@ -99,6 +113,8 @@ def run_nes(rom, steps, frames, start=None, state=None):
             last_fc = nes.ram[0x14]
             PADS.append(b)                      # the pad of each frame the NES finished (the fortress's input)
             fd = nes.ram[0xFD] + nes.ram[0x1A] * 240     # $FD counts 239-0 in each screen, $1A the screens
+            if STAGE >= 4:
+                fd = cam_x(nes)
             if cam0 is None:
                 cam0 = fd
             arr = tuple(nes.ram[0x738 + i] for i in range(8))
@@ -121,7 +137,13 @@ def run_nes(rom, steps, frames, start=None, state=None):
     return fc0, out[:frames]
 
 
+def cam_x(m):
+    """World 2's camera: the world x at the picture's left edge ($1B:$FE starts at $0101)."""
+    return ((m.ram[0x1B] << 8) | m.ram[0xFE]) - 0x100
+
+
 CAM_SHIFT = None
+W2CAM = []                                      # World 2: the camera of the state the test starts from
 ROOM = None
 BOSS = False                                    # the fortress's room is the boss's
 PADS = []
@@ -143,9 +165,11 @@ def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
         L = ["TEST_PX0 = %d" % start[0], "TEST_PY0 = %d" % start[1]] + L
     if CAM_SHIFT is not None:
         L = ["TEST_CAM = S%d_CAM0 - %d" % (STAGE + 1, CAM_SHIFT)] + L
+    if W2CAM:
+        L = ["TEST_CX = %d" % W2CAM[0]] + L
     if ROOM is not None:
         L = ["TEST_ROOM = %d" % ROOM] + L
-    if STAGE == 3 and steps:                    # the fortress reads the pad before its logic (bank 5's NMI):
+    if STAGE >= 3 and steps:                    # the fortress reads the pad before its logic (bank 5's NMI):
         steps = [(1, b) for b in PADS[:frames]]     # each frame the NES finished takes that frame's input,
                                                     # lag frames none (the state's first frame is one)
     for n, b in steps:
@@ -227,6 +251,8 @@ def main():
         # camera: NES FD/$1A count down as the ST's world line does
         dn = (cam_nes0 - nfd) if nfd <= cam_nes0 else None
         ds = cam_st0 - scam
+        if STAGE >= 4:                          # (World 2: the camera's x itself)
+            dn, ds = -nfd, -scam
         def arrows(arr):     # (y, x) of each arrow (flame, crystal) in flight
             return [(arr[k], arr[k + 3]) if arr[k + 1] & 0x80 else None for k in range(0, len(arr), 4)]
         def enemies(en):     # (y, flags, x) of the walkers in use

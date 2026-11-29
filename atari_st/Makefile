@@ -27,10 +27,14 @@ PRG := $(OBJ_DIR)/ICARUS.PRG
 LISTING := $(OBJ_DIR)/icarus.lst
 SOURCES := $(wildcard $(SRC_DIR)/*.s)
 DISK := $(BUILD_DIR)/ICARUS.ST
-# Other files for the disk (make DISK_FILES="..."). The program and README or CONTROLS files go in the
-# disk's root, everything else into its folder DATA (tools/make_disk.py). The game needs none: all it
-# uses is inside the program.
-DISK_FILES ?=
+# The stages', the fortress's and the title's packed data are files in the disk's folder DATA
+# (tools/make_w1.py writes them into build/data, the program reads them: src/disk.s). The program and
+# README or CONTROLS files go in the disk's root, everything else into DATA (tools/make_disk.py).
+# `make EMBED=1` keeps the data inside the program instead (it then needs about 25 KB more memory).
+DATA_DIR := $(BUILD_DIR)/data
+PACK_FILES := STAGE11.DAT STAGE12.DAT STAGE13.DAT FORT1.DAT STAGE21.DAT STAGE22.DAT STAGE23.DAT TITLE.DAT
+DISK_FILES ?= $(if $(EMBED),,$(addprefix $(DATA_DIR)/,$(PACK_FILES)))
+PLAYFLAGS := $(if $(EMBED),,--defsym DISKDATA=1)
 
 .PHONY: all disk clean check test
 all: $(DISK)
@@ -45,7 +49,7 @@ $(GENERATED): ../tools/make_w1.py ../tools/world1.py ../tools/fortress.py tools/
 
 $(OBJ): $(SOURCES) $(GENERATED)
 	@mkdir -p $(OBJ_DIR)
-	$(AS) $(ASFLAGS) -al=$(LISTING) -o $@ $(SRC_DIR)/main.s
+	$(AS) $(ASFLAGS) $(PLAYFLAGS) -al=$(LISTING) -o $@ $(SRC_DIR)/main.s
 
 $(ELF): $(OBJ) link.ld
 	$(LD) $(LDFLAGS) -o $@ $(OBJ)
@@ -56,6 +60,8 @@ $(BIN): $(ELF)
 
 $(PRG): $(BIN) $(TOOLS_DIR)/make_prg.py
 	$(PYTHON) $(TOOLS_DIR)/make_prg.py $< $@
+
+$(addprefix $(DATA_DIR)/,$(PACK_FILES)): $(GENERATED)
 
 $(DISK): $(PRG) $(DISK_FILES) $(TOOLS_DIR)/make_disk.py
 	$(PYTHON) $(TOOLS_DIR)/make_disk.py $@ $(PRG) $(DISK_FILES)

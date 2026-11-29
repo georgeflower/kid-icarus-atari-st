@@ -34,6 +34,9 @@ BANK = 0x4000
 
 
 class World1:
+    # where the tables are (World 2 has the same ones in bank 2 itself: tools/world2.py)
+    SCREENS, CHUNKS, METATILES, PAL_END, PAL = 0x7BF0, 0x7C7C, 0x799C, 0x7DA4, 0x7DA7
+
     def __init__(self, rom_path):
         self.prg = romrev.tables(rom_path)      # (laid out as Rev 1's, whichever known dump it is)
         b6 = self.prg[6 * BANK:7 * BANK]
@@ -49,7 +52,7 @@ class World1:
         return self.b(a) | self.b(a + 1) << 8
 
     def screens(self, stage):
-        p = self.w(0x7BF0 + 2 * stage)
+        p = self.w(self.SCREENS + 2 * stage)
         out = []
         while self.b(p + 1) != 0xFF:
             out.append(self.w(p))
@@ -57,8 +60,8 @@ class World1:
         return out
 
     def palette(self, stage):
-        y = self.b(0x7DA4 + stage)
-        return [self.b(0x7DA7 + y - 31 + i) for i in range(32)]
+        y = self.b(self.PAL_END + stage)
+        return [self.b(self.PAL + y - 31 + i) for i in range(32)]
 
     def doors(self, stage):
         """(screen, position, door) of the stage's doors, from the table at $F001."""
@@ -80,7 +83,7 @@ class World1:
         while self.b(ptr + i) != 0xFD:
             pos, chunk, pal = self.b(ptr + i), self.b(ptr + i + 1), self.b(ptr + i + 2)
             i += 3
-            q = self.w(0x7C7C + 2 * chunk)
+            q = self.w(self.CHUNKS + 2 * chunk)
             row = 0
             while True:
                 if (pos & 0xF0) + row * 16 >= 0xF0 or self.b(q) == 0xFF:
@@ -124,7 +127,7 @@ class World1:
                 attr[idx] = v
 
     def metatile(self, m):
-        return [self.b(0x799C + 4 * m + k) for k in range(4)]
+        return [self.b(self.METATILES + 4 * m + k) for k in range(4)]
 
     def stage_map(self, stage):
         """The whole stage, top screen first: rows of 16 metatiles, and a parallel array of palettes."""

@@ -128,6 +128,8 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   the time when they fit one word. Next there: save and put back only 8 bytes a line under those.
 - Done: `make` makes the disk image and only that (the rest stays in `build/obj`); files other than the
   program and README or CONTROLS texts go into a folder DATA on the disk (the game has no such files).
+- Memory: the stages', the fortress's and the title's packed data are files in the disk's folder DATA,
+  read when a stage begins (32 KB out of the program, a 9 KB buffer in): about 380 KB in all again.
 - World 1 is complete. Not in it yet: the stage item that turns enemies into hammers (bank 2 `$8498`).
   Next: `$27` (not in World 1), World 2 (sideways scrolling).
 - Speed: the stages could put sprites back from a clean copy too when the camera stands still (needs a
@@ -137,9 +139,20 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - The view moves in two-line steps while the NES camera moves one line a frame; if that shows, eight buffers
   do not fit in 512 KB, so the fix would be sync scrolling (to try later).
 
-## 3. Later
+## 3. World 2
 
-- World 2 (sideways scrolling), World 3, the fortresses, the sky world and the final shooter stage.
+- Done: the three stages from the ROM, shown and scrolled sideways in 2-pixel steps (eight buffers, each
+  2 pixels on from the last, moved on a block column at a time in the background), Pit's movement and the
+  camera matching the NES frame by frame (`w2_walk.txt`), the exit door. After the fortress the game goes
+  on to 2-1, after 2-3 back to 1-1.
+- Next: the chamber doors and World 2's rooms (and `$27`, the hot spring), the score corridor in World
+  2's look, the music, the stage number on the pause screen, passwords; then the enemies and the item.
+- The picture moves every second frame while scrolling (2 pixels at 30 a second). If that shows on the
+  real machine: 16 buffers of 1 pixel do not fit; sync scrolling would be the way.
+
+## 4. Later
+
+- World 3, the fortresses, the sky world and the final shooter stage.
 - The endings.
 - Sound for the other worlds: their songs are in the engine already (`$0385` = `$02`, `$04`, `$08`,
   `$10`); the sky world's arrow sound and whatever else their code asks for.

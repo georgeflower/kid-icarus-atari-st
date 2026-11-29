@@ -650,7 +650,7 @@ draw_fmore:
         moveq   #0,%d3
         move.b  V_ARR(%a5),%d3
         addq.w  #1,%d3
-        bsr     nes_row
+        bsr     nes_row_far
         moveq   #0,%d0
         move.b  V_ARR+3(%a5),%d0
         move.l  V_FPIC(%a5),%a0
@@ -671,7 +671,7 @@ draw_fmore:
         lea     160(%a0),%a0
 4:      and.w   #0xFF,%d0
         moveq   #2,%d1
-        bra     draw_sprite
+        bra     draw_sprite_far
 9:      rts
 
 | picture d0 of V_FPIC (16 x 16) from x d2.b, as an object at line d3.b (its top 7 lines higher), slot d1
@@ -681,11 +681,11 @@ f_pic16:
         add.l   %d0,%a0
         and.w   #0xFF,%d3
         subq.w  #7,%d3
-        bsr     nes_row
+        bsr     nes_row_far
         moveq   #0,%d0
         move.b  %d2,%d0
         moveq   #16,%d6
-        bra     draw_sprite
+        bra     draw_sprite_far
 
 | ---- the status row ($8FF6, $90CA) ------------------------------------------------------------------
 | Name table 2's row 26: the hammers from column 3 (only with the hammer in hand), the centurions from

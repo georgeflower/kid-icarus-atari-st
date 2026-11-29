@@ -164,7 +164,10 @@ test_log:
         move.w  V_PX(%a5),(%a0)+
         move.w  V_PY(%a5),(%a0)+
         move.w  V_CAM(%a5),(%a0)+
-        move.w  V_VBL(%a5),(%a0)+               | frames that took too long
+        tst.w   V_W2(%a5)                       | (a sideways stage: its camera)
+        beq.s   0f
+        move.w  V_CX(%a5),-2(%a0)
+0:      move.w  V_VBL(%a5),(%a0)+               | frames that took too long
         move.l  V_ARR(%a5),(%a0)+               | the arrows: y, flags, range, x
         move.l  V_ARR+4(%a5),(%a0)+
         lea     V_EN(%a5),%a1                   | the walkers: y, flags, target, x

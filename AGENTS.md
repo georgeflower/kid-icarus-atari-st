@@ -506,7 +506,8 @@ damage, a table), read it from the disassembly rather than guessing.
   `$80`), if its arrow (slots `$40`, `$44`, `$48`) is not flying; the third's never hits (`$D9C8` does not
   test `$48`). On the ST in `fortboss.s` (pictures: the boss as three 16-wide columns of 24 lines, drawn
   before Pit); `make START_STAGE=3 START_ROOM=0x37 BOSSHP=1` is a check build with three centurions.
-  After the fortress the ST goes back to 1-1 (World 2 is not there yet).
+  After the fortress the ST goes on to 2-1 (stage numbers on the ST: 0-2 World 1, 3 its fortress, 4-6
+  World 2; after 2-3 back to 1-1).
 - **The fortress's status row** (`$8FF6`, name table 2 row 26, not while text runs): the hammers from
   column 3 (blank unless the hammer is in hand), the centurions from column 6, the boss's health from column
   27, each with its leading zeros blank; sprites: the arrow or the hammer at (24, 195) (`$90CA`), a
@@ -597,6 +598,32 @@ damage, a table), read it from the disassembly rather than guessing.
   password. `$0382` (haggling, `$8CA5`) is no sound. Not done: the stage's item that turns enemies into
   hammers (bank 2 `$8498`, `hammer_timer` `$3E`: the object is not in the port at all) and its sounds
   (`$84B0`, `$DAE1`, `$DF83`).
+- **World 2 (areas 4: stages 2-1 to 2-3)**: its code is the second half of bank 2 with its own row of 22
+  JMPs (from `$99FA`; World 1's row is at `$8000`); `world_kind` (`$012F`) is 1 there (3 in the sky world).
+  Its tables are in bank 2's ROM, not in WRAM (decoded in `tools/world2.py`): the screens of a stage at
+  `$BB04` + 2 * stage (27, 30, 30 screens, left to right), chunks `$BBE2`, metatiles `$B930` + 4 * m, the
+  palette's 32 bytes ending at `$BE36` + byte[`$BE33` + stage]; screens and chunks have World 1's format.
+  The CHR: bank 0 `$8000-$9FFF` with bank 1 `$8800-$8BFF` at `$0C00` and `$8C00-$8FFF` at `$1C00`. The
+  game keeps two screens of metatiles (`$0500`/`$05F0`) and builds the next when the camera crosses a
+  screen (`$ABB4`, at the frame's end: the NES lags a frame or two there).
+  **Camera** (`$AB3E`): its x is (`$1B`:`$FE`) - `$100`, 1 at the start (`$AE00`). While Pit's x is `$80`
+  or more and the stage's end is not reached (`$5C` bit 6, set when the screen list ends: the camera stops
+  at (screens - 1) * 256), Pit goes back a pixel and the camera on one; it never goes left. Pit starts at
+  (y `$BA`, x `$34`) (`$9B24`) and cannot go left of x 6 (`$D203`/`$CE54`, `world_kind` odd). A sample
+  (`$AAE1`) is the block at ((camera + x) / 16, y / 16) of the two screens. There is no push out of walls
+  in the air (the row's entry 5, `$7F0F`, is `rts`). World 2 reads the pad in the frame it uses it (as the
+  fortress does).
+  **Doors**: the exit (`$29`) is in the stage data, on the last screen; the chamber doors come from the
+  table at `$F037` (the second of three tables after `$F001`: stage, screen, position, door; bank 2
+  `$99F6` points at it): 2-1 has nine. The rooms are the second screens of the pairs at `$BB0A`
+  (`$B760` for `$20`-`$22`, `$B7A5` for `$23`-`$26`, `$B7DB` for `$27`; the corridor is `$B802`), in
+  2-1's colours (`$BE36`). The frame's objects: `$9B07` (enemies `$A597`, `$9F30`, `$A327`; `$AA07` is
+  the stage's item, placed from `$BC2A`: count, then stage, screen, position, kind).
+  Map numbers: `$30-$32` lava in 2-1 and 2-3 (harm), `$48-$4C` ice in 2-2, `$6F` jars.
+  **On the ST** (`world2.s`): Pit, the camera, the stage's picture and the way to the exit; `w2_walk.txt`
+  from `build/w2_1.pkl` (`nesrun.py --input tools/scripts/to_2_1.txt --save build/w2_1.pkl`) matches the
+  NES until Pit reaches the first chamber door. Not done: the chamber doors, the enemies, the item, the
+  music, the pause screen's stage number, passwords of World 2.
 - Worlds 1 and 3 scroll up; World 2 scrolls sideways; fortresses are flip-screen mazes; the sky world
   ends in a sideways shooter. In the vertical stages the screen wraps left to right.
 
@@ -616,6 +643,31 @@ damage, a table), read it from the disassembly rather than guessing.
   camera moves one), and a scroll step draws only the two new lines into each buffer. The buffers take
   256,000 bytes above the program. Pit and the status are drawn into the buffer about to be shown; what they
   covered in the buffer shown before is put back after the next VBL. Details in `atari_st/src/main.s`.
+- **Sideways scrolling (World 2)**: the screen address cannot move by less than 16 pixels, so the stage is
+  kept in eight buffers, each the picture 2 pixels further on than the one before; the camera's low four
+  bits pick the buffer, so the view moves in 2-pixel steps (30 a second at Pit's speed; the NES moves a
+  pixel a frame). A buffer is a window of 200 lines, `W2STRIDE` (123 * 256 bytes) after the one before:
+  4 black lines, the 192 lines of block rows 2-13 (NES lines 32-223), 4 black lines; neighbouring windows
+  share 512 bytes of their black bars, and all eight fit the memory the four vertical buffers have
+  (`BUFTOTAL`). Every 16 pixels each buffer has to move on a block column; that is done ahead, a little a
+  frame (`w2_work`, `W2WORK` = 24 units: 1 a row, 1 a copied word, 4 a drawn word), the buffer needed
+  soonest first and never the one just shown (it still holds the sprites): per row a mask of the words
+  that change (`V_WDIFF`: a bit a column whose block is not its right neighbour's; only one block in
+  seven or so differs), those words copied from the next word, the last one drawn from its blocks with
+  the buffer's shift. `w2_ready` finishes a buffer at once if it is needed before it is done. Sprites
+  get `V_XOFF` (the camera minus the shown x: 0 or 1) and are cut to lines `V_CLIPT`-`V_CLIPB`; the status
+  is kept in every buffer's margin (`V_WHUD`). The walk test loses no frame.
+- **The stages' data on the disk** (`disk.s`): the play build (`--defsym DISKDATA=1`, what `make` makes)
+  reads each stage's pack, the fortress's and the title's from files in the disk's folder DATA
+  (`STAGE11.DAT` ... `FORT1.DAT`, `TITLE.DAT`: `add_pack` in `make_w1.py` writes them to `build/data`)
+  into a pack buffer of the largest file's size, when the pack asked for is not the one there (`pack_get`:
+  0-2 World 1's stages, 3 its fortress, 4-6 World 2's, 7 the title). GEMDOS reads with the system's VBL
+  routine back and the sound chip's levels down; the keyboard stays ours. A file missing ends the game
+  with its name. The fortress's pack begins with 65 entries of start and end (the rooms', the blocks').
+  The test and check builds keep the packs in the program (`pack_tab`); `make EMBED=1` does so for a play
+  build. With World 2 in, the program with its data inside came to 403 KB in all and no longer started on
+  EmuTOS 512k (limit about 392 KB); with the files it is 95 KB of program, 252 KB of buffers, 22 KB of
+  save slots, 9 KB of pack buffer and 2 KB of stack: about 380 KB.
 - The ST shows NES lines 32-231. `st_colour` keeps NES greys grey (white was pale green). Colours: 1-1's background, Pit, the status and the snakes' blue fill the 16;
   other NES colours are shown as the nearest of those (`tools/make_w1.py` prints which).
 - **Sprites on the shown screen**: when the camera has not moved, sprites are redrawn on the buffer being
@@ -738,6 +790,7 @@ tools/nesrun.py          headless NES runner (py65, MMC1 with CHR RAM, NTSC fram
                          `--save`/`--load` states; tools/scripts/*.txt are its input scripts (`fuzz N SEED`)
 tools/romrev.py          which ROM dump a file is (Rev 1 or the earlier revision) and where its tables are
 tools/world1.py          World 1's stages from the ROM (screens, chunks, metatiles, palettes); --png pictures
+tools/world2.py          World 2's stages from the ROM (bank 2's tables); --png pictures
 tools/make_w1.py         ROM -> atari_st/build/generated/w1.s: ST palette, blocks, stage map, Pit's poses (built
                          by the game's own routine in py65), status digits
 tools/pit_test.py        the same pad script on the NES and the ST, compared frame by frame
@@ -754,7 +807,7 @@ disassembly/notes/*.cfg  our names and notes (format at the top of tools/disasm.
 atari_st/Makefile        build: as -> ld -> check_reach -> objcopy -> PRG -> the .st. `make` makes build/ICARUS.ST
                          and nothing else to take away: object, listing and ICARUS.PRG stay in build/obj.
                          `make_disk.py` puts the .PRG and README or CONTROLS files in the disk's root and any
-                         other file (`DISK_FILES=...`; the game has none) into the folder DATA
+                         other file (`DISK_FILES`: the packs in build/data) into the folder DATA
 atari_st/link.ld         one flat section (from the Zelda port)
 atari_st/src/main.s      start-up, IKBD, the four scroll buffers, sprites (save slots per buffer), the status,
                          the frame loop
@@ -784,6 +837,8 @@ atari_st/src/fortobj.s   the fortress's enemies: flyers, walkers, snakes, the eg
 atari_st/src/fortmore.s  the hospital, the shop, kind 5's swords, the hammer, statues and centurions, the map,
                          the status row
 atari_st/src/fortboss.s  the boss's room: Twinbellows, his fireballs and burst, the centurions and their arrows
+atari_st/src/world2.s    the sideways stages: the eight buffers, their scrolling, the camera, samples
+atari_st/src/disk.s      the packs: files in the disk's folder DATA (play build) or bytes in the program
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)
 atari_st/tools/          make_prg.py, make_disk.py, lzpack.py, check_reach.py (from the Zelda port)

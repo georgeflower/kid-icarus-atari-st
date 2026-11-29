@@ -17,7 +17,7 @@ are in, with its enemies (flyers, walkers, the snakes from the jars, the swords,
 do turn Pit into an eggplant), the hospital that cures him, the shop, the hammer (Return) that breaks the
 statues and frees the centurions, the map with pencil and torch on the pause screen, and Twinbellows at
 the end with the centurions fighting beside Pit. Music and sound effects are the game's own, played by
-its sound engine on the ST's sound chip. After Twinbellows the game starts again at 1-1: World 2 is next. What is left is in [PLAN.md](PLAN.md).
+its sound engine on the ST's sound chip. After Twinbellows comes World 2, which scrolls sideways: its three stages can be walked through to their exits; its doors, enemies and music are not there yet. What is left is in [PLAN.md](PLAN.md).
 
 Controls: joystick or cursor keys. Up jumps (hold it for a higher jump), fire shoots, down ducks or drops
 through a platform. To shoot upwards, hold fire and push up; while up stays pushed, every press of fire
@@ -36,8 +36,8 @@ make -C atari_st          # atari_st/build/ICARUS.ST, a 720 KB disk for a Gotek 
 ```
 
 That image is all `make` leaves in `build/` to take away (the files on the way to it are in `build/obj`).
-On the disk the program is in the root; any other file (the game has none: all it uses is inside the
-program) would go into a folder `DATA`, except README and CONTROLS files.
+On the disk the program is in the root and the stages' data are files in the folder `DATA`, which the
+game reads as each stage begins (keep the folder beside the program when copying it elsewhere).
 
 The build reads the ROM from `ext/KidIcarus.nes` (`make -C atari_st ROM=...` for another path).
 

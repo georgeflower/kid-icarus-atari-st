@@ -10,10 +10,8 @@ T_TILES = 60*32                                 | in stage_buf: the rows of tile
 T_LOOP  = 2400                                  | V_TU's round: 480 and 200 both divide it
 
 title:
-        lea     stage_table(%pc),%a0
-        add.l   #title_pack-stage_table,%a0
-        lea     stage_table(%pc),%a2
-        add.l   #title_pack_end-stage_table,%a2
+        moveq   #7,%d0                          | the title's pack
+        bsr     pack_get_far
         lea     stage_table(%pc),%a1
         add.l   #stage_buf-stage_table,%a1
         bsr     lz_unpack

@@ -13,10 +13,12 @@ F_CAM   = -2
 
 | new_stage for the fortress
 fort_start:
-        lea     stage_table(%pc),%a0            | the blocks into stage_buf
-        add.l   #fort_bpack-stage_table,%a0
-        lea     stage_table(%pc),%a2
-        add.l   #fort_bpack_end-stage_table,%a2
+        moveq   #3,%d0                          | the fortress's pack: 65 entries of start and end (the
+        bsr     pack_get_far                    | rooms', then the blocks'), then those packs
+        move.l  %a0,V_FPACK(%a5)
+        move.l  %a0,%a2                         | the blocks into stage_buf
+        add.l   64*8+4(%a0),%a2
+        add.l   64*8(%a0),%a0
         lea     stage_table(%pc),%a1
         add.l   #stage_buf-stage_table,%a1
         bsr     lz_unpack
@@ -71,8 +73,7 @@ fort_start:
 fort_room:
         move.w  V_ROOM(%a5),%d0
         lsl.w   #3,%d0
-        lea     stage_table(%pc),%a0
-        add.l   #fort_rooms-stage_table,%a0
+        move.l  V_FPACK(%a5),%a0
         move.l  4(%a0,%d0.w),%d1
         lea     0(%a0,%d1.l),%a2
         move.l  0(%a0,%d0.w),%d1
@@ -491,10 +492,10 @@ fort_frame:
 51:     clr.w   (%a0)
         lea     SLOT(%a0),%a0
         dbra    %d0,51b
-        bra     stage_done
+        bra     stage_done_far
 5:
         bsr     weapons_frame                   | $E195, $C453
-        bra     frame_end
+        bra     frame_end_far
 
 | $98B5: Pit's frame in the fortress
 fort_pit:
