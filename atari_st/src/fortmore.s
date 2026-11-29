@@ -329,16 +329,16 @@ draw_swords:
         sub.w   %d4,%d0
         mulu    #10,%d0
         add.w   %d0,%a0
-25:     bsr     nes_row
+25:     bsr     nes_row_far
         move.w  %d2,%d0
         move.w  %d7,%d1
         add.w   %d1,%d1
         add.w   #18,%d1
         movem.l %d7/%a4,-(%sp)
-        bsr     draw_sprite
+        bsr     draw_sprite_far
         movem.l (%sp)+,%d7/%a4
         bra.s   6f
-3:      bsr     nes_row                         | left and right: the tip's 16 pixels, and 16 more from 20 out
+3:      bsr     nes_row_far                         | left and right: the tip's 16 pixels, and 16 more from 20 out
         lea     800(%a0),%a0
         btst    #0,%d0
         bne.s   4f
@@ -355,7 +355,7 @@ draw_swords:
         add.w   %d1,%d1
         add.w   #18,%d1
         movem.l %d2-%d5/%d7/%a0/%a4,-(%sp)
-        bsr     draw_sprite
+        bsr     draw_sprite_far
         movem.l (%sp)+,%d2-%d5/%d7/%a0/%a4
         cmp.w   #20,%d4
         bcs.s   6f
@@ -367,14 +367,14 @@ draw_swords:
         add.w   %d1,%d1
         add.w   #19,%d1
         movem.l %d7/%a4,-(%sp)
-        bsr     draw_sprite
+        bsr     draw_sprite_far
         movem.l (%sp)+,%d7/%a4
 6:      moveq   #0,%d3                          | the base's block: 16 lines of its 16 pixels
         move.b  E_Y(%a4),%d3
         subq.w  #2,%d3
         and.w   #0xF0,%d3
         addq.w  #2,%d3
-        bsr     nes_row
+        bsr     nes_row_far
         tst.w   %d3
         bmi.s   8f
         cmp.w   #184,%d3

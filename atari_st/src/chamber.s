@@ -20,6 +20,8 @@ chamber:
 1:      bsr     wait_vbl
         dbra    %d7,1b
         bsr     all_black
+        move.w  V_W2(%a5),V_RW2(%a5)            | (a sideways stage: the room has the upright stages'
+        bsr     w2_off                          | buffers and cut)
         bsr     stage_music                     | $8266: the room's tune, or none
         move.w  V_ST(%a5),-(%sp)                | (Pit's state and fall speed stay: $81C2 sets only y, x, x
         move.w  V_YS(%a5),-(%sp)                | speed)
@@ -34,11 +36,20 @@ chamber:
         move.w  V_DOOR(%a5),%d0                 | which room
         and.w   #7,%d0
         lea     stage_table(%pc),%a0            | (far: from a table in reach)
+        tst.w   V_RW2(%a5)
+        bne.s   21f
         add.l   #door_rooms-stage_table,%a0
         move.b  0(%a0,%d0.w),%d0
         lsl.w   #4,%d0
         lea     stage_table(%pc),%a0
         add.l   #room_table-stage_table,%a0
+        bra.s   22f
+21:     add.l   #w2_door_rooms-stage_table,%a0  | World 2's rooms ($BB0A)
+        move.b  0(%a0,%d0.w),%d0
+        lsl.w   #4,%d0
+        lea     stage_table(%pc),%a0
+        add.l   #w2_room_table-stage_table,%a0
+22:
         lea     0(%a0,%d0.w),%a1
         move.l  (%a1)+,%d0                      | palette, blocks, map, collision
         lea     0(%a0,%d0.l),%a2
@@ -226,8 +237,13 @@ r_leave:
         move.w  V_RCAM(%a5),V_CAM(%a5)
         move.w  V_RPY(%a5),V_PY(%a5)
         move.w  V_RPX(%a5),V_PX(%a5)
-        bsr     shut_door
-        bsr     stage_objects
+        tst.w   V_RW2(%a5)
+        beq.s   1f
+        move.w  #1,V_W2(%a5)
+        bsr     w2_shut
+        bra.s   2f
+1:      bsr     shut_door
+2:      bsr     stage_objects
         bsr     stage_view
         move.l  V_SPAL(%a5),%a0
         bra     set_colours

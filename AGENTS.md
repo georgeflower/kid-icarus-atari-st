@@ -620,10 +620,25 @@ damage, a table), read it from the disassembly rather than guessing.
   2-1's colours (`$BE36`). The frame's objects: `$9B07` (enemies `$A597`, `$9F30`, `$A327`; `$AA07` is
   the stage's item, placed from `$BC2A`: count, then stage, screen, position, kind).
   Map numbers: `$30-$32` lava in 2-1 and 2-3 (harm), `$48-$4C` ice in 2-2, `$6F` jars.
-  **On the ST** (`world2.s`): Pit, the camera, the stage's picture and the way to the exit; `w2_walk.txt`
-  from `build/w2_1.pkl` (`nesrun.py --input tools/scripts/to_2_1.txt --save build/w2_1.pkl`) matches the
-  NES until Pit reaches the first chamber door. Not done: the chamber doors, the enemies, the item, the
-  music, the pause screen's stage number, passwords of World 2.
+  **On the ST** (`world2.s`): Pit, the camera, the stage's picture, the chamber doors and the exit.
+  `w2_walk.txt` from `build/w2_1.pkl` (`nesrun.py --input tools/scripts/to_2_1.txt --save
+  build/w2_1.pkl`) matches the NES for its 632 frames (it ends before the first door: the test build has
+  no chambers and would stand at one for ever). A door leads into its room as in World 1 (`chamber.s`:
+  `V_RW2` keeps that the stage was sideways; the room has the upright layout of four buffers in the same
+  memory, and `w2_view` draws the stage again afterwards); the rooms are World 2's own (`w2_room_table`,
+  `w2_door_rooms` from `make_w1.py`), and the door used is shut in the map (`w2_shut`, the stage's list
+  `w2sN_doors`, then `w2_diff` again). The NES's background colour is not black in World 2: in the rooms
+  and the corridor it is ST colour 0 (border and margins too), so the code that blanks places with colour
+  0 (the words, the numbers) needs no change; in the stage it is one of colours 8-15 and the margins stay
+  black. `$27` has no code yet: its room is there and its healing blocks work. The exit leads to the score
+  corridor in World 2's look (`corridor.s`: the screen `$B802` drawn as a room's, no doorways; seen on the
+  NES by poking `$29` beside Pit). Music: song `$02` of `$0385`. The pause screen's STAGE and the
+  passwords go by the ST's stage number (four a world, the fourth its fortress; area 4 for World 2).
+  `make START_STAGE=4 START_EXIT=1` starts on 2-1's last screen. Not done: the enemies, the stage's item,
+  `$27`'s own code, the rooms' sprites in World 2's colours (they are World 1's pictures).
+- **The password screen showed zeros from the seventh character on** (found with World 2's first
+  password): `pw_group` read the next group through `a4`, which the text routine uses since the font went
+  far. The password itself was right (the check build writes `pw_buf`); the picture is now too.
 - Worlds 1 and 3 scroll up; World 2 scrolls sideways; fortresses are flip-screen mazes; the sky world
   ends in a sideways shooter. In the vertical stages the screen wraps left to right.
 
@@ -666,8 +681,13 @@ damage, a table), read it from the disassembly rather than guessing.
   with its name. The fortress's pack begins with 65 entries of start and end (the rooms', the blocks').
   The test and check builds keep the packs in the program (`pack_tab`); `make EMBED=1` does so for a play
   build. With World 2 in, the program with its data inside came to 403 KB in all and no longer started on
-  EmuTOS 512k (limit about 392 KB); with the files it is 95 KB of program, 252 KB of buffers, 22 KB of
-  save slots, 9 KB of pack buffer and 2 KB of stack: about 380 KB.
+  EmuTOS 512k (limit about 392 KB); with the files it was 95 KB of program, 252 KB of buffers, 22 KB of
+  save slots, 9 KB of pack buffer and 2 KB of stack: about 380 KB. World 2's rooms (6.5 KB of blocks,
+  in the program) bring it to 387 KB: the rooms' blocks are the next to go into packs.
+- The code is about 44 KB, the tables after it: a `lea table(%pc)` from the first code reaches only the
+  first tables, and the test build (larger: `test.s`) is the first to fail (`draw_walkers` now takes
+  `spr16_gfx` with `far`). The fortress's files call `nes_row`, `draw_sprite`, `frame_end` and
+  `stage_done` through the stubs, and `main.s` calls `fort_frame` through one.
 - The ST shows NES lines 32-231. `st_colour` keeps NES greys grey (white was pale green). Colours: 1-1's background, Pit, the status and the snakes' blue fill the 16;
   other NES colours are shown as the nearest of those (`tools/make_w1.py` prints which).
 - **Sprites on the shown screen**: when the camera has not moved, sprites are redrawn on the buffer being

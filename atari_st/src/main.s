@@ -146,7 +146,6 @@ V_EF            = 608                   | .w  the sound code's random bits $EF, 
 V_RSTATE        = 610                   | .w  a chamber's state ($3A: 8 the room, 9 the god, 10 the end)
 V_RTIME         = 612                   | .w  its timer ($0724)
 V_POTS          = 614                   | 8 x 8 bytes: the treasure chamber's pots (chamber.s)
-V_AREA          = 678                   | .b x4: the save area (0, 1) of each buffer's sprites
 V_RHUD          = 682                   | .w x2: the status drawn in room buffers 0 and 1 (hearts, health)
 V_LPIC          = 686                   | 8 x 4: the enemies' chamber's pictures
 V_LAIR          = 718                   | 8 x 16: its enemies
@@ -281,7 +280,10 @@ V_DERR          = V_WHUD+34             | .w  a pack's number + 1: its file was 
 V_PACKB         = V_WHUD+36             | .l  the pack buffer; .l the end of the pack in it
 V_PACKE         = V_WHUD+40
 V_FPACK         = V_WHUD+44             | .l  the fortress's pack: its rooms' table first
-V_SIZE          = V_WHUD+48
+V_WDOORS        = V_WHUD+48             | .l  a sideways stage's list of chamber doors
+V_RW2           = V_WHUD+52             | .w  the chamber was entered from a sideways stage
+V_AREA          = V_WHUD+54             | .b x8: the save area (0, 1) of each buffer's sprites
+V_SIZE          = V_WHUD+62
 .ifdef DISKDATA
 PACKSIZE        = (PACK_MAX+255) & -256         | the pack buffer: the largest file
 .else
@@ -595,7 +597,7 @@ pwtest_name:
 | ---- the frame loop -----------------------------------------------------------------------------
 frame:
         cmp.w   #3,V_STAGE(%a5)                 | the fortress has its own frame (fortress.s)
-        beq     fort_frame
+        beq     fort_frame_far
         bsr     wait_frame
 .ifdef PROF4
         moveq   #0,%d1
@@ -2233,7 +2235,11 @@ stage_music:
         beq.s   3f
         move.w  V_DOOR(%a5),%d0
         bne.s   1f
-        snd     5,0x01
+        cmp.w   #4,V_STAGE(%a5)                 | ($CBCB: by world_kind)
+        bcs.s   0f
+        snd     5,0x02
+        rts
+0:      snd     5,0x01
         rts
 1:      cmp.w   #0x22,%d0
         beq.s   2f
@@ -2273,6 +2279,8 @@ frame_end_far:
         bra     frame_end
 draw_sprite_far:
         bra     draw_sprite
+fort_frame_far:
+        bra     fort_frame
 leave_far:
         bra     leave
 pack_get_far:

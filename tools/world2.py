@@ -38,14 +38,24 @@ class World2(world1.World1):
         return self.b2[a - 0x8000]
 
     def doors(self, stage):
-        return []           # (World 2's doors: to find)
+        """(screen, position, door) of the stage's chamber doors: the table at $F037 in the fixed bank (bank 2
+        $99F6 points at it), four bytes an entry as World 1's at $F001."""
+        f = self.prg[7 * BANK:]
+        p = 0xF037 - 0xC000
+        out = []
+        while f[p] != 0xFF:
+            if f[p] == stage:
+                out.append((f[p + 1], f[p + 2], f[p + 3]))
+            p += 4
+        return out
 
     def stage_map(self, stage):
         """The whole stage: 15 rows of 16 * screens metatiles, and a parallel array of palettes."""
         rows = [[] for _ in range(15)]
         pals = [[] for _ in range(15)]
-        for ptr in self.screens(stage):
-            mt, attr = self.screen(ptr)
+        doors = self.doors(stage)
+        for k, ptr in enumerate(self.screens(stage)):
+            mt, attr = self.screen(ptr, [(p, d) for sc, p, d in doors if sc == k])
             for y in range(15):
                 rows[y] += list(mt[y * 16:(y + 1) * 16])
                 for x in range(16):

@@ -443,19 +443,19 @@ fort_frame:
         clr.w   V_PX(%a5)
         move.w  #0xF8,V_INV(%a5)                | (as $0728 reads then)
         move.w  #4,V_FSTATE(%a5)
-        bra     frame_end
+        bra     frame_end_far
 3:      bsr     fort_enter                      | 4: Pit where he comes in ($9807), the enemies ($82C4), then 5
         bsr     shop_stock                      | ($92EF: a shop's kind, items and prices, $8B5D)
         bsr     fort_place
         bsr     stage_music                     | $9152
         move.w  #5,V_FSTATE(%a5)
-        bra     frame_end
+        bra     frame_end_far
 2:      addq.w  #1,V_FT(%a5)                    | going out: 47 frames ($E173), then the next room
         cmp.w   #0x2E,V_FT(%a5)
-        bcs     frame_end
+        bcs     frame_end_far
         clr.w   V_FT(%a5)
         addq.w  #1,V_FSTATE(%a5)
-        bra     frame_end
+        bra     frame_end_far
 1:      cmp.w   #3,V_FPST(%a5)                  | (the hurt counter, $DD16, as camera does: not while
         bcc.s   4f                              | climbing)
         tst.b   V_INV+1(%a5)

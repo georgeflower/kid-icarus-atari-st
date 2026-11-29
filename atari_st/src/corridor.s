@@ -14,10 +14,18 @@ corridor:
         move.w  #200*LINE/4-1,%d0
 1:      clr.l   (%a0)+
         dbra    %d0,1b
-        lea     stage_table(%pc),%a0            | stage 0's palette
+        cmp.w   #4,V_STAGE(%a5)
+        bcs.s   20f
+        lea     stage_table(%pc),%a0            | World 2: its corridor's colours (its background colour is
+        add.l   #w2_room_table-stage_table,%a0  | ST colour 0 there, as in its rooms)
+        move.l  16*W2_CORR(%a0),%d0
+        add.l   %d0,%a0
+        bra.s   21f
+20:     lea     stage_table(%pc),%a0            | stage 0's palette
         move.l  (%a0),%d0
         add.l   %a0,%d0
         move.l  %d0,%a0
+21:
         lea     0xffff8240.w,%a1
         moveq   #15,%d0
 2:      move.w  (%a0)+,(%a1)+
@@ -25,8 +33,19 @@ corridor:
         moveq   #7,%d7                          | (8 frames of black, as the NES)
 3:      bsr     wait_vbl
         dbra    %d7,3b
-        bsr     corr_draw
-        move.l  V_WIN(%a5),%a0                  | the hearts and health, as on the NES
+        cmp.w   #4,V_STAGE(%a5)
+        bcs.s   22f
+        lea     stage_table(%pc),%a1            | World 2: the corridor's screen ($B802: rocks above and
+        add.l   #w2_room_table-stage_table,%a1  | below, no doorways) as a room's, NES line 32 at the top
+        move.l  16*W2_CORR+4(%a1),%d0
+        lea     0(%a1,%d0.l),%a3
+        move.l  16*W2_CORR+8(%a1),%d0
+        lea     0(%a1,%d0.l),%a4
+        moveq   #2,%d0
+        bsr     room_draw
+        bra.s   23f
+22:     bsr     corr_draw
+23:     move.l  V_WIN(%a5),%a0                  | the hearts and health, as on the NES
         bsr     draw_hud
         moveq   #7,%d0                          | the words ($9483)
         moveq   #5,%d1

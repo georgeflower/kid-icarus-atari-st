@@ -1,4 +1,4 @@
-# 2-1 from its start: right along the wall and the ground, jumps, shots, a step back, ducking
+# 2-1 from its start: right along the wall and the ground, jumps, shots, a step back, ducking; it ends just before the first chamber door (the test build has no chambers)
 20 -
 90 RIGHT
 14 RIGHT+A
@@ -16,4 +16,4 @@
 6 UP+B
 120 RIGHT
 25 RIGHT+A
-100 RIGHT
+85 RIGHT

@@ -19,13 +19,18 @@ make_password:
 5:      move.b  (%a1)+,(%a0)+
         dbra    %d0,5b
         lea     pw_buf(%pc),%a0
-        move.b  #2,PW_REC+27(%a0)               | (the fortress: area 3, stage 0)
-        move.b  V_STAGE+1(%a5),PW_REC+28(%a0)
-        cmp.w   #3,V_STAGE(%a5)
+        move.w  V_STAGE(%a5),%d0                | the NES's area (2 World 1, 3 its fortress, 4 World 2)
+        moveq   #3,%d1                          | and stage (0-2; a fortress: 0) from the ST's stage
+        and.w   %d0,%d1
+        lsr.w   #2,%d0
+        add.w   %d0,%d0
+        addq.w  #2,%d0
+        cmp.w   #3,%d1
         bne.s   6f
-        move.b  #3,PW_REC+27(%a0)
-        clr.b   PW_REC+28(%a0)
-6:
+        addq.w  #1,%d0
+        moveq   #0,%d1
+6:      move.b  %d0,PW_REC+27(%a0)
+        move.b  %d1,PW_REC+28(%a0)
         lea     PW_REC(%a0),%a1                 | $C9A0: pack
         lea     PW_P(%a0),%a2
         moveq   #2,%d2
@@ -218,6 +223,10 @@ pw_group:
         dbra    %d2,1b
         st      (%a2)
         lea     pw_line(%pc),%a2
+        move.l  %a4,-(%sp)                      | (the text routine uses a4: the second group on was read
+        bsr.s   pw_text                         | from the screen, and shown as zeros)
+        move.l  (%sp)+,%a4
+        rts
 | text at a2 (ending in $FF) at NES row d0, column d1
 pw_text:
         lsl.w   #3,%d0                          | NES line -> ST line in the window
@@ -808,7 +817,7 @@ e_check:
         move.b  16(%a0),%d0                     | area, stage
         move.b  %d0,%d1
         lsr.b   #4,%d1
-        and.w   #7,%d0                          | (World 1 and its fortress only, here)
+        and.w   #7,%d0                          | (World 1, its fortress and World 2, here)
                                                 | (d2 = 0: a 1-1 record, a new game, $A1E7)
         cmp.b   #3,%d1
         bne.s   12f
@@ -817,7 +826,14 @@ e_check:
         moveq   #3,%d0
         moveq   #1,%d2
         bra.s   13f
-12:     cmp.b   #2,%d1
+12:     cmp.b   #4,%d1                          | World 2: the ST's stages 4-6
+        bne.s   14f
+        cmp.w   #3,%d0
+        bcc     e_wrong
+        addq.w  #4,%d0
+        moveq   #1,%d2
+        bra.s   13f
+14:     cmp.b   #2,%d1
         bne     e_wrong
         cmp.w   #3,%d0
         bcc     e_wrong

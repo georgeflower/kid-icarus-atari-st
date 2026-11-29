@@ -93,14 +93,17 @@ pause:
         move.b  V_ITEMS+1(%a5),%d0
         moveq   #16,%d2
         bsr     p_count
-        moveq   #1,%d0                          | STAGE w-s on row 13, columns 25 and 27
+        move.w  V_STAGE(%a5),%d0                | STAGE w-s on row 13, columns 25 and 27 (the ST's stages:
+        lsr.w   #2,%d0                          | four a world, the fourth its fortress)
+        addq.w  #1,%d0
         moveq   #13,%d1
         moveq   #25,%d2
         moveq   #1,%d4
         moveq   #PZ_STAGE,%d6
         bsr     p_num
-        moveq   #1,%d0
-        add.w   V_STAGE(%a5),%d0
+        moveq   #3,%d0
+        and.w   V_STAGE(%a5),%d0
+        addq.w  #1,%d0
         moveq   #13,%d1
         moveq   #27,%d2
         moveq   #1,%d4

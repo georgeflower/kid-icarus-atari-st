@@ -145,8 +145,13 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   2 pixels on from the last, moved on a block column at a time in the background), Pit's movement and the
   camera matching the NES frame by frame (`w2_walk.txt`), the exit door. After the fortress the game goes
   on to 2-1, after 2-3 back to 1-1.
-- Next: the chamber doors and World 2's rooms (and `$27`, the hot spring), the score corridor in World
-  2's look, the music, the stage number on the pause screen, passwords; then the enemies and the item.
+- Done: the chamber doors and World 2's own rooms (what is in them is World 1's code: pots, shops,
+  training, the god), the door shut afterwards, the score corridor in World 2's look, the stage's music,
+  STAGE 2-n on the pause screen, passwords for World 2.
+- Fixed on the way: the password screen showed zeros from its seventh character on.
+- Next: World 2's enemies (bank 2 `$A597`, `$9F30`, `$A327`) and their pictures, the stage's item
+  (`$AA07`), `$27`'s own code, lava and ice checked against the NES; the rooms' blocks into packs (387 KB
+  of about 392 are in use).
 - The picture moves every second frame while scrolling (2 pixels at 30 a second). If that shows on the
   real machine: 16 buffers of 1 pixel do not fit; sync scrolling would be the way.
 

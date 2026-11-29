@@ -532,7 +532,7 @@ pos_step:
 draw_walkers:
         lea     V_ESPR(%a5),%a2                 | the pop-ups: 16 x 16 pictures
         lea     V_EN(%a5),%a4
-        lea     spr16_gfx(%pc),%a1
+        far     spr16_gfx,%a1                   | (far: past 32 KB in the test build)
         moveq   #4,%d4
         moveq   #8,%d5
         bsr     draw_big

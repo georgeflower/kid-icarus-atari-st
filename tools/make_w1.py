@@ -163,10 +163,11 @@ def world2_data(rom, L, base, report):
     block -> metatile (64 bytes), the map of blocks (16 bytes a column: rows 0-14, one spare) and the
     blocks (128 bytes each), unpacked into stage_buf."""
     w2 = World2(rom)
-    L.append("w2_table:                       | per sideways stage: its palette (from here); columns, blocks")
+    L.append("w2_table:                       | per sideways stage, 16 bytes: its palette and doors (from here); columns, blocks")
     for n in range(1, 4):
-        L.append("        .long   w2s%d_pal-w2_table" % n)
+        L.append("        .long   w2s%d_pal-w2_table, w2s%d_doors-w2_table" % (n, n))
         L.append("        .word   W2S%d_COLS, W2S%d_BLOCKS" % (n, n))
+        L.append("        .long   0")
     size = 0
     for stage in range(3):
         n = stage + 1
@@ -190,6 +191,18 @@ def world2_data(rom, L, base, report):
                     mts.append(key[0])
                 cmap.append(blocks[key])
             cmap.append(0)
+        door_list = []                          # the chamber doors: where, which, and the blocks that shut one
+        for sc, pos, door in w2.doors(stage):   # ($8333: $51 over $52)
+            x, y = sc * 16 + (pos & 15), (pos >> 4) + 1
+            ent = [x * 16 + y, door]
+            for m, yy in ((0x51, y - 1), (0x52, y)):
+                key = (m, pals[yy][x])
+                if key not in blocks:
+                    blocks[key] = len(gfx)
+                    gfx.append(block_gfx(w2, key[0], spal, key[1], pal, back))
+                    mts.append(key[0])
+                ent.append(blocks[key])
+            door_list.append(ent)
         if len(gfx) > 64:
             raise SystemExit("stage 2-%d: more than 64 different blocks: %d" % (n, len(gfx)))
         raw = bytearray(mts) + bytes(64 - len(mts)) + cmap
@@ -203,6 +216,11 @@ def world2_data(rom, L, base, report):
         st_pal = [st_colour(c) for c in pal.nes] + [0] * (16 - len(pal.nes))
         L.append("W2S%d_COLS = %d" % (n, cols))
         L.append("W2S%d_BLOCKS = %d" % (n, len(gfx)))
+        L.append("w2s%d_doors:                    | chamber doors: the door's place in the map (column * 16 + row), its number, the blocks of $51 and $52; -1 ends" % n)
+        for e in door_list:
+            L.append("        .word   %d" % e[0])
+            L.append("        .byte   0x%02X,%d,%d,0" % tuple(e[1:]))
+        L.append("        .word   -1")
         L.append("w2s%d_pal:" % n)
         L.append("        .word " + ",".join("0x%03X" % c for c in st_pal))
         add_pack(3 + n, "STAGE2%d.DAT" % n, packed)       # block -> metatile, map of blocks, blocks
@@ -1198,12 +1216,12 @@ def main():
     L.append("room_table:                     | per room, offsets from here: palette, blocks, map, collision")
     L.append("        .long " + ", ".join("r%d_pal-room_table, r%d_mt-room_table, r%d_gfx-room_table, r%d_coll-room_table"
                                          % (k, k, k, k) for k in range(len(rooms))))
-    for k, ptr in enumerate(rooms):
+    def room_out(W, RP, k, ptr, pre, col0=None):
         pal = Palette()
         pal.nes = list(base.nes)
         pal.mapped = {}
         pal.cap = 16
-        mt, attr = w1.screen(ptr)
+        mt, attr = W.screen(ptr)
         blocks, gfx, gmap = {}, [], []
         for y in range(15):
             for x in range(16):
@@ -1212,26 +1230,51 @@ def main():
                 key = (mt[y * 16 + x], sub)
                 if key not in blocks:
                     blocks[key] = len(gfx)
-                    gfx.append(block_gfx(w1, key[0], room_pal_nes, sub, pal))
+                    gfx.append(block_gfx(W, key[0], RP, sub, pal))
                 gmap.append(blocks[key])
         st_pal = [st_colour(c) for c in pal.nes] + [0] * (16 - len(pal.nes))
-        L.append("r%d_pal:" % k)
+        if col0 is not None:                    # (World 2: the NES's background colour is not black; the
+            st_pal[0] = st_colour(col0)         # room shows it as ST colour 0, border and margins too)
+        L.append("%s%d_pal:" % (pre, k))
         L.append("        .word " + ",".join("0x%03X" % c for c in st_pal))
-        L.append("r%d_mt:" % k)
+        L.append("%s%d_mt:" % (pre, k))
         for lines in gfx:
             for planes in lines:
                 L.append("        .word " + ",".join("0x%04X" % q for q in planes))
-        L.append("r%d_gfx:                        | 15 rows of 16 blocks" % k)
+        L.append("%s%d_gfx:                        | 15 rows of 16 blocks" % (pre, k))
         for y in range(15):
             L.append("        .byte " + ",".join("%d" % b for b in gmap[y * 16:y * 16 + 16]))
-        L.append("r%d_coll:                       | a solid row above, then the room's 15 rows of map numbers" % k)
+        L.append("%s%d_coll:                       | a solid row above, then the room's 15 rows of map numbers" % (pre, k))
         L.append("        .byte " + ",".join(["0x54"] * 16))
         for y in range(15):
             L.append("        .byte " + ",".join("0x%02X" % b for b in mt[y * 16:y * 16 + 16]))
         L.append("        .even")
-        report.append("room %d ($%04X): %d blocks, %d colours, near: %s" % (
+        report.append(pre + " room %d ($%04X): %d blocks, %d colours, near: %s" % (
             k, ptr, len(gfx), len(pal.nes),
             " ".join("%02X->%02X" % kv for kv in sorted(pal.mapped.items())) or "none"))
+
+    for k, ptr in enumerate(rooms):
+        room_out(w1, room_pal_nes, k, ptr, "r")
+    # World 2's rooms: the pairs at $BB0A (the same $8208), in 2-1's colours ($BE36); the last is the score
+    # corridor's screen (the first of every pair)
+    w2 = World2(args.rom)
+    w2pal = w2.palette(0)
+    w2rooms, w2door = [], []
+    for d in range(8):
+        ptr = w2.b(0xBB0A + 2 * (pairs[d] + 1)) | w2.b(0xBB0B + 2 * (pairs[d] + 1)) << 8
+        if ptr not in w2rooms:
+            w2rooms.append(ptr)
+        w2door.append(w2rooms.index(ptr))
+    w2rooms.append(w2.b(0xBB0A) | w2.b(0xBB0B) << 8)
+    L.append("W2_CORR = %d                    | the corridor's place among World 2's rooms" % (len(w2rooms) - 1))
+    L.append("w2_door_rooms:                  | World 2: the room behind doors $20-$27")
+    L.append("        .byte " + ",".join("%d" % r for r in w2door))
+    L.append("        .even")
+    L.append("w2_room_table:                  | as room_table")
+    L.append("        .long " + ", ".join("w2r%d_pal-w2_room_table, w2r%d_mt-w2_room_table, w2r%d_gfx-w2_room_table, w2r%d_coll-w2_room_table"
+                                         % (k, k, k, k) for k in range(len(w2rooms))))
+    for k, ptr in enumerate(w2rooms):
+        room_out(w2, w2pal, k, ptr, "w2r", w2pal[0])
 
     stage_buf = max(stage_buf, title_screen(args.rom, PL), fortress_data(args.rom, PL, base))
     sound_data(args.rom, PL)

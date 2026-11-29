@@ -36,8 +36,11 @@ w2_start:
         add.l   #w2_table-stage_table,%a3
         move.w  V_STAGE(%a5),%d0
         subq.w  #4,%d0
-        lsl.w   #3,%d0
-        lea     0(%a3,%d0.w),%a4                | its entry: palette; columns, blocks
+        lsl.w   #4,%d0
+        lea     0(%a3,%d0.w),%a4                | its entry: palette, doors; columns, blocks
+        move.l  4(%a4),%d0
+        add.l   %a3,%d0
+        move.l  %d0,V_WDOORS(%a5)
         move.w  V_STAGE(%a5),%d0
         bsr     pack_get
         lea     stage_table(%pc),%a1
@@ -46,13 +49,13 @@ w2_start:
         lea     64(%a1),%a6
         move.l  %a6,V_WMAP(%a5)
         moveq   #0,%d0
-        move.w  4(%a4),%d0
+        move.w  8(%a4),%d0
         move.w  %d0,V_WCOLS(%a5)
         addq.w  #2,%d0                          | (two columns more: the scroll looks ahead)
         lsl.l   #4,%d0
         add.l   %d0,%a6
         move.l  %a6,V_WBLK(%a5)
-        move.w  4(%a4),%d0                     | the camera stops at the last screen ($AE1B: $5C bit 6)
+        move.w  8(%a4),%d0                     | the camera stops at the last screen ($AE1B: $5C bit 6)
         sub.w   #16,%d0
         lsl.w   #4,%d0
         move.w  %d0,V_CXMAX(%a5)
@@ -81,7 +84,15 @@ w2_start:
         clr.w   V_FLY(%a5)
         move.w  #0x34,V_PX(%a5)                 | $9B24: Pit at (186, 52)
         move.w  #0xBA,V_PY(%a5)
+.ifdef START_EXIT
+        move.w  V_CXMAX(%a5),V_CX(%a5)          | check build: at the stage's last screen, to see the exit
+        move.w  #0x70,V_PX(%a5)
+.endif
         bsr     stage_objects
+        bsr.s   w2_diff
+        bra     w2_view
+| V_WDIFF from the map (the stage's start; a door shut)
+w2_diff:
         lea     V_WDIFF(%a5),%a1                | a bit a block: not the same as the block on its right
         move.w  #12*64/4-1,%d0
 1:      clr.l   (%a1)+
@@ -114,8 +125,40 @@ w2_start:
         addq.w  #1,%d7
         cmp.w   #W2ROWS,%d7
         bne.s   2b
+        rts
+| the door Pit came back through is shut ($8333: $51 over $52): the one with his door's number within
+| three columns of him
+w2_shut:
+        move.l  V_WDOORS(%a5),%a0
+        move.w  V_CX(%a5),%d1
+        add.w   V_RPX(%a5),%d1
+        lsr.w   #4,%d1                          | Pit's column
+1:      move.w  (%a0)+,%d0
+        bmi.s   9f
+        move.b  (%a0),%d2
+        cmp.b   V_DOOR+1(%a5),%d2
+        bne.s   2f
+        move.w  %d0,%d2
+        lsr.w   #4,%d2
+        sub.w   %d1,%d2
+        bpl.s   3f
+        neg.w   %d2
+3:      cmp.w   #3,%d2
+        bcc.s   2f
+        move.l  V_WMAP(%a5),%a1
+        move.b  2(%a0),0(%a1,%d0.w)
+        move.b  1(%a0),-1(%a1,%d0.w)
+        bra     w2_diff
+2:      addq.w  #4,%a0
+        bra.s   1b
+9:      rts
 | the whole picture again, in all eight buffers (a stage's start; after a chamber or the pause screen)
 w2_view:
+        move.w  #1,V_W2(%a5)
+        move.w  #W2TOP,V_CLIPT(%a5)
+        move.w  #W2TOP+W2ROWS*16,V_CLIPB(%a5)
+        clr.w   V_CAM(%a5)
+        move.w  #VIEW_TOP-W2TOP,V_DISP(%a5)
         move.l  V_BUF(%a5),%a0                  | everything black (the bars and the margins stay so)
         move.w  #BUFTOTAL/16-1,%d0
         moveq   #0,%d1

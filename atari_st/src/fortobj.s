@@ -558,7 +558,7 @@ draw_fort:
         addq.w  #8,%d3
         lea     80(%a0),%a0
         moveq   #8,%d6
-41:     bsr     nes_row
+41:     bsr     nes_row_far
         moveq   #0,%d0
         move.b  2(%a2),%d0
         moveq   #26,%d1
@@ -570,7 +570,7 @@ draw_fort:
         subq.w  #2,%d1
 42:
         movem.l %d7/%a2/%a4,-(%sp)
-        bsr     draw_sprite
+        bsr     draw_sprite_far
         movem.l (%sp)+,%d7/%a2/%a4
 2:      addq.w  #4,%a2
         lea     16(%a4),%a4
@@ -585,7 +585,7 @@ draw_fort:
         move.l  V_FPIC(%a5),%a0
         add.l   %d0,%a0
         sub.w   #16,%d3
-        bsr     nes_row
+        bsr     nes_row_far
         moveq   #12,%d5
         tst.w   %d7
         beq.s   61f
@@ -596,7 +596,7 @@ draw_fort:
         moveq   #8,%d6
         move.w  %d5,%d1
         movem.l %d3-%d5/%d7/%a0/%a2/%a4,-(%sp)
-        bsr     draw_sprite
+        bsr     draw_sprite_far
         movem.l (%sp)+,%d3-%d5/%d7/%a0/%a2/%a4
         lea     80(%a0),%a0
         addq.w  #8,%d3
@@ -618,23 +618,23 @@ draw_egg:
         btst    #2,V_HELD+1(%a5)
         beq.s   2f
         add.w   #9,%d3
-2:      bsr     nes_row
+2:      bsr     nes_row_far
         move.w  V_PX(%a5),%d0
         subq.w  #4,%d0
         and.w   #0xFF,%d0
         moveq   #16,%d6
         moveq   #0,%d1
-        bsr     draw_sprite
+        bsr     draw_sprite_far
         move.l  (%sp)+,%a0
         btst    #2,V_HELD+1(%a5)
         bne.s   9f
         lea     160(%a0),%a0
         move.w  V_PY(%a5),%d3
-        bsr     nes_row
+        bsr     nes_row_far
         move.w  V_PX(%a5),%d0
         subq.w  #4,%d0
         and.w   #0xFF,%d0
         moveq   #PIT_LINES-16,%d6
         moveq   #1,%d1
-        bra     draw_sprite
+        bra     draw_sprite_far
 9:      rts
