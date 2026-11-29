@@ -213,9 +213,11 @@ draw_flock:
 | save slot (two per object)
 draw_big:
         moveq   #0,%d7
-1:      cmp.b   #0xFE,(%a2)
+1:      cmp.b   #0xFC,(%a2)                     | ($FC: a picture of $C4CD, a line higher)
+        beq.s   0f
+        cmp.b   #0xFE,(%a2)
         bne.s   2f
-        cmp.w   #16,%d5                         | the second group: after a hit it flashes ($DD16; the NES
+0:      cmp.w   #16,%d5                         | the second group: after a hit it flashes ($DD16; the NES
         bne.s   3f                              | cycles its palette, the ST blinks every 2 frames)
         tst.b   8(%a4)
         beq.s   3f
@@ -230,7 +232,10 @@ draw_big:
         moveq   #0,%d3
         move.b  E_Y(%a4),%d3
         subq.w  #7,%d3
-        bsr     nes_row
+        cmp.b   #0xFC,(%a2)
+        bne.s   0f
+        subq.w  #1,%d3
+0:      bsr     nes_row
         moveq   #0,%d0
         move.b  2(%a2),%d0
         moveq   #16,%d6

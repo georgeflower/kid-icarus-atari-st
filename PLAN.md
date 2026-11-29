@@ -155,8 +155,8 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Done: World 2's pop-up (`$18`) and its shot, matching the NES frame by frame (`w2_pop.txt`).
 - Done: the second group's frame and its type `$50`, the ball of fire that comes up out of the ground
   (`w2_hop.txt`); pictures now come from World 2's own pose table.
-- Next: `$48`, the second group (`$20`, `$28`, `$38`, `$40`, `$50`, the platform
-  `$78`) and their pictures, the shot, the stage's item (`$AA07`), `$27`'s own code, lava and ice checked
+- Done: type `$20`, the rocks that fall out of the sky (`w2_rock.txt`).
+- Next: `$48`, the second group (`$28`, `$38`, `$40`, the platform `$78`) and their pictures, the stage's item (`$AA07`), `$27`'s own code, lava and ice checked
   against the NES. Each kind: World 2's code read against World 1's, then a state and a test.
 - Memory, later: the worlds' own pictures and rooms as one file a world, so that only one world's are in
   memory at a time (World 1's are in the program now).

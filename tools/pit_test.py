@@ -66,14 +66,12 @@ def run_nes(rom, steps, frames, start=None, state=None):
     for a, v in POKES:
         nes.ram[a] = v
     if STAGE >= 4:                              # World 2: the enemy routines the ST does not have yet are
-        def no_group(m):                        # left out (the second group $9B1A, the item $9B20), and the
-            m.cpu.pc = 0x9B1D                   # slots start empty (but for what --poke put there)
-        def no_item(m):
+        def no_item(m):                         # left out (the item, $9B20), and the slots start empty (but
+                                                # for what --poke put there)
             m.cpu.pc = 0x9B23
         poked = set(a for a, v in POKES)
-        hooks_extra = {0x9B20: no_item}
-        if 0x761 not in poked:                  # (the group runs when --poke gives it a type: its kinds
-            hooks_extra[0x9B1A] = no_group      # done on the ST so far: $50)
+        hooks_extra = {0x9B20: no_item}         # (the group runs: of its kinds the ST has $20 and $50 so
+                                                # far, which is all the first screens of 2-1 have)
         for a in list(range(0x740, 0x7F8)):
             if a not in poked:
                 nes.ram[a] = 0

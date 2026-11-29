@@ -2,8 +2,8 @@
 | stage's item $AA07). They are World 1's kinds in new clothes: the same slots, samples, hits and ends
 | (enemies.s), but the camera moves sideways, so each loses the camera's step from its x ($9F17) where
 | World 1's gain it on their y.
-| Done: the snakes (type $10), the pop-up ($18) and its shot, the second group's $50. Not yet: $48, the
-| second group's $20, $28, $38, $40 and platform ($78), the item.
+| Done: the snakes (type $10), the pop-up ($18) and its shot, the second group's $20 and $50. Not yet:
+| $48, the second group's $28, $38, $40 and platform ($78), the item.
 
 w2_enemies:
         bsr.s   w2_walkers                      | $A597
@@ -19,9 +19,7 @@ w2_walkers:
         or.b    16+E_FL(%a2),%d0
         or.b    24+E_FL(%a2),%d0
         bne.s   5f
-        move.w  V_CX(%a5),%d0                   | $04D1 = $1B: the camera's screen and one
-        lsr.w   #8,%d0
-        addq.w  #1,%d0
+        bsr     w2_screen
         move.l  V_WTYPES(%a5),%a0
         move.b  0(%a0,%d0.w),%d0
         lsl.b   #3,%d0
@@ -256,6 +254,15 @@ w2_shot:
         move.b  #0xF8,(%a2)
         rts
 
+| $04D1, the screen the types are taken by: $1B (the camera's screen and one) as the frame before left
+| it (the NES sets it when it builds a screen or a column, after the frame's objects)
+w2_screen:
+        move.w  V_CX(%a5),%d0
+        sub.w   V_SCROLLED(%a5),%d0
+        lsr.w   #8,%d0
+        addq.w  #1,%d0
+        rts
+
 | $9F30: the second group (V_G2, as $0760-$079F). With all four slots free they get the type of the
 | camera's screen ($BC3F by $04D1; 13: none), at most four times running ($DCD5), and wait at (154, 247);
 | else each runs by its type.
@@ -266,9 +273,7 @@ w2_group:
         or.b    32+E_FL(%a2),%d0
         or.b    48+E_FL(%a2),%d0
         bne.s   5f
-        move.w  V_CX(%a5),%d0
-        lsr.w   #8,%d0
-        addq.w  #1,%d0
+        bsr.s   w2_screen
         move.w  V_WCOLS(%a5),%d1                | (the group's list follows the walkers': screens + 2 each)
         lsr.w   #4,%d1
         addq.w  #2,%d1
@@ -279,7 +284,10 @@ w2_group:
         beq.s   9f
         lsl.b   #3,%d0
         cmp.b   #0x50,%d0                       | (for now only the kinds that are done are given: the
-        bne.s   9f                              | others would stand waiting for ever)
+        beq.s   0f                              | others would stand waiting for ever)
+        cmp.b   #0x20,%d0
+        bne.s   9f
+0:
         move.b  %d0,%d1                         | $DCD5
         and.b   #0xF8,%d1
         move.b  V_TYPECNT2+1(%a5),%d2
@@ -313,8 +321,12 @@ w2_group:
         move.b  E_FL(%a2),%d0
         and.b   #0xF8,%d0
         cmp.b   #0x50,%d0
-        bne.s   2f
+        bne.s   3f
         bsr.s   w2_hopper
+        bra.s   2f
+3:      cmp.b   #0x20,%d0
+        bne.s   2f
+        bsr     w2_rock
 2:      addq.w  #1,%d7
         cmp.w   #4,%d7
         bne.s   1b
@@ -338,6 +350,7 @@ w2_hopper:
         bne     dying_noscroll                  | $DD9D
         bsr     hit_all                         | $D9C8, $DA1F
         bne.s   2f
+w2g_hit:                                        | (the second group's hit: $A414, $A419)
         move.b  #0xF8,(%a0)
         snd     0,0x80                          | $9DD0
         tst.b   G_FL(%a2)                       | $DCE1
@@ -425,3 +438,54 @@ w2h_wait:
         move.b  %d0,E_X(%a2)
         addq.b  #1,E_FL(%a2)
 9:      rts
+
+| $A516: type $20, a rock out of the sky: in its frame of every 128 (its slot's number * 16) it starts at
+| the top, at x = the random byte's low seven bits + its slot's number * 32, and falls (target $60); two
+| hit points. a2 = it, a3 = its picture, d7 = its number.
+w2_rock:
+        move.w  V_SCROLLED(%a5),%d1             | $9F17
+        sub.b   %d1,E_X(%a2)
+        cmp.b   #0xF8,E_X(%a2)                  | $DD40
+        bcc     g_gone
+        cmp.b   #0xF8,E_Y(%a2)
+        bcc     g_gone
+        move.b  E_FL(%a2),%d0
+        and.w   #7,%d0
+        beq.s   1f
+        cmp.w   #1,%d0
+        bne     dying_noscroll                  | $DD9D
+        bsr     hit_all                         | $D9C8, $DA1F
+        beq     w2g_hit
+        bsr     touch_pit                       | $DA41
+        move.b  #0x60,E_TG(%a2)                 | $A58B
+        bsr     move_obj                        | $DBF8
+        move.b  #0xFC,(%a3)                     | $A591: pose $63 of $C4CD
+        move.b  #22,1(%a3)
+        move.b  E_X(%a2),%d0
+        subq.b  #4,%d0
+        move.b  %d0,2(%a3)
+        tst.b   G_FL(%a2)                       | $DD16
+        beq.s   9f
+        subq.b  #1,G_FL(%a2)
+9:      rts
+1:      move.w  %d7,%d1                         | $A533
+        lsl.b   #4,%d1
+        move.b  %d1,%d0
+        add.b   FC(%a5),%d0
+        and.b   #0x7F,%d0
+        bne.s   9b
+        add.b   %d1,%d1
+        moveq   #0x7F,%d0
+        and.b   V_RNG+1(%a5),%d0
+        add.b   %d1,%d0
+        move.b  %d0,E_X(%a2)
+        clr.b   E_Y(%a2)
+        clr.b   E_TG(%a2)
+        clr.b   E_VX(%a2)
+        clr.b   E_VY(%a2)
+        lea     stage_table(%pc),%a0            | $9DD6
+        add.l   #w2_hp-stage_table,%a0
+        move.b  4(%a0),G_HP(%a2)
+        clr.b   G_FL(%a2)
+        addq.b  #1,E_FL(%a2)
+        rts

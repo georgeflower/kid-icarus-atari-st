@@ -566,7 +566,7 @@ draw_group:
         add.w   %d0,%a4
         moveq   #0,%d0                          | the top picture
         move.b  (%a2),%d0
-        cmp.b   #0xFD,%d0                       | none, or drawn otherwise ($FD, $FE)
+        cmp.b   #0xFC,%d0                       | none, or drawn otherwise ($FC, $FD, $FE)
         bcc.s   3f
         moveq   #0,%d3
         move.b  E_Y(%a4),%d3

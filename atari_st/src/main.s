@@ -2301,6 +2301,12 @@ window_far:
         bra     window
 ham_swing_far:
         bra     ham_swing
+render_line_far:
+        bra     render_line
+set_base_far:
+        bra     set_base
+touch_pit_far:
+        bra     touch_pit
 leave_far:
         bra     leave
 pack_get_far:

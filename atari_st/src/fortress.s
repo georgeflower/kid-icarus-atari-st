@@ -342,7 +342,7 @@ fort_view:
         move.w  #RING-1,%d5
 2:      move.w  %d6,%d0
         move.w  %d7,%d1
-        bsr     render_line
+        bsr     render_line_far
         addq.w  #1,%d6
         dbra    %d5,2b
         lea     V_HUDA(%a5),%a0                 | (the status: drawn again)
@@ -352,7 +352,7 @@ fort_view:
         clr.l   (%a0)+
         move.w  V_K(%a5),%d1
         move.w  V_DISP(%a5),%d0
-        bsr     window
+        bsr     window_far
         move.l  %a0,V_WIN(%a5)
         move.l  %a0,-(%sp)
         bsr     draw_hud
@@ -362,7 +362,7 @@ fort_view:
         clr.l   (%a1)+
         clr.l   (%a1)+
         clr.l   (%a1)+
-        bra     set_base
+        bra     set_base_far
 fort_enter:
         clr.w   V_INV(%a5)
         move.w  V_FDIR(%a5),%d0                 | $9807: y, x, state, x speed by the way in

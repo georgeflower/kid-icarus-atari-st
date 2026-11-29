@@ -100,6 +100,38 @@ def run_pose_builder(rom_path):
     return out
 
 
+def w2_run_poses(rom_path, poses, slot=0x60):
+    """World 2's sprites for poses of $C4CD (run in py65 with World 2's row and tables at $7F00): lists of
+    (dy, tile, attr, dx) relative to the object's (y, x)."""
+    nes = nesrun.Nes(nesrun.Rom(rom_path))
+    prg = nes.rom.prg
+    nes.prgreg = 2
+    o = 2 * 0x4000 + 0x19A0
+    nes.wram[0x1F00:0x1F5A] = prg[o:o + 0x5A]
+    out = {}
+    c = nes.cpu
+    for pose in poses:
+        nes.ram[0x700 + slot], nes.ram[0x702 + slot], nes.ram[0x703 + slot] = 0x80, 0, 0x80
+        for i in range(0x200 + slot, 0x220 + slot):
+            nes.ram[i] = 0xF8
+        c.a, c.x, c.y = pose, slot, 0
+        c.pc = romrev.where(rom_path, 7, 0xC4CD)
+        c.stPushWord(0xFFF0 - 1)
+        steps = 0
+        while c.pc != 0xFFF0:
+            nes.step()
+            steps += 1
+            if steps > 20000:
+                raise SystemExit("World 2's pose builder did not return for pose %d" % pose)
+        sp = []
+        for i in range(8):
+            y, t, a, x = nes.ram[0x200 + slot + 4 * i:0x204 + slot + 4 * i]
+            if y < 0xF0:
+                sp.append((y - 0x80, t, a, x - 0x80))
+        out[pose] = sp
+    return out
+
+
 class Palette:
     def __init__(self):
         self.nes = [0x0F]           # ST colour 0: the black background
@@ -982,6 +1014,10 @@ def main():
     for n in (4,):                              # 21: type $50 (pose 4)
         parts, q = w2pose(n)
         w2s16.append(compose(w2o, parts, 16, w2sp[4 * q:4 * q + 4], base))
+    for n in (0x63,):                           # 22: type $20 (pose $63 of $C4CD: from y - 9)
+        sp = w2_run_poses(args.rom, [n])[n]
+        w2s16.append(compose(w2o, [(t, a & 0xC0, dx + 4, dy + 9) for dy, t, a, dx in sp], 16,
+                             w2sp[4 * (sp[0][2] & 3):4 * (sp[0][2] & 3) + 4], base))
     words(L, "w2_spr16", w2s16, "World 2's 16 x 16 sprites: spr16_gfx's 10-20, then its own")
     words(L, "jumper_gfx", jrows, "the jumper: pose $20-$27, three rows of 16 x 8 each")
     words(L, "flock_gfx", flockp, "the flock: 16 x 16, facing left, right")

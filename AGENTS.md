@@ -680,9 +680,19 @@ damage, a table), read it from the disassembly rather than guessing.
   touching Pit, the timer (`$A08A`: up one a frame from `$80`, the y speed its top nibble; at `$F8` timer
   and both speeds 1; then up to `$78` falling: it never lands), the move by its speeds (`$DC12`,
   `$DC01`), pose 4 of `$C667`. `w2_hop.txt` (the type and the waiting place poked into the four slots)
-  matches the NES for 649 frames. Until the other kinds are done `w2_group` gives the slots only `$50`
-  (a kind without code would wait for ever), and `pit_test.py` leaves the NES's group out (hook at
-  `$9B1A`) unless `--poke` gives slot `$60` a type; the item is left out too (`$9B20`).
+  matches the NES for 649 frames.
+  Type `$20` (done: `w2_rock`), a rock out of the sky: x - `$27`, `$DD40`; waiting, when (slot's number
+  * 16 + the frame counter) & `$7F` is 0 it starts at y 0, x = (`$26` & `$7F`) + slot * 32, target and
+  speeds 0, hit points `$BE96[4]` (2); alive: the hits as `$50`'s, touching Pit, target `$60` (falling)
+  with `$DBF8`, pose `$63` of `$C4CD` (a line higher than `$C667`'s: marker `$FC` in the picture's first
+  byte, where `$FE` is `$C667`'s), the flash. `w2_rock.txt` matches for 759 frames.
+  `$04D1`, the screen both groups take their type by, is `$1B` as the frame before left it (the NES
+  sets it when it builds a screen or a column, after the objects): `w2_screen`; found when the walk test
+  crossed into the second screen with the NES's group running.
+  Until the other kinds are done `w2_group` gives the slots only `$20` and `$50` (a kind without code
+  would wait for ever); `pit_test.py` leaves only the item out on the NES (hook at `$9B20`), which is
+  right as long as a test stays on screens with kinds that are done (2-1's first six).
+  `w2_run_poses` in `make_w1.py` runs `$C4CD` in py65 with World 2's tables for such poses' sprites.
   **`$C667`'s poses in World 2** are in bank 2: 16 bytes a pose (four sprites: dy, tile, attributes, dx;
   dy `$7F`: none) at `$9C00` for poses 0-15 and `$9D00` for 16-31 (the header's `$7F52`/`$7F54`);
   `w2pose` in `make_w1.py` makes the pictures from them (the pop-up's were first taken from World 1's
@@ -918,7 +928,7 @@ atari_st/src/fortmore.s  the hospital, the shop, kind 5's swords, the hammer, st
 atari_st/src/fortboss.s  the boss's room: Twinbellows, his fireballs and burst, the centurions and their arrows
 atari_st/src/world2.s    the sideways stages: the eight buffers, their scrolling, the camera, samples
 atari_st/src/w2enemy.s   World 2's enemies: the snakes from the jars, the pop-up and its shot, the second group's
-                         type $50 (the rest to come)
+                         types $20 and $50 (the rest to come)
 atari_st/src/disk.s      the packs: files in the disk's folder DATA (play build) or bytes in the program
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)

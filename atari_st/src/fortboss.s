@@ -529,7 +529,7 @@ f_fball:
         tst.b   INV(%a5)
         bne.s   3f
         movem.l %a2-%a3,-(%sp)
-        bsr     touch_pit                       | $DA41
+        bsr     touch_pit_far                       | $DA41
         movem.l (%sp)+,%a2-%a3
         tst.b   INV(%a5)
         bne.s   8f
