@@ -201,6 +201,11 @@ def world2_data(rom, L, base, report):
     L.append("        .byte " + ",".join("%d" % w2.b(0xBEB4 + i) for i in range(16)))
     L.append("w2_hp:                          | and hit points ($BE96)")
     L.append("        .byte " + ",".join("%d" % w2.b(0xBE96 + i) for i in range(15)) + ",0")
+    L.append("w2_fixed:                       | $BDB3: per second-group slot 8 x (stage, screen, camera low byte, -), $FF ends")
+    L.append("        .byte " + ",".join("%d" % w2.b(0xBDB3 + i) for i in range(128)))
+    L.append("w2_items:                       | $BC2A: the stage items: how many, then stage, screen, place, kind")
+    L.append("        .byte " + ",".join("%d" % w2.b(0xBC2A + i) for i in range(1 + 4 * w2.b(0xBC2A))))
+    L.append("        .even")
     L.append("w2_table:                       | per sideways stage, 16 bytes: its palette and doors (from here); columns, blocks; its enemy types")
     for n in range(1, 4):
         L.append("        .long   w2s%d_pal-w2_table, w2s%d_doors-w2_table" % (n, n))
@@ -1014,11 +1019,17 @@ def main():
     for n in (4,):                              # 21: type $50 (pose 4)
         parts, q = w2pose(n)
         w2s16.append(compose(w2o, parts, 16, w2sp[4 * q:4 * q + 4], base))
-    for n in (0x63,):                           # 22: type $20 (pose $63 of $C4CD: from y - 9)
+    for n in (0x63, 0x50, 0x51, 0x52, 0x53,     # 22: type $20 (pose $63 of $C4CD: from y - 9); 23-26: type
+              0x54, 0x55,                       # $28 (poses $50-$53); 27-28: type $40 (poses $54, $55);
+              0x64, 0x65, 0x66, 0x67,           # 29-32: type $38 (poses $64-$67)
+              0x42, 0x43, 0x44, 0x45, 0x46, 0x47):   # 33-34: type $48's head; 35-38: its body
         sp = w2_run_poses(args.rom, [n])[n]
         w2s16.append(compose(w2o, [(t, a & 0xC0, dx + 4, dy + 9) for dy, t, a, dx in sp], 16,
                              w2sp[4 * (sp[0][2] & 3):4 * (sp[0][2] & 3) + 4], base))
     words(L, "w2_spr16", w2s16, "World 2's 16 x 16 sprites: spr16_gfx's 10-20, then its own")
+    words(L, "w2_plat_gfx", [compose(w2o, [(0x9A, 0, 0, 0), (0x9A, 0, 8, 0)], 8, w2sp[4:8], base)],
+          "World 2's moving platform (pose $1B): half of it, 16 x 8")
+    words(L, "w2_spr8", [sprite8(w2o, 0xF5, 0, w2sp[8:12], base)], "World 2's 8 x 8 sprites: 15 type $48's shot")
     words(L, "jumper_gfx", jrows, "the jumper: pose $20-$27, three rows of 16 x 8 each")
     words(L, "flock_gfx", flockp, "the flock: 16 x 16, facing left, right")
     words(L, "plat_gfx", [compose(w1, [(0x9A, 0, 0, 0), (0x9A, 0, 8, 0)], 8, nes_pal[20:24], base)],
@@ -1390,7 +1401,7 @@ def main():
     L += W2L
     packs_out(L, os.path.join(args.outdir, "..", "data"))
     # draw_sprite leaves plane 3 of a sprite out (only clears it under the mask): sprites must use ST colours 0-7
-    for lab in ("pit_frames", "spr16_gfx", "w2_spr16", "spr8_gfx", "jumper_gfx", "flock_gfx", "arrow_gfx", "pot_gfx", "plat_gfx", "shop_gfx", "flame_gfx", "crystal_gfx", "pause_gfx"):
+    for lab in ("pit_frames", "spr16_gfx", "w2_spr16", "spr8_gfx", "jumper_gfx", "flock_gfx", "arrow_gfx", "pot_gfx", "plat_gfx", "w2_plat_gfx", "w2_spr8", "shop_gfx", "flame_gfx", "crystal_gfx", "pause_gfx"):
         i = L.index(lab + ":") + 1 if (lab + ":") in L else None
         words_ = []
         while i is not None and i < len(L) and L[i].strip().startswith(".word"):

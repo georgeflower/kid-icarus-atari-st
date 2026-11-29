@@ -114,7 +114,7 @@ f_c1:                                           | $9716
         or.b    %d1,%d2
         move.b  %d2,E_TG(%a2)
 81:     move.l  %a3,-(%sp)
-        bsr     move_obj                        | $DBF8
+        bsr     move_obj_far                        | $DBF8
         move.l  (%sp)+,%a3
         moveq   #14,%d0                         | $972D: poses $64-$67, by the frame and Pit's facing
         btst    #3,FC(%a5)
@@ -162,13 +162,13 @@ f_carrows:
 | $97F7: a centurion at the boss or fireball a2 (|dy| < 12, |dx| < 8): it is struck. Z set then.
 b_cent:
         lea     V_LAIR+0x10(%a5),%a0
-        bsr     arrow_hit
+        bsr     arrow_hit_far
         beq.s   1f
         lea     16(%a0),%a0
-        bsr     arrow_hit
+        bsr     arrow_hit_far
         beq.s   1f
         lea     16(%a0),%a0
-        bsr     arrow_hit
+        bsr     arrow_hit_far
         bne.s   9f
 1:      move.b  #0x81,E_FL(%a0)
         snd     0,0x80                          | $9801
@@ -183,7 +183,7 @@ b_cent:
 | lines; none left: 4, he bursts ($9A86), 5 the treasure lies there for 256 frames, then the stage ends.
 f_boss:
         lea     BOSS(%a5),%a2
-        bsr     esamples                        | $E0BF
+        bsr     esamples_far                        | $E0BF
         moveq   #7,%d0
         and.b   E_FL(%a2),%d0
         add.w   %d0,%d0
@@ -246,14 +246,14 @@ b_common:
         bsr     b_hit
         beq.s   b_struck
         bsr     b_cent                          | $97F7
-        bsr     touch_pit                       | $DA41
+        bsr     touch_pit_far                       | $DA41
         lea     BOSS(%a5),%a2
         move.b  E_VY(%a2),%d0                   | $DC12, $DC01
         lea     E_Y(%a2),%a0
-        bsr     step_pos
+        bsr     step_pos_far
         move.b  E_VX(%a2),%d0
         lea     E_X(%a2),%a0
-        bsr     step_pos
+        bsr     step_pos_far
 | $A9A6: his picture: the legs change with frame counter bit 5 (bit 4 while he runs), facing as he goes
 b_draw:
         moveq   #7,%d0
@@ -320,15 +320,15 @@ b_struck:
 | $D9C8: Z set when an arrow hits him, a0 that one (Pit's, the flames, the hammer; the first two
 | centurions' arrows are the NES's slots $40 and $44)
 b_hit:
-        bsr     hit_arrows
+        bsr     hit_arrows_far
         beq.s   9f
         tst.w   V_HAM(%a5)
         bne.s   8f
         lea     V_CARR(%a5),%a0
-        bsr     arrow_hit
+        bsr     arrow_hit_far
         beq.s   9f
         addq.w  #4,%a0
-        bsr     arrow_hit
+        bsr     arrow_hit_far
 9:      rts
 8:      moveq   #1,%d0
         rts
@@ -535,10 +535,10 @@ f_fball:
         bne.s   8f
 3:      move.b  E_VY(%a2),%d0                   | $DC12, $DC01
         lea     E_Y(%a2),%a0
-        bsr     step_pos
+        bsr     step_pos_far
         move.b  E_VX(%a2),%d0
         lea     E_X(%a2),%a0
-        bsr     step_pos
+        bsr     step_pos_far
         clr.b   (%a3)                           | $AB10
         move.b  E_Y(%a2),1(%a3)
         move.b  E_X(%a2),2(%a3)

@@ -24,6 +24,11 @@ run w2_walk   $T tools/scripts/w2_walk.txt --state build/w2_1.pkl
 run w2_pop    $T tools/scripts/w2_pop.txt --state build/w2_1.pkl --poke 7C1=18,7C9=18,7D1=18,7D9=18
 run w2_hop    $T tools/scripts/w2_hop.txt --state build/w2_1.pkl --poke 760=9A,761=50,763=F7,770=9A,771=50,773=F7,780=9A,781=50,783=F7,790=9A,791=50,793=F7
 run w2_rock   $T tools/scripts/w2_rock.txt --state build/w2_1.pkl --poke 760=9A,761=20,763=F7,770=9A,771=20,773=F7,780=9A,781=20,783=F7,790=9A,791=20,793=F7
+run w2_frog   $T tools/scripts/w2_walk.txt --state build/w2_1.pkl --poke 760=9A,761=28,763=F7,770=9A,771=28,773=F7,780=9A,781=28,783=F7,790=9A,791=28,793=F7
+run w2_fly    $T tools/scripts/w2_fly.txt --state build/w2_1.pkl --poke 15=03,760=9A,761=40,763=F7,770=9A,771=40,773=F7,780=9A,781=40,783=F7,790=9A,791=40,793=F7
+run w2_thief  $T tools/scripts/w2_walk.txt --state build/w2_1.pkl --poke 13E=1,13F=1,760=9A,761=38,763=F7,770=9A,771=38,773=F7,780=9A,781=38,783=F7,790=9A,791=38,793=F7
+run w2_tall   $T tools/scripts/w2_hop.txt --state build/w2_1.pkl --poke 7C1=48,7C9=48,7D1=48,7D9=48
+run w2_plat   $T tools/scripts/w2_plat.txt --state build/w2_1.pkl --poke 760=80,761=78,762=C0,763=58
 run fort_walk $T tools/scripts/fort_walk.txt --state build/f1_start.pkl
 run fort_down $T tools/scripts/fort_down.txt --state build/f1_r1d.pkl
 run fort_up   $T tools/scripts/fort_up.txt --state build/f1_r25.pkl

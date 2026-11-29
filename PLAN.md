@@ -156,10 +156,17 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Done: the second group's frame and its type `$50`, the ball of fire that comes up out of the ground
   (`w2_hop.txt`); pictures now come from World 2's own pose table.
 - Done: type `$20`, the rocks that fall out of the sky (`w2_rock.txt`).
-- Next: `$48`, the second group (`$28`, `$38`, `$40`, the platform `$78`) and their pictures, the stage's item (`$AA07`), `$27`'s own code, lava and ice checked
-  against the NES. Each kind: World 2's code read against World 1's, then a state and a test.
-- Memory, later: the worlds' own pictures and rooms as one file a world, so that only one world's are in
-  memory at a time (World 1's are in the program now).
+- Done: the rest of World 2's enemies, each matching the NES frame by frame: the hopper from the right
+  (`$28`), the flyer that dives (`$40`), the thief that takes a weapon (`$38`), the moving platforms
+  (`$78`, in 2-2 and 2-3) and the tall one that walks at Pit and throws (`$48`). Both groups now give
+  every kind the stages ask for.
+- Fixed on the way: Pit can no longer go above line 16 (the NES puts him back; seen riding a platform to
+  the top), and the pop-up's shot is drawn as its own picture.
+- Next: the stage's item (`$AA07`: 2-1 has a harp and a drink) with the harp's effect in both worlds
+  (enemies become hammers: `hammer_timer`), `$27`'s own code, lava and ice checked against the NES,
+  states and tests in 2-2 and 2-3.
+- Memory: about 390 KB of about 392 on EmuTOS 512k (406 KB on the author's machine). Before more is
+  added: each world's own pictures out of the program and into its stage's pack.
 - The picture moves every second frame while scrolling (2 pixels at 30 a second). If that shows on the
   real machine: 16 buffers of 1 pixel do not fit; sync scrolling would be the way.
 

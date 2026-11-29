@@ -60,7 +60,7 @@ fort_start:
         clr.w   V_TXS(%a5)
         clr.w   V_FLY(%a5)
         clr.w   V_SCROLLED(%a5)                 | (no camera)
-        bsr     stage_objects
+        bsr     stage_objects_far
         bsr     fort_enter
         move.w  #5,V_FSTATE(%a5)
         bsr     fort_room
@@ -147,27 +147,27 @@ room_copies:
         dbra    %d0,0b
         moveq   #3,%d1
         move.w  V_DISP(%a5),%d0
-        bsr     window
+        bsr     window_far
         move.l  %a0,%a1
         moveq   #2,%d1
         move.w  V_DISP(%a5),%d0
-        bsr     window
+        bsr     window_far
         bsr.s   1f
         moveq   #3,%d1
         move.w  V_DISP(%a5),%d0
-        bsr     window
+        bsr     window_far
         move.l  %a0,%a1
         moveq   #0,%d1
         move.w  V_DISP(%a5),%d0
-        bsr     window
+        bsr     window_far
         bsr.s   1f
         moveq   #3,%d1                          | and into buffer 1, which stays clean: what the sprites
         move.w  V_DISP(%a5),%d0                 | cover is put back from it (fort_restore), so nothing is
-        bsr     window                          | saved under them. Anything drawn into the room later (the
+        bsr     window_far                          | saved under them. Anything drawn into the room later (the
         move.l  %a0,%a1                         | status) has to go into all three.
         moveq   #1,%d1
         move.w  V_DISP(%a5),%d0
-        bsr     window
+        bsr     window_far
         move.l  %a0,V_PWIN(%a5)
         move.w  #1,V_PRIS(%a5)
 1:      move.w  #200*LINE/16-1,%d0
@@ -183,7 +183,7 @@ fort_restore:
         move.w  %d0,-(%sp)
         move.w  %d0,%d1
         move.w  V_DISP(%a5),%d0
-        bsr     window
+        bsr     window_far
         move.l  V_PWIN(%a5),%d4
         sub.l   %a0,%d4                         | from this buffer's window to the copy's
         move.w  (%sp)+,%d0
@@ -230,12 +230,12 @@ fort_show:
         moveq   #15,%d5
 2:      move.w  %d6,%d0
         move.w  V_K(%a5),%d1
-        bsr     render_line
+        bsr     render_line_far
         cmp.w   #3,V_FRD(%a5)
         bne.s   21f
         move.w  %d6,%d0
         moveq   #1,%d1
-        bsr     render_line
+        bsr     render_line_far
 21:     addq.w  #1,%d6
         dbra    %d5,2b
         subq.w  #1,V_FRD(%a5)
@@ -243,9 +243,9 @@ fort_show:
         bcs.s   4f
         bsr     fort_text
 4:      bsr     f_status
-        bsr     draw_sprites
+        bsr     draw_sprites_far
         move.l  V_WIN(%a5),%a0
-        bra     set_base
+        bra     set_base_far
 | The next of the three buffers: its sprites taken off, its window in V_WIN, its status brought up to date
 | (and the clean copy's). The chambers use it too.
 room_turn:
@@ -261,10 +261,10 @@ room_turn:
         seq     %d1                             | (buffer 0's save records: 8 bytes into the slots)
         and.w   #8,%d1
         move.w  %d1,V_SLOFF(%a5)
-        bsr     restore_sprites
+        bsr     restore_sprites_far
         move.w  V_K(%a5),%d1
         move.w  V_DISP(%a5),%d0
-        bsr     window
+        bsr     window_far
         move.l  %a0,V_WIN(%a5)
         bsr     fort_bi
         add.w   %d0,%d0

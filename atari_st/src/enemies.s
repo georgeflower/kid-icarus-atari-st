@@ -606,6 +606,7 @@ walker_pic2:                                    | d2 = save slot
         mulu    #80,%d0
         far     spr8_gfx,%a0
         add.w   %d0,%a0
+walker_pic3:                                    | a0 = the picture
         bsr     nes_row
         move.w  %d1,%d0
         move.w  %d2,%d1

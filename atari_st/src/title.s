@@ -39,7 +39,7 @@ title:
         bsr     set_colours
         bsr     snd_stop                        | $A0A5: the title's tune
         snd     4,0x10
-4:      bsr     wait_vbl
+4:      bsr     wait_vbl_far
         lea     V_KEYS(%a5),%a0
         tst.b   0x10(%a0)                       | Q
         bne     8f
@@ -96,8 +96,8 @@ t_show:
         lsr.w   #1,%d1
         move.w  V_TU(%a5),%d0
         add.w   #T_LOOP,%d0
-        bsr     window
-        bra     set_base
+        bsr     window_far
+        bra     set_base_far
 
 | window line d7 of buffer d6: picture line (V_TU + 32 + d7) mod 480 at slot (V_TU - 2 d6 + d7) mod 200, and
 | again 200 lines lower when the slot is under 192. Keeps d6, d7.

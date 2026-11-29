@@ -157,7 +157,7 @@ shot:
         btst    #0,FC(%a5)
         beq.s   3f
         addq.b  #1,3(%a2)
-3:      move.b  #9,V_SHOTPIC(%a5)               | $91D9: $A9 at y - 4
+3:      move.w  #9,V_SHOTPIC(%a5)               | $91D9: $A9 at y - 4
 9:      rts
 8:      clr.b   1(%a2)
         move.b  #0xF8,(%a2)
@@ -195,6 +195,7 @@ shot_touch:
         bcc.s   4f
         clr.b   HEALTH(%a5)
 4:      bra     health_out
+9:      rts
 
 | Draw the shot (save slot 37): 8 x 8 from y - 3
 draw_shot:
@@ -212,5 +213,11 @@ draw_shot:
         moveq   #0,%d1
         move.b  V_SHOT+3(%a5),%d1
         moveq   #37,%d2
-        bra     walker_pic2
+        cmp.w   #15,%d0                         | (15 on: World 2's own)
+        bcs     walker_pic2
+        sub.w   #15,%d0
+        mulu    #80,%d0
+        far     w2_spr8,%a0
+        add.w   %d0,%a0
+        bra     walker_pic3
 9:      rts

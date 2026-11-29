@@ -131,7 +131,8 @@ flyer40:
 g_move:
         bsr     hit_all         | $D9C8, $DA1F
         bne.s   2f
-1:      move.b  #0xF8,(%a0)
+g_hit3:                                         | (World 2's flyer too: $9E87)
+        move.b  #0xF8,(%a0)
         snd     0,0x80
         tst.b   G_FL(%a2)                       | $DCE1: no harm while it flashes
         bne.s   9f
@@ -592,7 +593,10 @@ draw_plats:
         add.w   %d0,%a4
         moveq   #0,%d4
 2:      far     plat_gfx,%a0
-        moveq   #0,%d3
+        tst.w   V_W2(%a5)                       | (World 2: its own tile and colours)
+        beq.s   5f
+        far     w2_plat_gfx,%a0
+5:      moveq   #0,%d3
         move.b  E_Y(%a4),%d3
         subq.w  #7,%d3
         bsr     nes_row

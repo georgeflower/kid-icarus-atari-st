@@ -70,7 +70,13 @@ pit_update:
         bcs.s   0f
         tst.b   V_ITEMS+1(%a5)
         bne     feather_start
-0:
+0:      moveq   #3,%d0                          | $CC09: he is put back to line 16 when above it (not in
+        and.w   V_STAGE(%a5),%d0                | a fortress, which has its own frame: $98B5)
+        cmp.w   #3,%d0
+        beq.s   pit_body
+        cmp.b   #0x10,PY(%a5)
+        bcc.s   pit_body
+        move.b  #0x10,PY(%a5)
 pit_body:
         tst.w   V_FLY(%a5)                      | a feather: flying ($CD76)
         bne     pit_fly

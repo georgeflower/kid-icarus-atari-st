@@ -484,7 +484,7 @@ sndtest_name:
 .ifndef CORRTEST
 .ifndef PWSCREEN
 .ifndef CHAMBERTEST
-        bsr     title
+        bsr     title_far
         tst.w   %d0
         bmi     leave
         bsr     new_stage                       | (the screen and colours set up)
@@ -626,7 +626,7 @@ frame:
 .endif
         bsr     shot                            | $9175
 60:
-        bsr     weapons_frame                   | $E195, $C453: the sacred treasures' list and switch
+        bsr     weapons_frame_far                   | $E195, $C453: the sacred treasures' list and switch
         tst.w   V_DOOR(%a5)                     | a chamber door: the room, then back here
         beq.s   6f
 .ifndef TEST
@@ -715,7 +715,7 @@ frame_end:
         clr.b   V_SCORE+2(%a5)
         move.w  #0x87D6,V_TSCORE(%a5)
         move.b  #0x12,V_TSCORE+2(%a5)
-        bsr     pause
+        bsr     pause_far
 1:
 .endif
         bsr     menu_key
@@ -854,7 +854,7 @@ ikbd_desk:
 nofile_text:
         .asciz  "Not found: "
 nomem_text:
-        .asciz  "Not enough memory (needs about 380 KB free).\r\n"
+        .asciz  "Not enough memory (needs about 390 KB free).\r\n"
         .even
 
 wait_vbl:
@@ -986,7 +986,7 @@ menu_key:
         beq.s   9f
         tst.w   %d1
         bne.s   9f
-        bsr     pause
+        bsr     pause_far
         rts
 9:      moveq   #0,%d0
         rts
@@ -1070,7 +1070,7 @@ new_stage:
         add.l   #enemy_hearts-stage_table,%a0
         move.l  %a0,V_ETAB(%a5)
         cmp.w   #3,V_STAGE(%a5)
-        beq     fort_start
+        beq     fort_start_far
         bhi     w2_start                        | (world2.s)
         move.w  V_STAGE(%a5),%d0                | the stage's blocks and maps unpacked into stage_buf
         bsr     pack_get_far
@@ -1349,7 +1349,7 @@ tidy_old:
 | set the screen address, which the shifter takes at the next VBL.
 show:
         cmp.w   #3,V_STAGE(%a5)
-        beq     fort_show                       | the fortress: two buffers in turn (fortress.s)
+        beq     fort_show_far                       | the fortress: two buffers in turn (fortress.s)
         tst.w   V_W2(%a5)
         bne     w2_show                         | the sideways stages (world2.s)
         move.w  V_CAM(%a5),%d0
@@ -1574,7 +1574,7 @@ sprite_bands:
 | Put back what the sprites covered in buffer d0, last drawn first.
 restore_sprites:
         tst.w   V_PRIS(%a5)
-        bne     fort_restore                    | (fortress.s)
+        bne     fort_restore_far                    | (fortress.s)
         move.l  %a3,-(%sp)
         lea     V_AREA(%a5),%a2                 | buffer d0's area
         move.b  0(%a2,%d0.w),%d0
@@ -2307,6 +2307,38 @@ set_base_far:
         bra     set_base
 touch_pit_far:
         bra     touch_pit
+wait_vbl_far:
+        bra     wait_vbl
+stage_objects_far:
+        bra     stage_objects
+esamples_far:
+        bra     esamples
+step_pos_far:
+        bra     step_pos
+fort_start_far:
+        bra     fort_start
+hit_arrows_far:
+        bra     hit_arrows
+arrow_hit_far:
+        bra     arrow_hit
+fort_show_far:
+        bra     fort_show
+restore_sprites_far:
+        bra     restore_sprites
+draw_sprites_far:
+        bra     draw_sprites
+move_obj_far:
+        bra     move_obj
+stage_view_far:
+        bra     stage_view
+pause_far:
+        bra     pause
+fort_restore_far:
+        bra     fort_restore
+weapons_frame_far:
+        bra     weapons_frame
+title_far:
+        bra     title
 leave_far:
         bra     leave
 pack_get_far:

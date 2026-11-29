@@ -70,8 +70,8 @@ def run_nes(rom, steps, frames, start=None, state=None):
                                                 # for what --poke put there)
             m.cpu.pc = 0x9B23
         poked = set(a for a, v in POKES)
-        hooks_extra = {0x9B20: no_item}         # (the group runs: of its kinds the ST has $20 and $50 so
-                                                # far, which is all the first screens of 2-1 have)
+        hooks_extra = {0x9B20: no_item}         # (the walkers and the second group run: the ST has all
+                                                # their kinds)
         for a in list(range(0x740, 0x7F8)):
             if a not in poked:
                 nes.ram[a] = 0

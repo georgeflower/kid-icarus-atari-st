@@ -118,7 +118,7 @@ pause:
         lea     stage_table(%pc),%a0            | (far)
         add.l   #pause_pal-stage_table,%a0
         bsr     set_colours
-6:      bsr     wait_vbl                        | wait for Esc/Tab let go and pressed again, or Q
+6:      bsr     wait_vbl_far                        | wait for Esc/Tab let go and pressed again, or Q
         bsr     p_torch
         lea     V_KEYS(%a5),%a0
         tst.b   0x10(%a0)
@@ -137,7 +137,7 @@ pause:
         bne.s   7f
         bsr     fort_draw                       | (a fortress room and its words)
         bra.s   71f
-7:      bsr     stage_view
+7:      bsr     stage_view_far
 71:
         move.l  V_SPAL(%a5),%a0
         bsr     set_colours

@@ -689,9 +689,62 @@ damage, a table), read it from the disassembly rather than guessing.
   `$04D1`, the screen both groups take their type by, is `$1B` as the frame before left it (the NES
   sets it when it builds a screen or a column, after the objects): `w2_screen`; found when the walk test
   crossed into the second screen with the NES's group running.
-  Until the other kinds are done `w2_group` gives the slots only `$20` and `$50` (a kind without code
-  would wait for ever); `pit_test.py` leaves only the item out on the NES (hook at `$9B20`), which is
-  right as long as a test stays on screens with kinds that are done (2-1's first six).
+  Type `$28` (done: `w2_frog`), a hopper from the right: it comes in at (154, 247) going left with a
+  hop when the camera's low byte (`$FE`) has its slot's number in bits 5-6 (`$A425`); the hop is type
+  `$50`'s timer, 3 a frame (`$A4BE`): it lands on a block row with ground under it (`$D2BF`,
+  `$04D3`/`$04D4`), rests (poses `$50`/`$51` and `$52`/`$53` of `$C4CD`, the odd one going right) and
+  hops at Pit in its frame of every 128. Three hit points. `w2_frog` in the tests (the walk with the
+  type poked in).
+  Type `$40` (done: `w2_flyer`, `$9E39`): in its frame of every 128 (its slot's address) it starts at
+  (160, 240) with target (`$26` & `$10`) + `$CA`, flies across between lines `$30` and `$60` turning at
+  x `$B0` and `$30` (`$C76D`/`$C78D`), and going right, while `$15` & 3 is 3, dives when within 4 of
+  Pit's x (state 2: turning 16 past him, down to line `$F8`). The camera's step is not taken off its x
+  while it flies. A hit that ends it sets state 3 (as World 1's flyer: `g_hit3` in `group2.s`); poses
+  `$54`/`$55` by its x speed's sign. `w2_fly.txt` (`--poke 15=03` makes them dive) matches for 1283
+  frames.
+  Type `$38` (done: `w2_thief`, `$A0EC`), the thief: it comes in at x `$F0`, line = frame counter * 16
+  (less 8), on the same camera rule as `$28` when that place is free with ground under it; hops left
+  (`$A43D`: every 32 frames a hop with x speed (`$26` & `$1F`) + `$A0` and timer (`$26` & `$3F`) +
+  `$80`). Nothing harms it: an arrow that hits is gone, a crystal's hit only stops its move that frame.
+  Touching Pit (`$D9BE`) with its counter `$0708,x` at 0: counter `$7F`, `$0381` = `$20`, and the last
+  weapon in `weapon_kind` that is not lost gets bit 7 in its state (`$A16B`): the weapons' switch shows
+  it as lost. Poses `$64-$67` (+1 not going left, +2 on frames with bit 4 clear).
+  Type `$78`, the moving platform (done: `w2_fixed_place`, `w2_plat`): `$A936` runs first each frame:
+  per slot 8 entries at `$BDB3` (stage, screen `$04D1`, `$FE`); a match makes the slot a platform at
+  (128, 248), target `$C0`, whatever was in it (2-2 and 2-3 have them, 2-1 none). `$A9A4`: x - `$27`,
+  gone under x 8 (`$DD55`), up and down between lines `$40` and `$C0` (`$A9CC`), pose `$1B`. Pit stands
+  on it by the fixed bank's `$E0E3`, as in World 1. `w2_plat.txt` (a platform poked in beside Pit: he
+  rides it to the top and jumps there) matches for 784 frames.
+  **Pit is put back to line 16** when he is above it at his frame's start (`$CC09`, the fixed bank:
+  every stage and chamber, not the fortress, whose frame is its own); found with the platform at the
+  top of 2-1. On the ST in `pit_update`.
+  Type `$48` in the walkers' slots (done: `w2_tall`, `$A6F1`): only slot `$C0` runs, with its head in
+  slot `$D0` (all four get the type). Waiting (`$A78A`): y = frame counter * 16 - 8, x `$F7`; it comes
+  in when that place is free (`$04D5`) with ground under it (`$04D3`): target `$0D`, ten hit points.
+  Alive (`$A70D`): samples; off the picture (`$AAA7`: y `$F8`, x `$FC`) both slots go; arrows by
+  `$D9F4` (`$D979`, as World 1's jumper) with its y 8 less; a hit clears the head's slot (`$DDC1` =
+  `$DD55`, which also frees slot `$D8`), `$0380` = `$80`, `$DCE1` (flash in `$07C8`, slot 1's y), and
+  ends it by `$A642`; else touching Pit, `$A7C4` (it turns to Pit each frame, then walks as a walker:
+  back at an edge or a wall, target `$50` with no ground), `$DBF8`, the head 16 lines up (17 on
+  frames with bit 4 set, when the body's pose is `$46` instead of `$44`; head `$42`; +1 with x speed not
+  negative), and once in 128 frames a shot from 14 lines up (slot `$F0`, flags `$71`, target 4 or `$0D`
+  towards Pit), which `$A327` shows as tile `$F5` (flags bit 0). State 2: `$DD9D`, and the head's slot
+  cleared each frame. `w2_tall` in the tests (type poked into the four slots; Pit shoots it down).
+  Both groups now give every kind (type 0 too goes through `$DCD5`, which matters for its counter).
+  `$A8D1` (a block `$6E` under Pit falls away into slot `$E0`) is never called and no map has `$6E`.
+  **The shot's picture number** was written as a byte into a word (`V_SHOTPIC`): the pop-up's shot was
+  drawn from a wrong place in both worlds. Fixed.
+  **The stage's item** (`$AA07`, slot `$50`; not done): `$A9F9` at the stage's start (flags `$80`, x 0,
+  index `$A1` 0); the table at `$BC2A` (how many: 3; stage, screen, place, kind) is gone through in
+  order: an entry behind the camera is passed, one ahead waited for; at its screen (`$04D1`) with `$FE`
+  = the place's low nibble * 16 it appears: y = the place's high nibble * 16, x 0, flags `$81`. Each
+  frame x - `$27`; x under 2: `$0381` = `$10` and waiting again (so it is only there if the camera moves
+  on the frame after); Pit touching it (`$D9C2`): kind 0 `hammer_timer` = `$FF` (pose `$19` of `$C667`),
+  kind 1 health + 7 (pose `$36` of `$C4CD`). Only 2-1 has any: screens 1 (kind 0) and `$0D` (kind 1).
+  `hammer_timer` (`$DF78` once a frame: `$0383` = `$40` every 64 frames, one off every second frame):
+  enemies whose code calls `$DF9D` (or `$DF9A`) after touching Pit are shown as hammers (tiles `$AA`,
+  `$AB`), sink a line every 4 frames and are gone when it reaches 1; `$DA7F` in the touch gives Pit a
+  hammer instead of hurting him. `pit_test.py` leaves the item out on the NES (hook at `$9B20`).
   `w2_run_poses` in `make_w1.py` runs `$C4CD` in py65 with World 2's tables for such poses' sprites.
   **`$C667`'s poses in World 2** are in bank 2: 16 bytes a pose (four sprites: dy, tile, attributes, dx;
   dy `$7F`: none) at `$9C00` for poses 0-15 and `$9D00` for 16-31 (the header's `$7F52`/`$7F54`);
@@ -747,7 +800,7 @@ damage, a table), read it from the disassembly rather than guessing.
   (`ROOMS2.DAT`): `w2_rooms` unpacks it into the scroll buffers' memory when a door or the corridor needs
   it (behind buffer 3's window for a room, where the map numbers stay while Pit is inside; clear of the
   window in use for the corridor), which puts the stage's pack out of the pack buffer: a stage begun
-  again after a chamber reads its file again. With the snakes the game is at about 382 KB.
+  again after a chamber reads its file again. With the snakes the game was at about 382 KB; with all of World 2's enemies at about 390 KB (it still starts on EmuTOS 512k: 2 KB to spare).
 - The code is about 44 KB, the tables after it: a `lea table(%pc)` from the first code reaches only the
   first tables, and the test build (larger: `test.s`) is the first to fail (`draw_walkers` now takes
   `spr16_gfx` with `far`). The fortress's files call `nes_row`, `draw_sprite`, `frame_end` and
@@ -927,8 +980,8 @@ atari_st/src/fortmore.s  the hospital, the shop, kind 5's swords, the hammer, st
                          the status row
 atari_st/src/fortboss.s  the boss's room: Twinbellows, his fireballs and burst, the centurions and their arrows
 atari_st/src/world2.s    the sideways stages: the eight buffers, their scrolling, the camera, samples
-atari_st/src/w2enemy.s   World 2's enemies: the snakes from the jars, the pop-up and its shot, the second group's
-                         types $20 and $50 (the rest to come)
+atari_st/src/w2enemy.s   World 2's enemies: the snakes from the jars, the pop-up and its shot, type $48, the second
+                         group ($20, $28, $38, $40, $50) and the moving platforms
 atari_st/src/disk.s      the packs: files in the disk's folder DATA (play build) or bytes in the program
 atari_st/src/test.s      the test build's scripted pad and log
 atari_st/src/lz.s        LZ4 unpacker (from the Zelda port; tools/lzpack.py packs)
