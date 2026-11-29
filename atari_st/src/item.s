@@ -206,3 +206,22 @@ hammer_form2:
 2:      clr.b   E_FL(%a2)
         move.b  #0xF8,E_Y(%a2)
 9:      rts
+
+| $8110, $ABC9: when the camera has come into another screen (the NES has built one: $5C bit 7), the type
+| counters $40 and $41 start again, at the frame's end: a kind is given four times running in each screen.
+screen_reset:
+        tst.w   V_W2(%a5)
+        beq.s   1f
+        move.w  V_CX(%a5),%d0
+        lsr.w   #8,%d0
+        bra.s   2f
+1:      bsr     screen_no
+2:      move.w  V_LASTSCR(%a5),%d1
+        move.w  %d0,V_LASTSCR(%a5)
+        tst.w   %d1
+        bmi.s   9f
+        cmp.w   %d1,%d0
+        beq.s   9f
+        clr.w   V_TYPECNT(%a5)
+        clr.w   V_TYPECNT2(%a5)
+9:      rts

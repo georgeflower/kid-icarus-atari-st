@@ -168,8 +168,12 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Done, memory: a stage's pack is read into the scroll buffers' memory instead of a buffer of its own;
   only 3 KB stay (the fortress's rooms, World 2's rooms). About 387 KB of about 392 on EmuTOS 512k (406
   KB on the author's machine).
-- Next: `$27`'s own code, lava and ice checked against the NES, states and tests in 2-2 and 2-3 (the
-  platforms and `$48` are only tested poked into 2-1), 2-3's end and what comes after it.
+- Done: World 2 checked on its own ground. Ice is in (Pit slides: it was missing, World 1 has none);
+  lava, the hot spring (`$27`), 2-2's own enemies and 2-3's moving platforms over the drop match the NES
+  (`w2_ice`, `w2_lava`, `room27`, `w2_22b`, `w2_ride`). Found on the way: an enemy kind is given four
+  times running in each screen, not in all (both worlds).
+- Next: the second fortress (area 5: its rooms from `$B3ED`, its enemies, its boss), which 2-3's exit
+  should lead to; it goes back to 1-1 now.
 - Memory, before World 3: each world's own pictures out of the program (World 1's and World 2's are
   both in it: about 5 KB each).
 - The picture moves every second frame while scrolling (2 pixels at 30 a second). If that shows on the

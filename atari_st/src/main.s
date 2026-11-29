@@ -288,7 +288,8 @@ V_ITEM          = V_WHUD+66             | the stage's item ($0750): y, flags ($8
 V_ITEMI         = V_WHUD+70             | .w  $A1: the next entry of its table
 V_HAMT          = V_WHUD+72             | .w  $3E: the harp's timer; while it runs enemies are hammers
 V_ITEMPIC       = V_WHUD+74             | .w  the item's picture (-1: none)
-V_SIZE          = V_WHUD+76
+V_LASTSCR       = V_WHUD+76             | .w  the screen the camera was in the frame before (-1: none yet)
+V_SIZE          = V_WHUD+78
 .ifdef DISKDATA
 PACKSIZE        = (PACK_RES+255) & -256         | the pack buffer: what has to stay (disk.s)
 .else
@@ -631,6 +632,7 @@ frame:
         bsr     shot                            | $9175
 60:
         bsr     item_frame                      | $8434, $AA07: the stage's item
+        bsr     screen_reset                    | $8110, $ABC9: a new screen: the type counters start again
         bsr     weapons_frame_far                   | $E195, $C453: the sacred treasures' list and switch
         tst.w   V_DOOR(%a5)                     | a chamber door: the room, then back here
         beq.s   6f
@@ -1133,6 +1135,7 @@ new_stage:
         bra     stage_view
 | no objects, Pit standing (on leaving a chamber Pit's place, health and the camera are kept)
 stage_objects:
+        move.w  #-1,V_LASTSCR(%a5)
         clr.w   V_XS(%a5)
         clr.w   V_YS(%a5)
         clr.w   V_ST(%a5)

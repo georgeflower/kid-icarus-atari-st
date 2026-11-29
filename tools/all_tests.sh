@@ -1,7 +1,8 @@
 #!/bin/sh
 # Every comparison with the NES, one line each: tools/all_tests.sh ext/KidIcarus.nes etos512k.img
 # (the states in build/ are made by tools/make_*_state.py; see AGENTS.md; w1_room24g.pkl with --skill 10000;
-# the fortress's: tools/make_fort_states.py)
+# the fortress's: tools/make_fort_states.py; World 2's: w2_N.pkl with nesrun.py --input tools/scripts/to_2_N.txt
+# --save, w2_2ice.pkl, w2_2b.pkl and w2_3b.pkl with tools/make_w2_state.py ROM 2 2880 / 2 3040 / 3 950)
 ROM=$1; TOS=$2
 T="python3 tools/pit_test.py $ROM"
 run() { printf '%-10s ' "$1"; shift; "$@" --tos "$TOS" 2>&1 | grep -E "frames compared|lost" | tail -1; }
@@ -31,6 +32,10 @@ run w2_thief  $T tools/scripts/w2_walk.txt --state build/w2_1.pkl --poke 13E=1,1
 run w2_tall   $T tools/scripts/w2_hop.txt --state build/w2_1.pkl --poke 7C1=48,7C9=48,7D1=48,7D9=48
 run w2_plat   $T tools/scripts/w2_plat.txt --state build/w2_1.pkl --poke 760=80,761=78,762=C0,763=58
 run w2_harp   $T tools/scripts/w2_harp.txt --state build/w2_1.pkl --poke 751=80,A1=00
+run w2_ice    $T tools/scripts/w2_ice.txt --state build/w2_2ice.pkl
+run w2_22b    $T tools/scripts/w2_22b.txt --state build/w2_2b.pkl --poke A6=1F,AA=3
+run w2_lava   $T tools/scripts/w2_lava.txt --state build/w2_3.pkl --poke A6=1F,AA=3
+run w2_ride   $T tools/scripts/w2_ride.txt --state build/w2_3b.pkl --poke A6=1F,AA=3
 run fort_walk $T tools/scripts/fort_walk.txt --state build/f1_start.pkl
 run fort_down $T tools/scripts/fort_down.txt --state build/f1_r1d.pkl
 run fort_up   $T tools/scripts/fort_up.txt --state build/f1_r25.pkl
@@ -53,3 +58,4 @@ printf '%-10s ' credit; CARD=1 FCADJ=1 CHAMST=0x80 HEARTS=100 python3 tools/room
 printf '%-10s ' room23; HEALTH=40 FCADJ=1 CHAMST=0x80 python3 tools/room_test.py 23 5 room23 2700 2>&1 | grep differ
 printf '%-10s ' room24; FCADJ=1 CHAMST=0x80 python3 tools/room_test.py 24 5 room24 500 2>&1 | grep differ
 printf '%-10s ' gift; STATE=build/w1_room24g.pkl FCADJ=1 CHAMST=0x80 python3 tools/room_test.py 24 5 room24 600 2>&1 | grep differ
+printf '%-10s ' room27; HEALTH=30 FCADJ=1 CHAMST=0x80 python3 tools/room_test.py 27 5 room27 820 2>&1 | grep differ

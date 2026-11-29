@@ -131,6 +131,7 @@ test_init:
         move.b  (%a0)+,(%a1)+
         move.b  (%a0)+,V_ITEMI+1(%a5)
         move.b  (%a0)+,V_HAMT+1(%a5)
+        move.b  (%a0)+,V_TYPECNT2+1(%a5)        | the second group's type counter ($41)
         cmp.w   #3,V_STAGE(%a5)                 | the fortress: $0760-$07DF are its eight slots
         bne.s   6f
         lea     V_LAIR(%a5),%a1

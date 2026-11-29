@@ -433,8 +433,16 @@ d21d:
         move.b  #0x40,STATE(%a5)
 9:      rts
 
-| $D13E (no ice yet): speed on the ground. d0 = 1 when Pit stands still (the NES leaves early then).
+| $D13E: speed on the ground. d0 = 1 when Pit stands still (the NES leaves early then).
 d13e:
+        moveq   #-8,%d0                         | ice under him ($48-$4F): $D0C3
+        and.b   S3(%a5),%d0
+        cmp.b   #0x48,%d0
+        beq     d0c3
+        moveq   #-8,%d0
+        and.b   S4(%a5),%d0
+        cmp.b   #0x48,%d0
+        beq     d0c3
         move.b  XS(%a5),%d0                     | $D125: keep the speed within -8..8
         bmi.s   1f
         cmp.b   #8,%d0
@@ -471,8 +479,10 @@ d13e:
 7:      addq.b  #1,XS(%a5)
         moveq   #0,%d0
         rts
+d0e1:
 5:      subq.b  #1,XS(%a5)
         bra.s   still_right
+d0ed:
 6:      addq.b  #1,XS(%a5)
 still_left:
         moveq   #6,%d0
@@ -485,6 +495,57 @@ still:  bsr     pose_select                     | $D0E7, then $D19C: the wall pu
         bsr     d1a1
 1:      moveq   #1,%d0
         rts
+
+| $D0C3: on ice the speed goes up to 64 either way, one a frame, and comes down one a frame when nothing is
+| held: Pit still moves a pixel a frame, or one every second frame while he slides with a speed under $30,
+| so the speed is how long he slides. Held against the way he goes it comes down two a frame, and he is
+| shown turned round ($D100, $D11C), moving on even frames.
+d0c3:
+        move.w  V_HELD(%a5),%d1
+        btst    #HELD_R,%d1
+        beq.s   2f
+        move.b  XS(%a5),%d0                     | $D0F5
+        bmi.s   1f
+        cmp.b   #0x40,%d0
+        bcc.s   0f
+        addq.b  #1,XS(%a5)
+0:      moveq   #0,%d0
+        rts
+1:      addq.b  #2,XS(%a5)                      | $D100
+        bra.s   8f
+2:      btst    #HELD_L,%d1
+        beq.s   4f
+        move.b  XS(%a5),%d0                     | $D111
+        bpl.s   3f
+        cmp.b   #0xC0,%d0
+        bcs.s   0b
+        subq.b  #1,XS(%a5)
+        bra.s   0b
+3:      subq.b  #2,XS(%a5)                      | $D11C
+8:      move.w  V_FC(%a5),%d0                   | $D106: the walking pose of the other side, then $D19C
+        lsr.w   #2,%d0
+        and.w   #3,%d0
+        lea     walk_poses(%pc),%a0
+        move.b  0(%a0,%d0.w),%d0
+        tst.b   XS(%a5)
+        bmi.s   9f
+        addq.b  #1,%d0
+9:      eor.b   #1,%d0
+        bra     still
+4:      move.b  XS(%a5),%d0                     | $D0CB: nothing held
+        beq     still_right
+        cmp.b   #0xFF,%d0
+        beq     still_left
+        cmp.b   #0x30,%d0
+        bcs     d0e1
+        cmp.b   #0xD0,%d0
+        bcc     d0ed
+        tst.b   %d0
+        bmi.s   5f
+        subq.b  #1,XS(%a5)
+        bra.s   0b
+5:      addq.b  #1,XS(%a5)
+        bra.s   0b
 
 d17d:                                           | speed up to the right
         move.b  XS(%a5),%d0

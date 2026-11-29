@@ -1,0 +1,12 @@
+# 2-3 further on (build/w2_3b.pkl, from tools/make_w2_state.py ROM 3 950 build/w2_3b.pkl; run with
+# --poke A6=1F,AA=3): Pit walks to the edge of the drop while the balls of fire hop about, waits for the
+# first moving platform (placed with the camera at 1062) to come down, jumps on it and rides it up; the
+# second is placed on the way (the camera at 1142)
+20 -
+108 RIGHT
+150 -
+6 B
+144 -
+18 RIGHT+A
+30 RIGHT
+330 -

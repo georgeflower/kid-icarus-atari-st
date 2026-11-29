@@ -925,7 +925,14 @@ cham_log:                                       | Pit's y, x, the hearts' low by
         beq     5f
         cmp.b   #0x24,%d0
         beq     5f
-        lea     V_POTS+1(%a5),%a1
+        cmp.b   #0x27,%d0
+        bne.s   0f
+        move.b  HEALTH(%a5),(%a0)+              | the hot spring: Pit's health, and no pots
+        moveq   #POT_N*2-2,%d0
+1:      clr.b   (%a0)+
+        dbra    %d0,1b
+        bra     4f
+0:      lea     V_POTS+1(%a5),%a1
         moveq   #POT_N-1,%d0
 1:      move.b  (%a1),(%a0)+
         move.b  1(%a1),(%a0)+

@@ -1,0 +1,11 @@
+# 2-3 from its start (build/w2_3.pkl): Pit walks into the first lava, stands in it (a health less every 32
+# frames), jumps out and walks on into the second
+20 -
+290 RIGHT
+70 -
+16 RIGHT+A
+60 RIGHT
+30 -
+14 RIGHT+A
+120 RIGHT
+40 -

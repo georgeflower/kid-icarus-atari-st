@@ -20,7 +20,7 @@ __main__.Nes, __main__.Rom = nesrun.Nes, nesrun.Rom
 door, idle, script = int(sys.argv[1], 16), int(sys.argv[2]), sys.argv[3]
 frames = int(sys.argv[4]) if len(sys.argv) > 4 else 900
 pad = importlib.import_module(script).pad
-B = {0x01: 'RIGHT', 0x02: 'LEFT', 0x40: 'B', 0x80: 'A', 0x08: 'UP', 0x04: 'DOWN', 0x42: 'LEFT+B', 0x41: 'RIGHT+B'}
+B = {0x01: 'RIGHT', 0x02: 'LEFT', 0x40: 'B', 0x80: 'A', 0x81: 'RIGHT+A', 0x08: 'UP', 0x04: 'DOWN', 0x42: 'LEFT+B', 0x41: 'RIGHT+B'}
 
 HEARTS = int(os.environ.get('HEARTS', '50'))
 SHOP = door in (0x25, 0x26)
@@ -62,7 +62,7 @@ def nes_run():
     for f in range(frames):
         p = pad(f); n.pad = nesrun.parse_buttons(B[p]) if p else 0
         n.frame()
-        if n.ram[0x3A] not in ((8, 9, 10, 11, 12) if door == 0x23 else (8, 9, 10)):
+        if n.ram[0x3A] not in ((8, 9, 10, 11, 12) if door == 0x23 else (8, 9) if door == 0x27 else (8, 9, 10)):
             break
         rng.append(used[-1] if used else n.ram[0x26]); used.clear()
         rec = [n.ram[0x720], n.ram[0x723], n.ram[0x14A]]
@@ -74,7 +74,7 @@ def nes_run():
                                        0x140, 0x152, 0x14B, 0x727, 0x137, 0x787)]  # byte, a gift, gift had, an arrow's y
         for i in range(8 if not (SHOP or GOD) else 0):
             s = 0x760 + 16 * i
-            rec += [n.ram[s + 1], n.ram[s + 2]] if door < 0x22 else [0, 0]
+            rec += [n.ram[s + 1], n.ram[s + 2]] if door < 0x22 else [n.ram[0xA6] if door == 0x27 and i == 0 else 0, 0]
         for i in range(8):
             s = 0x760 + 16 * i
             rec += [n.ram[s], n.ram[s + 1], n.ram[s + 3]] if door in (0x22, 0x23) or ((SHOP or GOD) and i < 4) else [0, 0, 0]

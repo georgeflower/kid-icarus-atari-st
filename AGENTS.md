@@ -226,8 +226,11 @@ damage, a table), read it from the disassembly rather than guessing.
 - **Chambers** (doors `$20-$27`): bank 6 `$8075` keeps the door in `$3B`, sets `$3A` = 1 and gives skill the
   points of 3 (`$E328`); `$8028` runs `$3B & 15`'s handler (`$20`/`$21` `$8052` the treasure chamber with its
   pots, `$22` `$867E` the same room with enemies, `$23` `$8791` "CAN YOU ENDURE...", `$24` `$8A5B`, `$25`
-  `$8B3D` a shop "MAY I HELP YOU?", `$26` `$8FF4` the black market "WHAT DO YA SAY!", `$27` `$90C4`; 8 and up
-  the score corridor). States in `$3A`: 1 for 48 frames (fade out), 5-7 (`$8191` keeps camera and Pit in
+  `$8B3D` a shop "MAY I HELP YOU?", `$26` `$8FF4` the black market "WHAT DO YA SAY!", `$27` `$90C4`: the hot
+  spring, which is only the room: its state 8 (`$90DF`) runs Pit, the door and the arrows, and the map
+  does the rest (World 2's room `$B7DB` has healing blocks; a `$27` poked into World 1 shows the training
+  room's screen, whose two holes harm); `room27` in the tests (`HEALTH=30`: Pit stands in a hole, jumps
+  out and leaves by the door) matches; 8 and up the score corridor). States in `$3A`: 1 for 48 frames (fade out), 5-7 (`$8191` keeps camera and Pit in
   `$04DA-$04DF`, builds the room, Pit at (153, 200) facing left; 57 frames), 8 the room, until a side
   sample is the room's door `$21` (`$80DB`); 64 frames later the stage is back with Pit where he was, the
   door he used shut (`$8333`: `$51` over `$52`) and the enemies gone. The room is the second of a pair of
@@ -629,12 +632,34 @@ damage, a table), read it from the disassembly rather than guessing.
   `w2sN_doors`, then `w2_diff` again). The NES's background colour is not black in World 2: in the rooms
   and the corridor it is ST colour 0 (border and margins too), so the code that blanks places with colour
   0 (the words, the numbers) needs no change; in the stage it is one of colours 8-15 and the margins stay
-  black. `$27` has no code yet: its room is there and its healing blocks work. The exit leads to the score
+  black. `$27` needs no code of its own (see the chambers). The exit leads to the score
   corridor in World 2's look (`corridor.s`: the screen `$B802` drawn as a room's, no doorways; seen on the
   NES by poking `$29` beside Pit). Music: song `$02` of `$0385`. The pause screen's STAGE and the
   passwords go by the ST's stage number (four a world, the fourth its fortress; area 4 for World 2).
-  `make START_STAGE=4 START_EXIT=1` starts on 2-1's last screen. Not done: most enemies (below), the
-  stage's item, `$27`'s own code, the rooms' sprites in World 2's colours (they are World 1's pictures).
+  `make START_STAGE=4 START_EXIT=1` starts on 2-1's last screen. Not done: the rooms' sprites in World
+  2's colours (they are World 1's pictures); after 2-3 the ST goes back to 1-1 (the second fortress is
+  next).
+  **States further on in a stage**: `tools/make_w2_state.py ROM N CAMX OUT.pkl` holds Pit high and
+  flashing, empties the enemies' slots each frame and walks him on until the camera is at CAMX, lets
+  him down and saves the state when he stands still (the test build takes Pit's place and the camera,
+  not his speeds), with the types' counters cleared. Tests on the stages' own ground: `w2_ice.txt`
+  (2-2's ice, `w2_2ice.pkl`), `w2_22b.txt` (2-2's `$04D1` = 13: the tall one comes by itself from the
+  right edge, the flyers dive; `w2_2b.pkl`), `w2_lava.txt` (2-3 from its start into the first lava, with
+  the rocks and snakes), `w2_ride.txt` (`w2_3b.pkl`: the balls of fire, then the first moving platform,
+  placed by `$BDB3` with the camera at 1062, which Pit jumps on and rides while the second is placed):
+  all match the NES. 2-2 has a door 80 pixels from its start, and the test build has no chambers: a
+  walk from 2-2's start stands there for ever.
+  **Lava** (`$30-$32`) is the harming map number of `$CF9E`: Pit sinks a block into it and loses a health
+  every 32 frames. **Ice** (`$48-$4F` under him, `$D0C3` from `$D13E`): the speed goes up to 64 either
+  way, one a frame, and comes down one a frame with nothing held; he still moves a pixel a frame, or
+  one every second frame while he slides under `$30`, so the speed is how long he slides; held against
+  his way it comes down two a frame and he is shown turned round (`$D100`, `$D11C`), moving on even
+  frames. Off the ice the speed is cut to 8 (`$D125`). On the ST `d0c3` in `pit.s` (it was not there:
+  World 1 has no ice).
+  **The types' counters start again in each screen**: when a new screen has been built (`$5C` bit 7)
+  the frame's end clears `$3F-$42` (World 1 bank 2 `$8110`, World 2 `$ABC9`), so "a kind four times
+  running" is four times a screen. On the ST `screen_reset` in `item.s` (`V_LASTSCR`); found in 2-3,
+  where the rocks came a fifth time after the camera had crossed into the second screen.
 - **World 2's enemies** (bank 2 `$9B17` on; on the ST in `w2enemy.s`): World 1's slots and kinds again, in
   code of their own: only a fifth of it is World 1's instruction for instruction, mostly because the camera's step comes off each enemy's x (`$9F17`) where
   World 1 adds it to the y. Their tables by type / 8: hit points `$BE96`, hearts' worth `$BEA5`, damage
@@ -961,8 +986,9 @@ tools/pit_test.py        the same pad script on the NES and the ST, compared fra
 tools/password.py        passwords made and read as the NES does
 tools/fortress.py        World 1's fortress: its rooms from the ROM
 tools/make_fort_states.py NES states in the fortress for the tests
-tools/make_*_state.py    NES states for the enemy tests (jumper, flock, jumper2, crawler, hopper, platform) and
-                         the chambers (make_room_state.py)
+tools/make_*_state.py    NES states for the enemy tests (jumper, flock, jumper2, crawler, hopper, platform), the
+                         chambers (make_room_state.py) and places further on in World 2's stages
+                         (make_w2_state.py)
 tools/room_test.py       a chamber on the NES and a check build, compared (scripts tools/scripts/roomNN.py)
 tools/disasm.py          ROM + code/data logs + notes -> ca65 source in build/disasm (never committed);
                          `--check` rebuilds the PRG with ca65/ld65 and compares byte for byte. Banks 0-6

@@ -1,0 +1,25 @@
+# 2-2 on the ice (build/w2_2ice.pkl, from tools/make_w2_state.py ROM 2 2880 build/w2_2ice.pkl): on a short
+# platform of ice over the drop Pit starts, lets go and slides, turns, jumps and shoots
+20 -
+12 RIGHT
+30 -
+22 LEFT
+34 -
+14 A
+34 -
+6 B
+20 -
+14 RIGHT
+30 -
+6 LEFT+B
+12 LEFT
+30 -
+10 RIGHT+A
+30 -
+12 RIGHT
+40 -
+20 LEFT
+40 -
+16 RIGHT
+12 A
+40 -
