@@ -895,6 +895,16 @@ damage, a table), read it from the disassembly rather than guessing.
   **`$EF` in the tests**: the sound engine changes it in the NMI after the frame's logic, so
   `pit_test.py` gives the test build the value of the frame before (`test_ef`), as it does with `$26`,
   and the NES's `$EF`/`$F0` at the start.
+- **The sky world** (area 8; first look, nothing on the ST yet): bank 3's second half, its own row of 22
+  JMPs at `$9C30` (`$9C8A` set-up, `$9D0B` NMI). `tools/scripts/to_sky.txt` makes `build/s8_start.pkl`
+  (it is ready about 110 frames later). `$9E2E`: `world_kind` 3, `weapons_on` `$0A`, Pit's state `$8A`
+  (flying), the three treasures (`$0153-$0155`) 2, health `$27`. A frame (`$9DC9`): `feather_timer` 255,
+  `$E431`, `$CBEE` (Pit), `$C3D9`; while the screen `$04D1` is under 14 the objects `$A79B`, `$A1FD` and
+  `$A637` (X = `$F0`); on screen 14 song `$10` when `$FE` is 2, Pit kept under x `$B8`, and at `$FE` `$FC`
+  the boss's part begins (`$81`, the frame counter cleared, `$AC93`, `$AC6A`; then `$AD4B` each frame).
+  The camera scrolls by itself. `$AB` bit 7 ends it (`$EAC1`, then area 9: the ending), bit 6 is Pit's
+  death (`$C0A0`). A code log over 8000 frames (`build/cdl/sky.cdl`, Pit kept alive) used about 1.7 KB of
+  bank 3's code (`$9C8A-$BA45`) and 1.9 KB of its data.
 - **The password screen showed zeros from the seventh character on** (found with World 2's first
   password): `pw_group` read the next group through `a4`, which the text routine uses since the font went
   far. The password itself was right (the check build writes `pw_buf`); the picture is now too.
