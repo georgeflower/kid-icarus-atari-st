@@ -65,6 +65,7 @@ printf '%-10s ' room20; FCADJ=1 python3 tools/room_test.py 20 274 room20 520 1 2
 printf '%-10s ' room22; FCADJ=1 CHAMST=0x80 python3 tools/room_test.py 22 4 room22 700 2>&1 | grep differ
 printf '%-10s ' room25; FCADJ=1 CHAMST=0x80 HEARTS=500 python3 tools/room_test.py 25 5 room25 700 2>&1 | grep differ
 printf '%-10s ' room26; FCADJ=1 CHAMST=0x80 HEARTS=500 python3 tools/room_test.py 26 5 room26 700 2>&1 | grep differ
+printf '%-10s ' w3room25; FCADJ=1 CHAMST=0x80 HEARTS=500 STATE=build/w3_room25.pkl python3 tools/room_test.py 25 5 room25 700 2>&1 | grep differ
 printf '%-10s ' credit; CARD=1 FCADJ=1 CHAMST=0x80 HEARTS=100 python3 tools/room_test.py 26 5 room26 700 2>&1 | grep differ
 printf '%-10s ' room23; HEALTH=40 FCADJ=1 CHAMST=0x80 python3 tools/room_test.py 23 5 room23 2700 2>&1 | grep differ
 printf '%-10s ' room24; FCADJ=1 CHAMST=0x80 python3 tools/room_test.py 24 5 room24 500 2>&1 | grep differ

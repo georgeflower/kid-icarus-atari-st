@@ -14,12 +14,23 @@ corridor:
         move.w  #200*LINE/4-1,%d0
 1:      clr.l   (%a0)+
         dbra    %d0,1b
-        cmp.w   #4,V_STAGE(%a5)
-        bcs.s   20f
-        bsr.s   corr_rooms                      | World 2: its corridor's colours (its background colour is
-        move.l  16*W2_CORR(%a0),%d0             | ST colour 0 there, as in its rooms)
+        bsr     corr_which
+        bmi.s   20f
+        bsr.s   corr_rooms                      | World 2 or 3: its corridor's colours (World 2's background
+        move.l  0(%a0,%d2.w),%d0                | colour is ST colour 0 there, as in its rooms)
         add.l   %d0,%a0
         bra.s   21f
+| d2.w = 16 * the corridor's place in the world's rooms (World 2 or 3), negative in World 1
+corr_which:
+        move.w  #16*W2_CORR,%d2
+        cmp.w   #4,V_STAGE(%a5)
+        bcc.s   1f
+        move.w  #16*W3_CORR,%d2
+        tst.w   V_W3(%a5)
+        bne.s   1f
+        moveq   #-1,%d2
+1:      tst.w   %d2
+        rts
 | World 2's rooms unpacked clear of the window the corridor is drawn in; a0 = their table
 corr_rooms:
         move.l  #190000,%d1
@@ -41,13 +52,13 @@ corr_rooms:
         moveq   #7,%d7                          | (8 frames of black, as the NES)
 3:      bsr     wait_vbl
         dbra    %d7,3b
-        cmp.w   #4,V_STAGE(%a5)
-        bcs.s   22f
+        bsr.s   corr_which
+        bmi.s   22f
         bsr.s   corr_rooms                      | World 2: the corridor's screen ($B802: rocks above and
-        move.l  %a0,%a1                         | below, no doorways) as a room's, NES line 32 at the top
-        move.l  16*W2_CORR+4(%a1),%d0
+        move.l  %a0,%a1                         | below, no doorways) as a room's, NES line 32 at the top;
+        move.l  4(%a1,%d2.w),%d0                | World 3's the first of its pairs ($7731)
         lea     0(%a1,%d0.l),%a3
-        move.l  16*W2_CORR+8(%a1),%d0
+        move.l  8(%a1,%d2.w),%d0
         lea     0(%a1,%d0.l),%a4
         moveq   #2,%d0
         bsr     room_draw

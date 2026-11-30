@@ -39,12 +39,15 @@ chamber:
         lea     stage_table(%pc),%a0            | (far: from a table in reach)
         tst.w   V_RW2(%a5)
         bne.s   21f
+        tst.w   V_W3(%a5)
+        bne.s   23f
         add.l   #door_rooms-stage_table,%a0
         move.b  0(%a0,%d0.w),%d0
         lsl.w   #4,%d0
         lea     stage_table(%pc),%a0
         add.l   #room_table-stage_table,%a0
         bra.s   22f
+23:     add.l   #w3_door_rooms-w2_door_rooms,%a0 | World 3's rooms ($7731), as World 2's
 21:     add.l   #w2_door_rooms-stage_table,%a0  | World 2's rooms ($BB0A)
         move.b  0(%a0,%d0.w),%d0
         lsl.w   #4,%d0

@@ -141,7 +141,7 @@ f_wizard:
         bsr.s   1f
         movem.l (%sp)+,%d7/%a2-%a3
 9:      rts
-1:      bsr     esamples                        | $E0BF
+1:      bsr     esamples_far                        | $E0BF
         moveq   #7,%d0
         and.b   E_FL(%a2),%d0
         beq.s   4f
@@ -427,7 +427,7 @@ f_walker:
         bne.s   1f
         move.b  #0xF8,(%a0)
         bra     f_harm
-1:      bsr     touch_pit                       | $DA41
+1:      bsr     touch_pit_far                       | $DA41
         bsr     f_wai                           | $8669
         bsr     move_obj                        | $DBF8
         moveq   #0,%d0                          | $86D3: 0-3 for $38, 6-9 for $40

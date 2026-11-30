@@ -3,15 +3,15 @@
 | pack, the title's and the fortress's are read into the scroll buffers' memory, which is free then (the
 | picture is made black first, and everything in the buffers is drawn again after the unpacking), so they
 | cost no memory of their own. Two things have to stay while the picture is in use and go into the pack
-| buffer (V_PACKB, PACKSIZE bytes above the save slots): World 2's rooms (pack 8, kept until something
+| buffer (V_PACKB, PACKSIZE bytes above the save slots): World 2's or 3's rooms (pack 8, 16, kept until something
 | else is put there) and the fortress's rooms (fort_start copies its pack's first part there).
 | Other builds (the tests') keep the packs in the program.
 | A file is read by GEMDOS with the system's own VBL routine back (its floppy code counts on it); the
 | keyboard stays ours, so the pad is right when the game goes on. With the file missing the game ends
 | and says which (leave_super).
 | d0.w = a pack's number (0-2 World 1's stages, 3 its fortress, 4-6 World 2's stages, 7 the title, 8 World
-| 2's rooms, 9 World 2's fortress, 10-11 the worlds' pictures) -> a0 = its bytes, a2 = their end. Uses d0, d1.
-| 2's rooms) -> a0 = its bytes, a2 = their end. Uses d0, d1.
+| 2's rooms, 9 World 2's fortress, 10-11 and 15 the worlds' pictures, 12-14 World 3's stages, 16 its
+| rooms) -> a0 = its bytes, a2 = their end. Uses d0, d1.
 pack_get:
 .ifndef DISKDATA
         lea     stage_table(%pc),%a0
@@ -25,6 +25,8 @@ pack_get:
         movem.l %d2-%d7/%a1/%a3-%a6,-(%sp)
         move.w  %d0,%d7
         cmp.w   #8,%d7
+        beq.s   1f
+        cmp.w   #16,%d7                         | (World 3's rooms too)
         beq.s   1f
         bsr     all_black_far                   | into the scroll buffers' memory
         move.l  V_BUF(%a5),%a3

@@ -30,12 +30,14 @@ def main():
     ap.add_argument("--hearts", type=int, default=50)
     ap.add_argument("--skill", type=int, default=0, help="skill at the start (the god's gift, $24, wants 10000)")
     ap.add_argument("--out", help="where to save (default build/w1_roomNN.pkl)")
+    ap.add_argument("--start", help="the stage's state to start from (default build/w1_1.pkl; World 3's: "
+                    "build/w3_1.pkl)")
     ap.add_argument("--cdl")
     ap.add_argument("--play", type=int, default=0)
     ap.add_argument("--seed", type=int, default=1)
     args = ap.parse_args()
     door = int(args.door, 16)
-    start = os.path.join(ROOT, "build", "w1_1.pkl")
+    start = args.start or os.path.join(ROOT, "build", "w1_1.pkl")
     if not os.path.exists(start):
         subprocess.run([sys.executable, os.path.join(HERE, "nesrun.py"), args.rom, "--input",
                         os.path.join(HERE, "scripts", "to_1_1.txt"), "--save", start], check=True)
@@ -48,8 +50,9 @@ def main():
     nes.ram[0x14B] = args.hearts >> 8
     nes.ram[0x134], nes.ram[0x135], nes.ram[0x136] = args.skill & 255, args.skill >> 8 & 255, args.skill >> 16
     nes.pad = nesrun.parse_buttons("RIGHT")
+    ring = 0x500
     for r in (9, 10):
-        nes.ram[0x500 + r * 16 + 4] = door
+        nes.ram[ring + r * 16 + 4] = door
     for f in range(400):
         nes.frame()
         if f == 60:

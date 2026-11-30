@@ -840,7 +840,7 @@ def packs_out(L, datadir):
     assert nums == list(range(len(nums)))
     L.append("PACK_MAX = %d                   | the largest pack" % max(len(d) for _, d in PACKS.values()))
     L.append("PACK_RES = %d                   | the pack buffer: a fortress's rooms or World 2's rooms"
-             % max(FORT_RES + [len(PACKS[8][1]) if 8 in PACKS else 0]))
+             % max(FORT_RES + [len(PACKS[n][1]) for n in (8, 16) if n in PACKS]))
     L.append(".ifdef DISKDATA")
     L.append("pack_names:                     | per pack 20 bytes: its file on the disk")
     for n in nums:
@@ -1509,6 +1509,29 @@ def main():
     assert lzpack.unpack(w2pk) == w2raw
     add_pack(8, "ROOMS2.DAT", w2pk)
     report.append("World 2's rooms: %d bytes packed to %d" % (len(w2raw), len(w2pk)))
+    # World 3's rooms: the same pairs in its list ($7731, as World 1's $7BF6) and its chambers' colours ($78CC);
+    # the last is its corridor's screen (the first of every pair). A pack as World 2's (16).
+    w3r = World3(args.rom)
+    w3rpal = [w3r.b(w3r.A(0x7DA7) + i) for i in range(32)]
+    w3rooms, w3door = [], []
+    for d in range(8):
+        ptr = w3r.w(w3r.A(0x7BF6) + 2 * (pairs[d] + 1))
+        if ptr not in w3rooms:
+            w3rooms.append(ptr)
+        w3door.append(w3rooms.index(ptr))
+    w3rooms.append(w3r.w(w3r.A(0x7BF6)))
+    L.append("W3_CORR = %d                    | the corridor's place among World 3's rooms" % (len(w3rooms) - 1))
+    L.append("w3_door_rooms:                  | World 3: the room behind doors $20-$27")
+    L.append("        .byte " + ",".join("%d" % r for r in w3door))
+    L.append("        .even")
+    w3raw, w3offs = bytearray(), []
+    for k, ptr in enumerate(w3rooms):
+        w3offs.append(room_out(w3r, w3rpal, k, ptr, "w3r", w3rpal[0] if w3rpal[0] & 0x3F != 0x0F else None, w3raw))
+    head = b"".join((o + 16 * len(w3rooms)).to_bytes(4, "big") for offs in w3offs for o in offs)
+    w3raw = head + bytes(w3raw)
+    w3pk = lzpack.pack(w3raw)
+    add_pack(16, "ROOMS3.DAT", w3pk)
+    report.append("World 3's rooms: %d bytes packed to %d" % (len(w3raw), len(w3pk)))
 
     stage_buf = max(stage_buf, title_screen(args.rom, PL), fortress_data(args.rom, PL, base),
                     fortress_data(args.rom, PL, base, 1))

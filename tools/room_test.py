@@ -96,6 +96,9 @@ if SHOP:
     syms += ['--defsym', 'CHAMKIND=%d' % KIND]
 if len(sys.argv) > 5:
     syms += ['--defsym', 'CHAMRNG=%s' % sys.argv[5]]
+if pickle.load(open(os.environ.get('STATE') or ROOT + '/build/w1_room%02x.pkl' % door, 'rb')).ram[0xA0] == 6:
+    # a World 3 room (its tables and rooms: V_W3)
+    syms += ['--defsym', 'TEST_W3=1']
 if os.environ.get('CHAMST'):
     syms += ['--defsym', 'CHAMST=%s' % os.environ['CHAMST']]
 B_ = 'build/pw'

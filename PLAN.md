@@ -187,7 +187,8 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Done in World 3: its enemies (the horned one with its orbiters, the thief, the big flyer and its shot;
   World 1's flyer, hopper and pop-up's shot as World 3 has them) and its pictures (`PICS3.DAT`); seven
   tests match the NES.
-- Next in World 3: its rooms' look, the platform's picture, then its fortress. Memory: about 389 KB of
+- Done in World 3: its chambers and its score corridor in its own look (`ROOMS3.DAT`).
+- Next in World 3: the platform's picture, then its fortress. Memory: about 389 KB of
   about 392 on EmuTOS 512k (World 3's pictures are the largest set: 10.9 KB unpacked).
 - The picture moves every second frame while scrolling (2 pixels at 30 a second). If that shows on the
   real machine: 16 buffers of 1 pixel do not fit; sync scrolling would be the way.

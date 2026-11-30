@@ -139,6 +139,10 @@ w2_rooms:
         movem.l %d2-%d7/%a1-%a6,-(%sp)
         move.l  %d1,%d7
         moveq   #8,%d0
+        tst.w   V_W3(%a5)                       | (World 3's: pack 16)
+        beq.s   1f
+        moveq   #16,%d0
+1:
         bsr     pack_get
         move.l  V_BUF(%a5),%a1
         add.l   %d7,%a1

@@ -863,7 +863,12 @@ damage, a table), read it from the disassembly rather than guessing.
   the first row, `$99C1`): a row past them reads the ring again, 480 lines up (`V_RINGE` in `sample_at`).
   Found with World 3's thieves; World 1's tests match as before. `w2_run_poses` sets the flags of the
   caller's `lda` (`$C4CD` begins with `bpl`: poses `$80` and up are `$C667`'s).
-  Not done: World 3's rooms (World 1's are drawn), its fortress.
+  **Its rooms and corridor**: the same pairs (`$8208`) in its own list (`$7731`) and colours (`$78CC`),
+  as World 2's: a pack (16, `ROOMS3.DAT`) read into the pack buffer and unpacked behind buffer 3's window
+  (`w2_rooms` takes pack 16 with `V_W3`; `w3_door_rooms`, `W3_CORR` for the corridor, the first screen of
+  the pairs). `tools/make_room_state.py ... 25 --start build/w3_1.pkl --out build/w3_room25.pkl` makes a
+  World 3 room's state; `room_test.py` with that `STATE` builds its check build with `TEST_W3` (area 6),
+  and the shop matches. Not done: its fortress.
 - **The password screen showed zeros from the seventh character on** (found with World 2's first
   password): `pw_group` read the next group through `a4`, which the text routine uses since the font went
   far. The password itself was right (the check build writes `pw_buf`); the picture is now too.
