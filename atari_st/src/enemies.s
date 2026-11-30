@@ -86,10 +86,10 @@ esamples:
         bsr     sample_at
         move.b  %d0,ES5(%a5)
         add.b   #16,%d2
-        bsr     sample_at
+        bsr     sample_under
         move.b  %d0,ES3(%a5)
         subq.b  #8,%d3
-        bsr     sample_at
+        bsr     sample_under
         move.b  %d0,ES4(%a5)
         sub.b   #16,%d2
         bsr     sample_at

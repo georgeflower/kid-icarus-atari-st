@@ -6,6 +6,9 @@ screen, $FD, is FD or less, if given), Pit is put at x X (if given) and let down
 state is saved with the enemies' slots empty and the types' counters cleared.
 
     tools/make_w3_state.py ext/KidIcarus.nes N SCREEN OUT.pkl [X [FD]]
+
+With KEEP=1 in the environment the slots are emptied only while the camera climbs, so what the screen
+places when it is reached (a jumper at its line) is kept.
 """
 import os
 import pickle
@@ -47,9 +50,11 @@ def main():
         raise SystemExit("the camera only came to screen %d" % nes.ram[0x4D1])
     if x is not None:
         nes.ram[0x723] = x
+    keep = os.environ.get("KEEP") == "1"
     for k in range(400):
         nes.ram[0x728], nes.ram[0xA6] = 0x7F, 7
-        empty(nes)
+        if not keep:
+            empty(nes)
         nes.frame()
         if k > 20 and nes.ram[0x1E] == 0 and nes.ram[0x1D] == 0 and nes.ram[0x1C] == 0 and nes.ram[0x3A] == 0:
             break
@@ -57,9 +62,11 @@ def main():
         raise SystemExit("Pit did not come to stand (y %d)" % nes.ram[0x720])
     nes.ram[0x728] = 0
     for _ in range(4):
-        empty(nes)
+        if not keep:
+            empty(nes)
         nes.frame()
-    empty(nes)
+    if not keep:
+        empty(nes)
     for a in range(0x3F, 0x43):                 # (the types' counters as when the screen was entered)
         nes.ram[a] = 0
     pickle.dump(nes, open(out, "wb"))

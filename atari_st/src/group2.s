@@ -90,9 +90,11 @@ flyer40:
         bcc     g_gone
         cmp.b   #0xF8,E_Y(%a2)
         bcc     g_gone
+        tst.w   V_W3(%a5)                       | (World 3's, $84E9: it does not go down with the camera)
+        bne.s   0f
         move.w  V_SCROLLED(%a5),%d1
         add.b   %d1,E_Y(%a2)
-        moveq   #0x30,%d4                       | $857A / $85D6
+0:      moveq   #0x30,%d4                       | $857A / $85D6
         cmp.w   #2,%d0
         beq.s   3f
         moveq   #0x60,%d5                       | $8511: across, between lines $30 and $60
@@ -160,7 +162,14 @@ g_hit3:                                         | (World 2's flyer too: $9E87)
         bcc.s   4f
         moveq   #1,%d0
 4:      move.b  #0xFE,(%a3)                     | a 16 x 16 picture from x - 4
-        move.b  %d0,1(%a3)
+        tst.w   V_W3(%a5)                       | (World 3's, $85F1: poses $94/$95 of $C4CD by frame
+        beq.s   6f                              | counter bit 3)
+        move.b  #0xFC,(%a3)
+        moveq   #62,%d0
+        btst    #3,FC(%a5)
+        bne.s   6f
+        moveq   #63,%d0
+6:      move.b  %d0,1(%a3)
         move.b  E_X(%a2),%d0
         subq.b  #4,%d0
         move.b  %d0,2(%a3)
@@ -184,6 +193,10 @@ g_wait:
         clr.b   E_VY(%a2)
         move.b  #FLYER_HP,G_HP(%a2)
         clr.b   G_FL(%a2)
+        tst.w   V_W3(%a5)
+        beq.s   0f
+        bsr     w3_hp_set                       | (World 3: its table, $855D)
+0:
         addq.b  #1,E_FL(%a2)
 9:      rts
 
@@ -384,7 +397,17 @@ hopper:
         beq.s   4f
         moveq   #9,%d0
 4:      move.b  #0xFE,(%a3)
-        move.b  %d0,1(%a3)
+        tst.w   V_W3(%a5)                       | (World 3's, $87D5: poses $50-$53 of $C4CD, +1 not going
+        beq.s   6f                              | left, +2 with frame counter bit 3)
+        move.b  #0xFC,(%a3)
+        moveq   #64,%d0
+        tst.b   E_VX(%a2)
+        bmi.s   5f
+        addq.b  #1,%d0
+5:      btst    #3,FC(%a5)
+        beq.s   6f
+        addq.b  #2,%d0
+6:      move.b  %d0,1(%a3)
         move.b  E_X(%a2),%d0
         subq.b  #4,%d0
         move.b  %d0,2(%a3)
@@ -458,6 +481,10 @@ h_wait:
         move.b  #0x80,6(%a2)
         move.b  #HOP_HP,G_HP(%a2)
         clr.b   G_FL(%a2)
+        tst.w   V_W3(%a5)
+        beq.s   0f
+        bsr     w3_hp_set                       | (World 3: its table, $855D)
+0:
         move.b  #0xF0,E_Y(%a2)
         move.w  %d7,%d0
         lsl.b   #5,%d0
@@ -511,10 +538,10 @@ platform:
         bsr     sample_at
         move.b  %d0,ES5(%a5)
         add.b   #16,%d2
-        bsr     sample_at
+        bsr     sample_under
         move.b  %d0,ES3(%a5)
         sub.b   #0x28,%d3
-        bsr     sample_at
+        bsr     sample_under
         move.b  %d0,ES4(%a5)
         sub.b   #16,%d2
         bsr     sample_at

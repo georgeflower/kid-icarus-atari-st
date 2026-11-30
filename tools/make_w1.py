@@ -116,7 +116,8 @@ def w2_run_poses(rom_path, poses, slot=0x60, bank=2):
         for i in range(0x200 + slot, 0x220 + slot):
             nes.ram[i] = 0xF8
         c.a, c.x, c.y = pose, slot, 0
-        c.pc = romrev.where(rom_path, 7, 0xC4CD)
+        c.p = (c.p & 0x7D) | (pose & 0x80) | (0 if pose else 2)    # (the flags of the caller's lda: $C4CD
+        c.pc = romrev.where(rom_path, 7, 0xC4CD)                    # starts with bpl)
         c.stPushWord(0xFFF0 - 1)
         steps = 0
         while c.pc != 0xFFF0:
@@ -1114,7 +1115,7 @@ def main():
                   ("w2_spr8", [sprite8(w2o, 0xF5, 0, w2sp[8:12], base)])])
     # World 3's: World 1's kinds in its tiles and colours (0-29, the jumper, the flock, the platform at World
     # 1's places), then from 46 its own: the horned one ($58: poses $54, $56 of $C4CD), its orbiters (tiles
-    # $C8, $C9 at (y, x), palette 2)
+    # $C8, $C9 at (y, x), palette 2), the thief
     w3o = World3(args.rom)
     w3pal = w3o.palette(0)
     w3s16, w3j, w3f = world_pics(w3o, w3pal)
@@ -1126,6 +1127,22 @@ def main():
                              w3sp[4 * (sp[0][2] & 3):4 * (sp[0][2] & 3) + 4], base))
     for t in (0xC8, 0xC9):
         w3own.append(compose(w3o, [(t, 0, 4, 8)], 16, w3sp[8:12], base))
+    for n in (0x63, 0x65):                      # 50-51: the thief ($38: poses $63, $65 of $C4CD)
+        sp = w2_run_poses(args.rom, [n], bank=3)[n]
+        w3own.append(compose(w3o, [(t, a & 0xC0, dx + 4, dy + 9) for dy, t, a, dx in sp], 16,
+                             w3sp[4 * (sp[0][2] & 3):4 * (sp[0][2] & 3) + 4], base))
+    for k in range(4):                          # 52-59: the big flyer ($60: $8D72, five sprites a pose), its
+        sp = [tuple(w3o.prg[3 * 0x4000 + 0x0D72 + 20 * k + 4 * i + j] for j in range(4)) for i in range(5)]
+        for lo, hi in ((-8, 8), (8, 16)):       # left 16 pixels from x - 8 and right 8 from x + 8
+            w3own.append(compose(w3o, [(t, a & 0xC0, ((dx + 128) & 255) - 128 - lo, (dy + 8) & 255)
+                                       for dy, t, a, dx in sp if lo <= ((dx + 128) & 255) - 128 < hi],
+                                 16, w3sp[8:12], base))
+    for a in (0, 0x40):                         # 60-61: its shot (tile $A9, mirrored going right)
+        w3own.append(compose(w3o, [(0xA9, a, 4, 8)], 16, w3sp[8:12], base))
+    for n in (0x94, 0x95, 0x50, 0x51, 0x52, 0x53):   # 62-63: the flyer ($40: poses $94, $95 of $C4CD);
+        sp = w2_run_poses(args.rom, [n], bank=3)[n]     # 64-67: the hopper ($50: poses $50-$53)
+        w3own.append(compose(w3o, [(t, a & 0xC0, dx + 4, dy + 9) for dy, t, a, dx in sp], 16,
+                             w3sp[4 * (sp[0][2] & 3):4 * (sp[0][2] & 3) + 4], base))
     WSETS.append([("spr16_gfx", w3s16), ("jumper_gfx", w3j), ("flock_gfx", w3f),
                   ("plat_gfx", [compose(w3o, [(0x9A, 0, 0, 0), (0x9A, 0, 8, 0)], 8, w3pal[20:24], base)]),
                   ("w3_own", w3own)])

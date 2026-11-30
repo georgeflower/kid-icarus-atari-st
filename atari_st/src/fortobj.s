@@ -270,7 +270,7 @@ f_snakes:
         lsl.b   #4,%d0
         move.b  %d0,E_Y(%a2)
         move.b  PX(%a5),E_X(%a2)
-        bsr     esamples
+        bsr     esamples_far
         clr.b   V_JAR(%a5)
         cmp.b   #0x6F,ES5(%a5)
         bne.s   9f
@@ -300,7 +300,7 @@ f_snakes:
         bne.s   4f
         bsr.s   f_snake_in
         bra.s   41f
-4:      bsr     walker                          | $851C, $DEEA
+4:      bsr     walker_far                          | $851C, $DEEA
 41:     movem.l (%sp)+,%d7/%a2-%a3
 5:      addq.w  #1,%d7
         cmp.w   #4,%d7
@@ -348,7 +348,7 @@ f_flyer:                                        | $83CC
         subq.b  #1,%d0
         beq     l_puff                          | $88A7
         subq.b  #1,%d0
-        bne     dying_noscroll                  | 3: $DD9D
+        bne     dying_noscroll_far                  | 3: $DD9D
         bsr     hit_arrows                      | $83E8: $D9C8
         bne.s   3f
         move.b  #0xF8,(%a0)                     | $83FC: the arrow goes
@@ -417,13 +417,13 @@ f_walkers:
         bne.s   1b
         rts
 f_walker:
-        bsr     esamples                        | $E0BF
+        bsr     esamples_far                        | $E0BF
         moveq   #7,%d0
         and.b   E_FL(%a2),%d0
         beq     f_wplace
         subq.b  #1,%d0
-        bne     dying_noscroll                  | 2: $DD9D
-        bsr     hit_all                         | $8623: $D9C8, $DA1F
+        bne     dying_noscroll_far                  | 2: $DD9D
+        bsr     hit_all_far                         | $8623: $D9C8, $DA1F
         bne.s   1f
         move.b  #0xF8,(%a0)
         bra     f_harm

@@ -29,14 +29,31 @@ AW      = V_AW+1                        | arrow_wait, $1F
 sample:
         add.b   PY(%a5),%d2
         add.b   PX(%a5),%d3
+| d0 = the map number under the place sample_at (y - 16, x) reads: the NES reads the next row of its map
+| ($E093: ($00),y with y = $10), which is the row below even where y - 16 + 16 passes 255 (an enemy at the
+| top samples at y - 7: line 249)
+sample_under:
+        tst.w   V_W2(%a5)
+        bne.s   sample_at
+        moveq   #0,%d0
+        move.b  %d2,%d0
+        sub.b   #16,%d0
+        add.w   #16,%d0
+        bra.s   1f
 | d0 = map number at screen (y d2.b, x d3.b) (keeps d2, d3)
 sample_at:
         tst.w   V_W2(%a5)                       | (a sideways stage: $AAE1)
         bne     w2_sample
         moveq   #0,%d0
         move.b  %d2,%d0
-        add.w   V_CAM(%a5),%d0
-        lsr.w   #4,%d0
+1:      add.w   V_CAM(%a5),%d0
+        move.w  V_CAM(%a5),%d1                  | The NES keeps two screens of the map, the camera's top one
+        cmp.w   V_RINGC(%a5),%d1                | and the one below, as a ring of 30 rows ($0500, $05F0, and
+        bne.s   5f                              | $06E0 a copy of the first row): a line past them reads the
+6:      cmp.w   V_RINGE(%a5),%d0                | ring again, 480 lines up
+        bcs.s   4f
+        sub.w   #480,%d0
+4:      lsr.w   #4,%d0
         cmp.w   V_SROWS(%a5),%d0
         bcc.s   9f
         lsl.w   #4,%d0
@@ -49,6 +66,19 @@ sample_at:
         rts
 9:      moveq   #0,%d0                          | below the stage: nothing to stand on
         rts
+5:      move.w  %d1,V_RINGC(%a5)                | (the ring's end for this camera, worked out once)
+        move.w  #0x7FFF,V_RINGE(%a5)
+        tst.w   %d1
+        bmi.s   6b
+        move.l  %d0,-(%sp)
+        moveq   #0,%d0
+        move.w  %d1,%d0
+        divu    #240,%d0
+        mulu    #240,%d0
+        add.w   #480,%d0
+        move.w  %d0,V_RINGE(%a5)
+        move.l  (%sp)+,%d0
+        bra.s   6b
 
 take_samples:                                   | $DFF0
         lea     sample_points(%pc),%a2

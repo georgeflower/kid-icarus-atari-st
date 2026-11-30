@@ -838,8 +838,32 @@ damage, a table), read it from the disassembly rather than guessing.
   (`stage_no`: entries 3-5 of `stage_table` and `stage_doors`, packs 12-14 `STAGE31.DAT`...; `w3_hearts`,
   `w3_hp`, `w3_fixed`, `w3_items`), song `$04`; the password's area 6 both ways; the pause screen's 3-s.
   `make START_W3=1` (with `START_STAGE`) starts there. `tools/scripts/to_3_1.txt` makes `build/w3_1.pkl`;
-  `w3_walk.txt` from it matches the NES (with the snakes and pop-ups waiting). Not done: its enemies of
-  its own, its pictures (World 1's are used), its rooms (World 1's are drawn), its fortress.
+  `w3_walk.txt` from it matches the NES (with the snakes and pop-ups waiting).
+  **Its enemies** (on the ST in `w3enemy.s`, called from `group2`'s slot loop through `w3_g2`): `$58`, the
+  horned one (`$8808`, slot `$60` only: no hit points, one hit ends it; up and down by `$8859`; three
+  orbiters of type `$08` in the other slots, `$88E1`, swinging their x speed between -128 and 124 around
+  it, with hit points and no points); `$38`, the thief (`$8A02`: waits for its quarter of `$FD`, comes at
+  the top on ground, arrows do it no harm, it steals a weapon as World 2's, turns to Pit when level and
+  runs; it walks as the jumper, `j_ai`); `$60`, the big flyer (`$8B97`: slots `$70`/`$90` emptied each
+  frame, `$80` its one diagonal shot, `$8C4D`; five sprites, drawn as a 16 and an 8 pixel picture through
+  slot `$70`'s entry, `w3_bhalf`). World 1's kinds with differences: the flyer `$40` does not go down with
+  the camera (`$84E9`) and has poses `$94/$95`; the hopper `$50` poses `$50-$53`; both take World 3's hit
+  points (`w3_hp`); the pop-up's shot goes when it touches Pit and moves a pixel a frame (`$9423`). The
+  snakes, the pop-up, the jumper and the platform are World 1's. Its pictures are `PICS3.DAT` (pack 15):
+  World 1's kinds in World 3's tiles (0-29, the jumper, the flock, the platform at World 1's places), then
+  its own from 46. Tests (states by `tools/make_w3_state.py ROM N SCREEN OUT [X [FD]]`, `KEEP=1` to keep
+  what the screen places): `w3_58` (3-1 screen 2, `w3_1b.pkl`), `w3_38` (screen 7, x `$A0`, `w3_1c`),
+  `w3_60` (screen 10, x `$80`, `w3_1d`), `w3_40`/`w3_50` (`w3_stand.txt` in 3-2 screens 4 and 10, x `$80`,
+  `w3_2s4`, `w3_2s10`), `w3_jump` (3-2 screen 1, `KEEP=1`, `$FD` `$93`, x `$80`, `w3_2j`, with `--poke
+  7C1=69`); all match the NES. `to_3_2.txt`, `to_3_3.txt` make `w3_2.pkl`, `w3_3.pkl`.
+  **An enemy's samples** (`$E093`): the block under a sample is the next row of the NES's map (`($00),y`
+  with y `$10`), not the sample at y + 16 as a byte: an enemy at the top samples at y - 7 (line 249),
+  and the row under it is line 265 (`sample_under`). And the NES keeps only two screens of the map, the
+  camera's top one and the one under it, as a ring of 30 rows (`$0500`, `$05F0`, with `$06E0` a copy of
+  the first row, `$99C1`): a row past them reads the ring again, 480 lines up (`V_RINGE` in `sample_at`).
+  Found with World 3's thieves; World 1's tests match as before. `w2_run_poses` sets the flags of the
+  caller's `lda` (`$C4CD` begins with `bpl`: poses `$80` and up are `$C667`'s).
+  Not done: World 3's rooms (World 1's are drawn), its fortress.
 - **The password screen showed zeros from the seventh character on** (found with World 2's first
   password): `pw_group` read the next group through `a4`, which the text routine uses since the font went
   far. The password itself was right (the check build writes `pw_buf`); the picture is now too.
@@ -899,7 +923,8 @@ damage, a table), read it from the disassembly rather than guessing.
   window in use for the corridor), which puts the stage's pack out of the pack buffer: a stage begun
   again after a chamber reads its file again. With the snakes the game was at about 382 KB; with all of World 2's enemies at about 390 KB; with the packs read into the scroll buffers' memory and the item and harp in, about 387 KB (a save slot more: 41); with the worlds' pictures out of the program, about 385 KB.
 - **The worlds' pictures** (`pics_load` in `main.s`): each world's own sprite pictures are a pack (10:
-  `PICS1.DAT`, World 1 and its fortress; 11: `PICS2.DAT`, World 2 and its fortress), unpacked behind the
+  `PICS1.DAT`, World 1 and its fortress; 11: `PICS2.DAT`, World 2 and its fortress; 15: `PICS3.DAT`,
+  World 3), unpacked behind the
   stage in `stage_buf` (`wpics`: the offset is the largest stage, fortress or title, so nothing else
   writes there) and read only when the world changes (`V_PICN`). Their labels are equates into it
   (`spr16_gfx`, `jumper_gfx`, `flock_gfx`, `plat_gfx`; `w2_plat_gfx`, `w2_spr8`). Both worlds' 16 x 16

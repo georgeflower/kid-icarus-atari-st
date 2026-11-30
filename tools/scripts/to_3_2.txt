@@ -1,0 +1,13 @@
+# Start in 3-2 (area 6) through CONTINUE: the save slot poked on the menu.
+# $A0: 2 World 1, 3 its fortress, 4 World 2, 5 fortress, 6 World 3, 7 fortress, 8 the sky world.
+300 -
+5 START
+60 -
+poke 6028 06
+poke 6029 01
+poke 602D 06
+poke 602E 01
+5 DOWN
+10 -
+5 START
+400 -

@@ -300,7 +300,10 @@ V_B2P           = V_WHUD+106            | 12 x 2: the body's pieces as shown (y,
 V_FBD           = V_WHUD+130            | .l  the burst's piece's picture from V_FPIC
 V_PICN          = V_WHUD+134            | .w  the world whose pictures are in wpics, -1: none (pics_load)
 V_W3            = V_WHUD+136            | .w  1: World 3 (its stages are 0-2, with World 1's code and World 3's tables)
-V_SIZE          = V_WHUD+138
+V_RINGC         = V_WHUD+138            | .w  the camera V_RINGE was worked out for (sample_at)
+V_RINGE         = V_WHUD+140            | .w  the line where the NES's two screens of map end (sample_at)
+V_BIGP          = V_WHUD+142            | .b  the big flyer's picture this frame (World 3, w3enemy.s)
+V_SIZE          = V_WHUD+144
 .ifdef DISKDATA
 PACKSIZE        = (PACK_RES+255) & -256         | the pack buffer: what has to stay (disk.s)
 .else
@@ -392,6 +395,7 @@ start:
         add.l   #PACKSIZE,%d0
         move.w  #-1,V_PACKN(%a5)
         move.w  #-1,V_PICN(%a5)
+        move.w  #-1,V_RINGC(%a5)
         move.l  %d0,V_TESTP(%a5)
         add.l   #TESTSIZE,%d0
         add.l   #STACKRES,%d0
@@ -2452,6 +2456,12 @@ arrows_far:
         bra     arrows
 hurt_pit_far:
         bra     hurt_pit
+walker_far:
+        bra     walker
+dying_noscroll_far:
+        bra     dying_noscroll
+hit_all_far:
+        bra     hit_all
 leave_far:
         bra     leave
 pack_get_far:
