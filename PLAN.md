@@ -176,11 +176,12 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   a second data file, the same code as the first fortress, and its boss (the head that bounces about
   with its body trailing behind). It matches the NES frame by frame, the boss to his end and treasure
   (`fort2_walk`, `fort2_boss`, `fort2_end`). After it the game goes back to 1-1.
+- Done, memory: each world's own sprite pictures are a file (`PICS1.DAT`, `PICS2.DAT`, about 7 KB
+  each unpacked), read when the world changes into one place behind the stage. The program is 5 KB
+  smaller (102 KB); about 385 KB of about 392 on EmuTOS 512k. World 3's pictures will cost nothing
+  while they are no larger than World 1's.
 - Next: World 3 (it scrolls up like World 1: bank 3's code, its tables in WRAM from `$A790`), its
-  fortress, then the sky world. Memory first: about 390 KB of about 392 on EmuTOS 512k; each world's own
-  pictures should leave the program for its files before World 3 goes in.
-- Memory, before World 3: each world's own pictures out of the program (World 1's and World 2's are
-  both in it: about 5 KB each).
+  fortress, then the sky world.
 - The picture moves every second frame while scrolling (2 pixels at 30 a second). If that shows on the
   real machine: 16 buffers of 1 pixel do not fit; sync scrolling would be the way.
 

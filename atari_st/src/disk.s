@@ -9,8 +9,8 @@
 | A file is read by GEMDOS with the system's own VBL routine back (its floppy code counts on it); the
 | keyboard stays ours, so the pad is right when the game goes on. With the file missing the game ends
 | and says which (leave_super).
-
 | d0.w = a pack's number (0-2 World 1's stages, 3 its fortress, 4-6 World 2's stages, 7 the title, 8 World
+| 2's rooms, 9 World 2's fortress, 10-11 the worlds' pictures) -> a0 = its bytes, a2 = their end. Uses d0, d1.
 | 2's rooms) -> a0 = its bytes, a2 = their end. Uses d0, d1.
 pack_get:
 .ifndef DISKDATA

@@ -554,11 +554,7 @@ pos_step:
 draw_walkers:
         lea     V_ESPR(%a5),%a2                 | the pop-ups: 16 x 16 pictures
         lea     V_EN(%a5),%a4
-        far     spr16_gfx,%a1                   | (far: past 32 KB in the test build)
-        tst.w   V_W2(%a5)                       | (World 2: its own pictures for 10-20)
-        beq.s   0f
-        far     w2_spr16-10*160,%a1
-0:
+        far     spr16_gfx,%a1                   | (the world's own: pics_load)
         moveq   #4,%d4
         moveq   #8,%d5
         bsr     draw_big

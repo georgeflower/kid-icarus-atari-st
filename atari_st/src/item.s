@@ -129,10 +129,7 @@ it_gone:
         rts
 it_show:
         moveq   #28,%d0                         | the harp, or the drink
-        tst.w   V_W2(%a5)
-        beq.s   4f
-        moveq   #40,%d0
-4:      tst.b   2(%a2)
+        tst.b   2(%a2)
         beq.s   5f
         addq.w  #1,%d0
 5:      move.w  %d0,V_ITEMPIC(%a5)
@@ -143,10 +140,7 @@ draw_item:
         move.w  V_ITEMPIC(%a5),%d0
         bmi.s   9f
         far     spr16_gfx,%a0
-        tst.w   V_W2(%a5)
-        beq.s   1f
-        far     w2_spr16-10*160,%a0
-1:      mulu    #160,%d0
+        mulu    #160,%d0
         add.l   %d0,%a0
         moveq   #0,%d3
         move.b  V_ITEM(%a5),%d3
@@ -178,13 +172,10 @@ hamt_tick:
 
 | $DF9D for the enemy at a2 (a3 = its picture entry): nothing while the timer is 0. With the timer at 1,
 | or the enemy off the picture, the enemy is gone ($DFDF) and its frame goes on as the NES's does. Else it
-| is shown as a hammer (picture 27, World 2: 39; hammer_form2: d1), sinks a line every fourth frame, and
+| is shown as a hammer (picture 27; hammer_form2: d1), sinks a line every fourth frame, and
 | its frame ends here: this routine does not come back to its caller.
 hammer_form:
         moveq   #27,%d1
-        tst.w   V_W2(%a5)
-        beq.s   hammer_form2
-        moveq   #39,%d1
 hammer_form2:
         move.w  V_HAMT(%a5),%d0
         beq.s   9f

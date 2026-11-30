@@ -25,7 +25,7 @@ shoots up. Space or Alt work as fire. In a shop, jump into an item to buy it; H 
 In the fortress Return takes the hammer in hand or puts it away.
 Esc or Tab shows the pause screen with what Pit has; Q there goes back to the desktop. When Pit dies the
 game shows his password; CONTINUE on the menu takes one in (fire types a character, Backspace goes back,
-Return checks it). Needs about 387 KB free (a 512 KB machine).
+Return checks it). Needs about 385 KB free (a 512 KB machine).
 
 ## Build (Linux, or Windows through WSL)
 

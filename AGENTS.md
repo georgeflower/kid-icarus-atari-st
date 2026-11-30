@@ -721,8 +721,8 @@ damage, a table), read it from the disassembly rather than guessing.
   slots 1 and 3 come free again (`big_end` and the end's timeout do it in World 2). The shot (`$A327`):
   gone at the edges or when the block at (y + 6, x + 4) is `$40` or more; x - `$27`; touching Pit
   (`$DA41` with X = `$F0`: pushed right); 2 pixels a frame; tile `$A9` at its y. On the ST `w2_popup`,
-  `w2_shot` in `w2enemy.s`; pictures `w2_spr16` (spr16_gfx's numbers 10-20 in World 2's tiles and
-  colours, then World 2's own from 21). `w2_pop.txt` (`--poke 7C1=18,7C9=18,7D1=18,7D9=18` on `build/w2_1.pkl`: the pop-ups come up,
+  `w2_shot` in `w2enemy.s`; pictures in World 2's set of `spr16_gfx` (see "The worlds'
+  pictures"). `w2_pop.txt` (`--poke 7C1=18,7C9=18,7D1=18,7D9=18` on `build/w2_1.pkl`: the pop-ups come up,
   one is shot, a shot hurts Pit) matches the NES for 925 frames, sound requests too. (The shot's touch
   had no hurt sound on the ST, in World 1 either: added.) World 2's enemies' greens and purples are
   shown as brown and red: ST colours 0-7 are the sprites' eight (`0F 30 26 07 31 02 15 12`) and the
@@ -863,9 +863,9 @@ damage, a table), read it from the disassembly rather than guessing.
   is kept in every buffer's margin (`V_WHUD`). The walk test loses no frame.
 - **The stages' data on the disk** (`disk.s`): the play build (`--defsym DISKDATA=1`, what `make` makes)
   reads each stage's pack, the fortress's and the title's from files in the disk's folder DATA
-  (`STAGE11.DAT` ... `FORT1.DAT`, `TITLE.DAT`: `add_pack` in `make_w1.py` writes them to `build/data`;
+  (`STAGE11.DAT` ... `FORT2.DAT`, `TITLE.DAT`, `PICS1.DAT`: `add_pack` in `make_w1.py` writes them to `build/data`;
   `pack_get`: 0-2 World 1's stages, 3 its fortress, 4-6 World 2's, 7 the title, 8 World 2's rooms, 9
-  World 2's fortress). Embedded packs (test builds) start on even addresses (a fortress's tables are read
+  World 2's fortress, 10-11 the worlds' pictures). Embedded packs (test builds) start on even addresses (a fortress's tables are read
   as words).
   **Where a pack is read to**: a stage's, the title's and the fortress's go into the scroll buffers'
   memory, which is free at that moment (the picture is made black first; all buffers are drawn again
@@ -882,7 +882,16 @@ damage, a table), read it from the disassembly rather than guessing.
   (`ROOMS2.DAT`): `w2_rooms` unpacks it into the scroll buffers' memory when a door or the corridor needs
   it (behind buffer 3's window for a room, where the map numbers stay while Pit is inside; clear of the
   window in use for the corridor), which puts the stage's pack out of the pack buffer: a stage begun
-  again after a chamber reads its file again. With the snakes the game was at about 382 KB; with all of World 2's enemies at about 390 KB; with the packs read into the scroll buffers' memory and the item and harp in, about 387 KB (a save slot more: 41).
+  again after a chamber reads its file again. With the snakes the game was at about 382 KB; with all of World 2's enemies at about 390 KB; with the packs read into the scroll buffers' memory and the item and harp in, about 387 KB (a save slot more: 41); with the worlds' pictures out of the program, about 385 KB.
+- **The worlds' pictures** (`pics_load` in `main.s`): each world's own sprite pictures are a pack (10:
+  `PICS1.DAT`, World 1 and its fortress; 11: `PICS2.DAT`, World 2 and its fortress), unpacked behind the
+  stage in `stage_buf` (`wpics`: the offset is the largest stage, fortress or title, so nothing else
+  writes there) and read only when the world changes (`V_PICN`). Their labels are equates into it
+  (`spr16_gfx`, `jumper_gfx`, `flock_gfx`, `plat_gfx`; `w2_plat_gfx`, `w2_spr8`). Both worlds' 16 x 16
+  pictures have one numbering, so no code asks which world it is in: 10-20 the pop-up, the big end's
+  puffs and hearts; 21-26 the rooms' enemies (World 1's in both); 27-29 hammer, harp, drink; 0-9 and 30
+  on each world's own (World 1: flyer, crawler, hopper; World 2: thief 0-3, `$28` 4-7, `$40` 8-9, `$50`
+  30, `$20` 31, `$48`'s head 32-33 and body 34-37). `make_w1.py` (`WSETS`) builds both.
 - The code is about 44 KB, the tables after it: a `lea table(%pc)` from the first code reaches only the
   first tables, and the test build (larger: `test.s`) is the first to fail (`draw_walkers` now takes
   `spr16_gfx` with `far`). The fortress's files call `nes_row`, `draw_sprite`, `frame_end` and

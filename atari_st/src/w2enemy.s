@@ -392,7 +392,7 @@ w2g_hit:                                        | (the second group's hit: $A414
         lea     E_X(%a2),%a0
         bsr     step_pos
         move.b  #0xFE,(%a3)                     | $A0B2: pose 4
-        move.b  #21,1(%a3)
+        move.b  #30,1(%a3)
         move.b  E_X(%a2),%d0
         subq.b  #4,%d0
         move.b  %d0,2(%a3)
@@ -479,7 +479,7 @@ w2_rock:
         move.b  #0x60,E_TG(%a2)                 | $A58B
         bsr     move_obj                        | $DBF8
         move.b  #0xFC,(%a3)                     | $A591: pose $63 of $C4CD
-        move.b  #22,1(%a3)
+        move.b  #31,1(%a3)
         move.b  E_X(%a2),%d0
         subq.b  #4,%d0
         move.b  %d0,2(%a3)
@@ -537,12 +537,12 @@ w2_frog:
         move.b  E_VX(%a2),%d0
         lea     E_X(%a2),%a0
         bsr     step_pos
-        moveq   #25,%d0                         | $A4E6: poses $52/$53 of $C4CD; resting, $50/$51 on
+        moveq   #6,%d0                         | $A4E6: poses $52/$53 of $C4CD; resting, $50/$51 on
         tst.b   6(%a2)                          | frames with bit 3 clear; the odd one going right
         bne.s   1f
         btst    #3,FC(%a5)
         bne.s   1f
-        moveq   #23,%d0
+        moveq   #4,%d0
 1:      tst.b   E_VX(%a2)
         bmi.s   2f
         addq.b  #1,%d0
@@ -688,10 +688,10 @@ w2_flyer:
         bsr     touch_pit                       | $DA41
         bsr     hammer_form                     | $9E7A: $DF9A
         bsr     move_obj                        | $DBF8
-        moveq   #27,%d0                         | $9F23: pose $54, $55 when its x speed is not negative
+        moveq   #8,%d0                         | $9F23: pose $54, $55 when its x speed is not negative
         tst.b   E_VX(%a2)
         bmi.s   6f
-        moveq   #28,%d0
+        moveq   #9,%d0
 6:      move.b  #0xFC,(%a3)
         move.b  %d0,1(%a3)
         move.b  E_X(%a2),%d0
@@ -776,7 +776,7 @@ w2_thief:
         move.b  E_VX(%a2),%d0
         lea     E_X(%a2),%a0
         bsr     step_pos
-        moveq   #29,%d0                         | $A210: poses $64-$67 of $C4CD: +1 not going left, +2 on
+        moveq   #0,%d0                         | $A210: poses $64-$67 of $C4CD: +1 not going left, +2 on
         tst.b   E_VX(%a2)                       | frames with bit 4 clear
         bmi.s   6f
         addq.b  #1,%d0
@@ -971,11 +971,11 @@ w2_tall:
         subq.b  #1,8(%a2)
         btst    #1,8(%a2)
         bne.s   8f
-7:      moveq   #35,%d0                         | poses $44/$46 by frame counter bit 4, the head $42; +1
+7:      moveq   #34,%d0                         | poses $44/$46 by frame counter bit 4, the head $42; +1
         btst    #4,FC(%a5)                      | when its x speed is not negative
         beq.s   6f
         addq.b  #2,%d0
-6:      moveq   #33,%d1
+6:      moveq   #32,%d1
         tst.b   E_VX(%a2)
         bmi.s   6f
         addq.b  #1,%d0

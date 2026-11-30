@@ -298,7 +298,8 @@ V_B2HY          = V_WHUD+104            | .b
 V_B2HX          = V_WHUD+105            | .b
 V_B2P           = V_WHUD+106            | 12 x 2: the body's pieces as shown (y, x; y $F0 and more: none)
 V_FBD           = V_WHUD+130            | .l  the burst's piece's picture from V_FPIC
-V_SIZE          = V_WHUD+134
+V_PICN          = V_WHUD+134            | .w  the world whose pictures are in wpics, -1: none (pics_load)
+V_SIZE          = V_WHUD+136
 .ifdef DISKDATA
 PACKSIZE        = (PACK_RES+255) & -256         | the pack buffer: what has to stay (disk.s)
 .else
@@ -389,6 +390,7 @@ start:
         move.l  %d0,V_PACKB(%a5)
         add.l   #PACKSIZE,%d0
         move.w  #-1,V_PACKN(%a5)
+        move.w  #-1,V_PICN(%a5)
         move.l  %d0,V_TESTP(%a5)
         add.l   #TESTSIZE,%d0
         add.l   #STACKRES,%d0
@@ -882,7 +884,7 @@ ikbd_desk:
 nofile_text:
         .asciz  "Not found: "
 nomem_text:
-        .asciz  "Not enough memory (needs about 387 KB free).\r\n"
+        .asciz  "Not enough memory (needs about 385 KB free).\r\n"
         .even
 
 wait_vbl:
@@ -1088,6 +1090,27 @@ game_clear:
         rts
 
 | ---- the stage ----------------------------------------------------------------------------------
+| The world's own pictures (spr16_gfx, the jumper's, the flock's, the platforms'): pack 10 (World 1 and its
+| fortress) or 11 (World 2 and its fortress), unpacked behind the stage in stage_buf (wpics), where nothing
+| else reaches; read only when the world changes (V_PICN).
+pics_load:
+        moveq   #0,%d0
+        move.w  V_STAGE(%a5),%d1
+        cmp.w   #3,%d1
+        bcs.s   1f
+        bhi.s   2f
+        move.w  V_FNUM(%a5),%d0
+        bra.s   1f
+2:      moveq   #1,%d0
+1:      cmp.w   V_PICN(%a5),%d0
+        beq.s   9f
+        move.w  %d0,V_PICN(%a5)
+        add.w   #10,%d0
+        bsr     pack_get_far
+        far     wpics,%a1
+        bsr     lz_unpack
+9:      rts
+
 new_stage:
         bsr     w2_off
         bsr     item_reset                      | $8426, $A9F9
@@ -1098,6 +1121,7 @@ new_stage:
         far     stage_table,%a0            | the enemies' hearts and damage by type
         add.l   #enemy_hearts-stage_table,%a0
         move.l  %a0,V_ETAB(%a5)
+        bsr.s   pics_load
         cmp.w   #3,V_STAGE(%a5)
         beq     fort_start_far
         bhi     w2_start                        | (world2.s)

@@ -826,7 +826,8 @@ draw_lair:
         cmp.b   #0xFF,%d0
         beq.s   2f
         mulu    #160,%d0
-        lea     spr16_gfx(%pc),%a0
+        lea     stage_table(%pc),%a0
+        add.l   #spr16_gfx-stage_table,%a0
         add.l   %d0,%a0
         moveq   #0,%d3
         move.b  E_Y(%a4),%d3

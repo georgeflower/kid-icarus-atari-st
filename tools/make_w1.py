@@ -821,12 +821,13 @@ def entry_screen(rom, L):
 
 
 PACKS = {}                              # number -> (file name, bytes): data the play build loads from the disk
+WSETS = []                              # each world's own pictures: [(label, pictures)]
 
 
 def add_pack(num, name, data):
     """A pack: in a DISKDATA build the file DATA\\name on the disk, else bytes in the program (pack_tab).
     Numbers: 0-2 World 1's stages, 3 its fortress, 4-6 World 2's stages, 7 the title, 8 World 2's rooms, 9
-    World 2's fortress."""
+    World 2's fortress, 10-11 the worlds' own pictures."""
     PACKS[num] = (name, bytes(data))
 
 
@@ -1035,7 +1036,6 @@ def main():
     L.append("        .byte " + ",".join("%d" % w1.b(0x7E40 + i) for i in range(16)))
     L.append("        .even")
     words(L, "spr8_gfx", spr8, "8 x 8 sprites (list in tools/make_w1.py)")
-    words(L, "spr16_gfx", spr16, "16 x 16 sprites (list in tools/make_w1.py)")
     # World 2's own 16 x 16 pictures, with spr16_gfx's numbers from 10 on: the pop-up's poses in World 2's
     # tiles (10-14), the big end's puffs and hearts in its colours (15-20)
     w2o = World2(args.rom)
@@ -1076,14 +1076,25 @@ def main():
                              w2sp[4 * (sp[0][2] & 3):4 * (sp[0][2] & 3) + 4], base))
     for parts, q in ITEM_PICS:                  # 39: the hammer an enemy becomes; 40: the harp; 41: the drink
         w2s16.append(compose(w2o, parts, 16, w2sp[4 * q:4 * q + 4], base))
-    words(L, "w2_spr16", w2s16, "World 2's 16 x 16 sprites: spr16_gfx's 10-20, then its own")
-    words(L, "w2_plat_gfx", [compose(w2o, [(0x9A, 0, 0, 0), (0x9A, 0, 8, 0)], 8, w2sp[4:8], base)],
-          "World 2's moving platform (pose $1B): half of it, 16 x 8")
-    words(L, "w2_spr8", [sprite8(w2o, 0xF5, 0, w2sp[8:12], base)], "World 2's 8 x 8 sprites: 15 type $48's shot")
-    words(L, "jumper_gfx", jrows, "the jumper: pose $20-$27, three rows of 16 x 8 each")
-    words(L, "flock_gfx", flockp, "the flock: 16 x 16, facing left, right")
-    words(L, "plat_gfx", [compose(w1, [(0x9A, 0, 0, 0), (0x9A, 0, 8, 0)], 8, nes_pal[20:24], base)],
-          "the moving platform (type $78, pose $1B): half of it, 16 x 8")
+    # Each world's own pictures (pics_load in main.s): a pack per world, unpacked behind the stage in stage_buf
+    # (wpics). Both worlds' 16 x 16 pictures have one numbering (spr16_gfx = wpics): 10-20 the pop-up, the big
+    # end's puffs and hearts, 21-26 the rooms' enemies (World 1's), 27-29 hammer, harp, drink; 0-9 and 30 on
+    # are each world's own: World 1's flyer, crawler and hopper (0-9); World 2's thief (0-3), type $28 (4-7),
+    # $40 (8-9), $50 (30), $20 (31), $48's head (32-33) and body (34-37).
+    w2new = (w2s16[19:23] + w2s16[13:17] + w2s16[17:19] + w2s16[0:11] + spr16[21:27] + w2s16[29:32]
+             + w2s16[11:13] + w2s16[23:29])
+    assert len(spr16) == 30 and len(w2s16) == 32 and len(w2new) == 38
+    flat = lambda pics: [v for lines in pics for ln in lines for v in ln]
+    WSETS.append([("spr16_gfx", spr16), ("jumper_gfx", jrows), ("flock_gfx", flockp),
+                  ("plat_gfx", [compose(w1, [(0x9A, 0, 0, 0), (0x9A, 0, 8, 0)], 8, nes_pal[20:24], base)])])
+    WSETS.append([("spr16_gfx", w2new),
+                  ("w2_plat_gfx", [compose(w2o, [(0x9A, 0, 0, 0), (0x9A, 0, 8, 0)], 8, w2sp[4:8], base)]),
+                  ("w2_spr8", [sprite8(w2o, 0xF5, 0, w2sp[8:12], base)])])
+    for ws in WSETS:
+        for lab, pics in ws:
+            w = flat(pics)
+            if any(w[k] for k in range(4, len(w), 5)):
+                raise SystemExit("%s: a sprite uses a colour above 7 (plane 3)" % lab)
     words(L, "arrow_gfx", arrows, "up, right, left")
     words(L, "flame_gfx", [compose(w1, [(t, a & 0xC0, 0, 0)], 8, nes_pal[20:24], base)
                            for t, a in ((0x3B, 0x01), (0x3A, 0xC1), (0x3B, 0xC1), (0x3A, 0x01))],
@@ -1442,17 +1453,30 @@ def main():
 
     stage_buf = max(stage_buf, title_screen(args.rom, PL), fortress_data(args.rom, PL, base),
                     fortress_data(args.rom, PL, base, 1))
+    wsize = 0
+    for n, ws in enumerate(WSETS):              # the worlds' pictures: packs 10, 11, unpacked to wpics
+        raw, at = bytearray(), stage_buf
+        for lab, pics in ws:
+            L.append("%s = stage_buf+%d" % (lab, at + len(raw)) if n == 0 or lab != "spr16_gfx" else "")
+            for lines in pics:
+                for ln in lines:
+                    for v in ln:
+                        raw += bytes([v >> 8, v & 255])
+        wsize = max(wsize, len(raw))
+        add_pack(10 + n, "PICS%d.DAT" % (n + 1), lzpack.pack(bytes(raw)))
+        report.append("World %d's pictures: %d bytes packed to %d" % (n + 1, len(raw), len(PACKS[10 + n][1])))
+    L.append("wpics = stage_buf+%d              | the world's own pictures (pics_load)" % stage_buf)
     sound_data(args.rom, PL)
     if entry_size > stage_buf:
         raise SystemExit("the entry screen does not fit stage_buf")
     L.append("stage_buf:                      | the stage being played, unpacked (at the title: the title)")
-    L.append("        .space  %d" % stage_buf)
+    L.append("        .space  %d" % (stage_buf + wsize))
     L.append("        .even")
     L += PL
     L += W2L
     packs_out(L, os.path.join(args.outdir, "..", "data"))
     # draw_sprite leaves plane 3 of a sprite out (only clears it under the mask): sprites must use ST colours 0-7
-    for lab in ("pit_frames", "spr16_gfx", "w2_spr16", "spr8_gfx", "jumper_gfx", "flock_gfx", "arrow_gfx", "pot_gfx", "plat_gfx", "w2_plat_gfx", "w2_spr8", "shop_gfx", "flame_gfx", "crystal_gfx", "pause_gfx"):
+    for lab in ("pit_frames", "spr8_gfx", "arrow_gfx", "pot_gfx", "shop_gfx", "flame_gfx", "crystal_gfx", "pause_gfx"):
         i = L.index(lab + ":") + 1 if (lab + ":") in L else None
         words_ = []
         while i is not None and i < len(L) and L[i].strip().startswith(".word"):
