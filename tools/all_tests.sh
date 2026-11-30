@@ -38,6 +38,7 @@ run w2_22b    $T tools/scripts/w2_22b.txt --state build/w2_2b.pkl --poke A6=1F,A
 run w2_lava   $T tools/scripts/w2_lava.txt --state build/w2_3.pkl --poke A6=1F,AA=3
 run w2_ride   $T tools/scripts/w2_ride.txt --state build/w2_3b.pkl --poke A6=1F,AA=3
 run w3_walk  $T tools/scripts/w3_walk.txt --state build/w3_1.pkl
+run w3_58    $T tools/scripts/w3_58.txt --state build/w3_1b.pkl
 run fort_walk $T tools/scripts/fort_walk.txt --state build/f1_start.pkl
 run fort_down $T tools/scripts/fort_down.txt --state build/f1_r1d.pkl
 run fort_up   $T tools/scripts/fort_up.txt --state build/f1_r25.pkl

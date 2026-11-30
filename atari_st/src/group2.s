@@ -55,7 +55,10 @@ group2:
         cmp.b   #0x68,%d0                       | the jumper (run above) keeps its pictures
         beq.s   2f
         move.w  #0xFFFF,(%a3)                   | nothing to draw unless set below
-        cmp.b   #0x40,%d0
+        tst.w   V_W3(%a5)                       | (World 3's own kinds: w3enemy.s)
+        beq.s   7f
+        bsr     w3_g2
+7:      cmp.b   #0x40,%d0
         bne.s   3f
         bsr.s   flyer40
         bra.s   2f

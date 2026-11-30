@@ -1104,21 +1104,29 @@ game_clear:
 
 | ---- the stage ----------------------------------------------------------------------------------
 | The world's own pictures (spr16_gfx, the jumper's, the flock's, the platforms'): pack 10 (World 1 and its
-| fortress) or 11 (World 2 and its fortress), unpacked behind the stage in stage_buf (wpics), where nothing
+| fortress), 11 (World 2 and its fortress) or 15 (World 3), unpacked behind the stage in stage_buf (wpics), where nothing
 | else reaches; read only when the world changes (V_PICN).
 pics_load:
         moveq   #0,%d0
         move.w  V_STAGE(%a5),%d1
         cmp.w   #3,%d1
-        bcs.s   1f
+        bcs.s   3f
         bhi.s   2f
         move.w  V_FNUM(%a5),%d0
+        bra.s   1f
+3:      tst.w   V_W3(%a5)                       | (World 3: pack 15)
+        beq.s   1f
+        moveq   #2,%d0
         bra.s   1f
 2:      moveq   #1,%d0
 1:      cmp.w   V_PICN(%a5),%d0
         beq.s   9f
         move.w  %d0,V_PICN(%a5)
         add.w   #10,%d0
+        cmp.w   #12,%d0
+        bne.s   4f
+        moveq   #15,%d0
+4:
         bsr     pack_get_far
         far     wpics,%a1
         bsr     lz_unpack
@@ -1145,7 +1153,7 @@ new_stage:
         beq.s   1f
         add.l   #w3_hearts-enemy_hearts,%a0
 1:      move.l  %a0,V_ETAB(%a5)
-        bsr.s   pics_load
+        bsr     pics_load
         cmp.w   #3,V_STAGE(%a5)
         beq     fort_start_far
         bhi     w2_start                        | (world2.s)
@@ -2305,6 +2313,7 @@ clear_hud:                                      | keeps d4-d7
         .include "jumper.s"
         .include "flock.s"
         .include "group2.s"
+        .include "w3enemy.s"                    | (World 3's own kinds)
         .include "popup.s"
         .include "password.s"
         .include "score.s"
@@ -2439,6 +2448,10 @@ clear_hud_far:
         bra     clear_hud
 crystals_far:
         bra     crystals
+arrows_far:
+        bra     arrows
+hurt_pit_far:
+        bra     hurt_pit
 leave_far:
         bra     leave
 pack_get_far:

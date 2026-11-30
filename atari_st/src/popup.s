@@ -131,17 +131,33 @@ shot:
         move.b  1(%a2),%d0
         and.b   #0xF8,%d0
         cmp.b   #0x70,%d0
-        bne.s   9f
+        bne     9f
         cmp.b   #0xF8,(%a2)
-        bcc.s   8f
+        bcc     8f
         cmp.b   #0xF8,3(%a2)
-        bcc.s   8f
+        bcc     8f
         move.w  V_SCROLLED(%a5),%d0
         add.b   %d0,(%a2)
-        bsr.s   shot_touch
+        move.b  INV(%a5),-(%sp)
+        bsr     shot_touch
+        move.b  (%sp)+,%d0
         tst.w   V_PITDEAD(%a5)
+        bne     8f
+        tst.w   V_W3(%a5)                       | World 3 ($9423): a shot that touches Pit is gone, and it
+        beq.s   0f                              | moves a pixel a frame either way ($945E)
+        tst.b   %d0
+        bne.s   5f
+        tst.b   INV(%a5)
         bne.s   8f
-        move.b  2(%a2),%d0                      | $91B0
+5:      move.b  2(%a2),%d0
+        and.b   #0x0F,%d0
+        cmp.b   #8,%d0
+        bcs.s   6f
+        subq.b  #1,3(%a2)
+        bra.s   3f
+6:      addq.b  #1,3(%a2)
+        bra.s   3f
+0:      move.b  2(%a2),%d0                      | $91B0
         and.b   #0x0F,%d0
         cmp.b   #7,%d0
         beq.s   2f

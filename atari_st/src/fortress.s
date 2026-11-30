@@ -495,7 +495,7 @@ fort_frame:
         bra.s   7f
 6:      tst.w   V_HAM(%a5)                      | $D698: the arrows, or the hammer in hand
         bne.s   61f
-        bsr     arrows
+        bsr     arrows_far
         bra.s   62f
 61:     bsr     f_hammer
 62:     bsr     f_statue                        | $93EF

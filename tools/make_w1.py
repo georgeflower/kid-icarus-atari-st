@@ -101,13 +101,13 @@ def run_pose_builder(rom_path):
     return out
 
 
-def w2_run_poses(rom_path, poses, slot=0x60):
-    """World 2's sprites for poses of $C4CD (run in py65 with World 2's row and tables at $7F00): lists of
-    (dy, tile, attr, dx) relative to the object's (y, x)."""
+def w2_run_poses(rom_path, poses, slot=0x60, bank=2):
+    """World 2's (bank 3: World 3's) sprites for poses of $C4CD (run in py65 with the world's row and tables
+    at $7F00): lists of (dy, tile, attr, dx) relative to the object's (y, x)."""
     nes = nesrun.Nes(nesrun.Rom(rom_path))
     prg = nes.rom.prg
-    nes.prgreg = 2
-    o = 2 * 0x4000 + 0x19A0
+    nes.prgreg = bank
+    o = bank * 0x4000 + (0x19A0 if bank == 2 else 0)
     nes.wram[0x1F00:0x1F5A] = prg[o:o + 0x5A]
     out = {}
     c = nes.cpu
@@ -951,44 +951,53 @@ def main():
             lines.append([mask] + planes)
         frames.append(lines)
     arrows = [sprite8(w1, t, a, sprite_pal, base) for t, a in ARROWS]
-    p2 = nes_pal[16 + 2 * 4:20 + 2 * 4]
-    jrows = [compose(w1, parts, 8, p2, base) for parts in JUMPER_ROWS]
-    flockp = [compose(w1, [(t, a & 0xFF, dx, dy) for t, a, dx, dy in parts], 16,
-                      nes_pal[20:24] if parts[0][1] & 0x100 else p2, base) for parts in FLOCK_PICS]
-    spr16 = [sprite16(w1, t, a, nes_pal[16 + sp * 4:20 + sp * 4], base) for t, sp, a in SPR16]
-    p3 = nes_pal[16 + 3 * 4:20 + 3 * 4]
-    for t in (0xD4, 0xD6):                      # the hopper (type $50), poses $14, $15 ($C667): 8, 9
-        spr16.append(compose(w1, [(t, 0, 0, 0), (t, 0x40, 8, 0), (t + 1, 0, 0, 8), (t + 1, 0x40, 8, 8)], 16, p3, base))
-    for parts in ([(0xE8, 0, 0, 8), (0xE8, 0x40, 8, 8)],                       # the pop-up (type $18), poses
-                  [(0xE9, 0, 0, 8), (0xEA, 0, 8, 8)],                           # 9, $0A, $0B, $0C, $0D: 10-14
-                  [(0xEA, 0x40, 0, 8), (0xE9, 0x40, 8, 8)],
-                  [(0xEB, 0, 0, 0), (0xEC, 0, 8, 0), (0xED, 0, 0, 8), (0xEE, 0, 8, 8)],
-                  [(0xEC, 0x40, 0, 0), (0xEB, 0x40, 8, 0), (0xEE, 0x40, 0, 8), (0xED, 0x40, 8, 8)]):
-        spr16.append(compose(w1, parts, 16, p3, base))
-    p1 = nes_pal[20:24]
-    for t, a in ((0x4A, 0), (0x5A, 0x40), (0x4B, 0)):     # $DD9D's end: puff poses $32, $31, $30: 15-17
-        spr16.append(compose(w1, [(t, a, 0, 0), (t, a, 8, 0), (t, a, 0, 8), (t, a, 8, 8)], 16, p1, base))
-    for parts in ([(0x27, 0, 4, 4)],                                  # its hearts ($C667 0, 1, $1A): 18-20
-                  [(0x94, 0, 4, 0), (0xAE, 0, 4, 8)],
-                  [(0x92, 0, 1, 0), (0x94, 0, 7, 0), (0x93, 0, 1, 8), (0xAE, 0, 7, 8)]):
-        spr16.append(compose(w1, parts, 16, p1, base))
-    rp2 = [w1.b(0x7DA7 + 24 + i) for i in range(4)]        # the enemies' chamber ($22): poses $40, $41 (the
-    spr16.append(compose(w1, [(0x16, 0, 0, 0), (0x17, 0, 8, 0), (0x90, 0, 0, 8), (0x91, 0, 8, 8)],      # same,
-                         16, rp2, base))                                                                 # mirrored),
-    spr16.append(compose(w1, [(0x17, 0x40, 0, 0), (0x16, 0x40, 8, 0), (0x91, 0x40, 0, 8), (0x90, 0x40, 8, 8)],
-                         16, rp2, base))                                                                 # 21, 22
-    for parts in ([(0xBD, 0x00, 0, 0), (0xBD, 0x40, 8, 0), (0xBD, 0x80, 0, 8), (0xBD, 0xC0, 8, 8)],   # the training
-                  [(0xBE, 0x00, 0, 0), (0xBE, 0x40, 8, 0), (0xBF, 0x00, 0, 8), (0xBF, 0x40, 8, 8)],   # room's enemies
-                  [(0x2A, 0x00, 0, 0), (0x2A, 0x00, 8, 0), (0x2A, 0x80, 0, 8), (0x2A, 0x80, 8, 8)],   # ($8903: poses
-                  [(0xBF, 0x80, 0, 0), (0xBF, 0xC0, 8, 0), (0xBE, 0x80, 0, 8), (0xBE, 0xC0, 8, 8)]):  # $10-$13): 23-26
-        spr16.append(compose(w1, parts, 16, rp2, base))
-    # 27: an enemy as a hammer under the harp ($DF9D: tiles $AA, $AB at x, from y); 28: the harp (pose $19 of
-    # $C667); 29: the drink (pose $36 of $C4CD)
+    def world_pics(w1, nes_pal):
+        """World 1's kinds of pictures (spr16_gfx 0-29, the jumper's rows, the flock) in a world's tiles and
+        sprite colours (World 1's, World 3's)."""
+        p2 = nes_pal[16 + 2 * 4:20 + 2 * 4]
+        jrows = [compose(w1, parts, 8, p2, base) for parts in JUMPER_ROWS]
+        flockp = [compose(w1, [(t, a & 0xFF, dx, dy) for t, a, dx, dy in parts], 16,
+                          nes_pal[20:24] if parts[0][1] & 0x100 else p2, base) for parts in FLOCK_PICS]
+        spr16 = [sprite16(w1, t, a, nes_pal[16 + sp * 4:20 + sp * 4], base) for t, sp, a in SPR16]
+        p3 = nes_pal[16 + 3 * 4:20 + 3 * 4]
+        for t in (0xD4, 0xD6):                      # the hopper (type $50), poses $14, $15 ($C667): 8, 9
+            spr16.append(compose(w1, [(t, 0, 0, 0), (t, 0x40, 8, 0), (t + 1, 0, 0, 8), (t + 1, 0x40, 8, 8)], 16, p3, base))
+        for parts in ([(0xE8, 0, 0, 8), (0xE8, 0x40, 8, 8)],                       # the pop-up (type $18), poses
+                      [(0xE9, 0, 0, 8), (0xEA, 0, 8, 8)],                           # 9, $0A, $0B, $0C, $0D: 10-14
+                      [(0xEA, 0x40, 0, 8), (0xE9, 0x40, 8, 8)],
+                      [(0xEB, 0, 0, 0), (0xEC, 0, 8, 0), (0xED, 0, 0, 8), (0xEE, 0, 8, 8)],
+                      [(0xEC, 0x40, 0, 0), (0xEB, 0x40, 8, 0), (0xEE, 0x40, 0, 8), (0xED, 0x40, 8, 8)]):
+            spr16.append(compose(w1, parts, 16, p3, base))
+        p1 = nes_pal[20:24]
+        for t, a in ((0x4A, 0), (0x5A, 0x40), (0x4B, 0)):     # $DD9D's end: puff poses $32, $31, $30: 15-17
+            spr16.append(compose(w1, [(t, a, 0, 0), (t, a, 8, 0), (t, a, 0, 8), (t, a, 8, 8)], 16, p1, base))
+        for parts in ([(0x27, 0, 4, 4)],                                  # its hearts ($C667 0, 1, $1A): 18-20
+                      [(0x94, 0, 4, 0), (0xAE, 0, 4, 8)],
+                      [(0x92, 0, 1, 0), (0x94, 0, 7, 0), (0x93, 0, 1, 8), (0xAE, 0, 7, 8)]):
+            spr16.append(compose(w1, parts, 16, p1, base))
+        rp2 = [w1.b(w1.A(0x7DA7) + 24 + i) for i in range(4)]        # the enemies' chamber ($22): poses $40, $41 (the
+        spr16.append(compose(w1, [(0x16, 0, 0, 0), (0x17, 0, 8, 0), (0x90, 0, 0, 8), (0x91, 0, 8, 8)],      # same,
+                             16, rp2, base))                                                                 # mirrored),
+        spr16.append(compose(w1, [(0x17, 0x40, 0, 0), (0x16, 0x40, 8, 0), (0x91, 0x40, 0, 8), (0x90, 0x40, 8, 8)],
+                             16, rp2, base))                                                                 # 21, 22
+        for parts in ([(0xBD, 0x00, 0, 0), (0xBD, 0x40, 8, 0), (0xBD, 0x80, 0, 8), (0xBD, 0xC0, 8, 8)],   # the training
+                      [(0xBE, 0x00, 0, 0), (0xBE, 0x40, 8, 0), (0xBF, 0x00, 0, 8), (0xBF, 0x40, 8, 8)],   # room's enemies
+                      [(0x2A, 0x00, 0, 0), (0x2A, 0x00, 8, 0), (0x2A, 0x80, 0, 8), (0x2A, 0x80, 8, 8)],   # ($8903: poses
+                      [(0xBF, 0x80, 0, 0), (0xBF, 0xC0, 8, 0), (0xBE, 0x80, 0, 8), (0xBE, 0xC0, 8, 8)]):  # $10-$13): 23-26
+            spr16.append(compose(w1, parts, 16, rp2, base))
+        # 27: an enemy as a hammer under the harp ($DF9D: tiles $AA, $AB at x, from y); 28: the harp (pose $19 of
+        # $C667); 29: the drink (pose $36 of $C4CD)
+        ITEM_PICS = (([(0xAA, 0, 4, 0), (0xAB, 0, 4, 8)], 1),
+                     ([(0x3D, 0, 0, 0), (0x3D, 0x40, 7, 0), (0x4D, 0, 0, 8), (0x4D, 0x40, 7, 8)], 0),
+                     ([(0x48, 0, 0, 0), (0x58, 0, 0, 8)], 1))
+        for parts, q in ITEM_PICS:
+            spr16.append(compose(w1, parts, 16, nes_pal[16 + 4 * q:20 + 4 * q], base))
+        return spr16, jrows, flockp
+
+    spr16, jrows, flockp = world_pics(w1, nes_pal)
     ITEM_PICS = (([(0xAA, 0, 4, 0), (0xAB, 0, 4, 8)], 1),
                  ([(0x3D, 0, 0, 0), (0x3D, 0x40, 7, 0), (0x4D, 0, 0, 8), (0x4D, 0x40, 7, 8)], 0),
                  ([(0x48, 0, 0, 0), (0x58, 0, 0, 8)], 1))
-    for parts, q in ITEM_PICS:
-        spr16.append(compose(w1, parts, 16, nes_pal[16 + 4 * q:20 + 4 * q], base))
     spr8 = [sprite8(w1, e[0], e[2] if len(e) > 2 else 0, nes_pal[16 + e[1] * 4:20 + e[1] * 4], base) for e in SPR8]
     hud = [sprite8(w1, t, 0, hud_pal, base) for t in HUD_TILES]
     font = []                                    # background tiles $00-$2F: 0-9, signs, A-Z ($16-$2F)
@@ -1103,6 +1112,26 @@ def main():
     WSETS.append([("spr16_gfx", w2new),
                   ("w2_plat_gfx", [compose(w2o, [(0x9A, 0, 0, 0), (0x9A, 0, 8, 0)], 8, w2sp[4:8], base)]),
                   ("w2_spr8", [sprite8(w2o, 0xF5, 0, w2sp[8:12], base)])])
+    # World 3's: World 1's kinds in its tiles and colours (0-29, the jumper, the flock, the platform at World
+    # 1's places), then from 46 its own: the horned one ($58: poses $54, $56 of $C4CD), its orbiters (tiles
+    # $C8, $C9 at (y, x), palette 2)
+    w3o = World3(args.rom)
+    w3pal = w3o.palette(0)
+    w3s16, w3j, w3f = world_pics(w3o, w3pal)
+    w3sp = w3pal[16:32]
+    w3own = []
+    for n in (0x54, 0x56):
+        sp = w2_run_poses(args.rom, [n], bank=3)[n]
+        w3own.append(compose(w3o, [(t, a & 0xC0, dx + 4, dy + 9) for dy, t, a, dx in sp], 16,
+                             w3sp[4 * (sp[0][2] & 3):4 * (sp[0][2] & 3) + 4], base))
+    for t in (0xC8, 0xC9):
+        w3own.append(compose(w3o, [(t, 0, 4, 8)], 16, w3sp[8:12], base))
+    WSETS.append([("spr16_gfx", w3s16), ("jumper_gfx", w3j), ("flock_gfx", w3f),
+                  ("plat_gfx", [compose(w3o, [(0x9A, 0, 0, 0), (0x9A, 0, 8, 0)], 8, w3pal[20:24], base)]),
+                  ("w3_own", w3own)])
+    pad = 46 * 160 - sum(10 * len(p) for lab, pics in WSETS[2][:-1] for p in pics)   # (w3_own from 46)
+    assert pad >= 0 and pad % 10 == 0
+    WSETS[2].insert(-1, ("w3_pad", [[[0] * 5] * (pad // 10)]))
     for ws in WSETS:
         for lab, pics in ws:
             w = flat(pics)
@@ -1467,17 +1496,20 @@ def main():
     stage_buf = max(stage_buf, title_screen(args.rom, PL), fortress_data(args.rom, PL, base),
                     fortress_data(args.rom, PL, base, 1))
     wsize = 0
-    for n, ws in enumerate(WSETS):              # the worlds' pictures: packs 10, 11, unpacked to wpics
+    done = set()
+    for n, ws in enumerate(WSETS):              # the worlds' pictures: packs 10, 11, 15, unpacked to wpics
         raw, at = bytearray(), stage_buf
         for lab, pics in ws:
-            L.append("%s = stage_buf+%d" % (lab, at + len(raw)) if n == 0 or lab != "spr16_gfx" else "")
+            if lab not in done:
+                L.append("%s = stage_buf+%d" % (lab, at + len(raw)))
+                done.add(lab)
             for lines in pics:
                 for ln in lines:
                     for v in ln:
                         raw += bytes([v >> 8, v & 255])
         wsize = max(wsize, len(raw))
-        add_pack(10 + n, "PICS%d.DAT" % (n + 1), lzpack.pack(bytes(raw)))
-        report.append("World %d's pictures: %d bytes packed to %d" % (n + 1, len(raw), len(PACKS[10 + n][1])))
+        add_pack((10, 11, 15)[n], "PICS%d.DAT" % (n + 1), lzpack.pack(bytes(raw)))
+        report.append("World %d's pictures: %d bytes packed to %d" % (n + 1, len(raw), len(PACKS[(10, 11, 15)[n]][1])))
     L.append("wpics = stage_buf+%d              | the world's own pictures (pics_load)" % stage_buf)
     sound_data(args.rom, PL)
     if entry_size > stage_buf:

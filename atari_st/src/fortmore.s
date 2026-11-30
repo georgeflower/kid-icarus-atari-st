@@ -243,7 +243,7 @@ f_swhit:
         addq.b  #8,%d3
         bsr.s   f_ovx
         bcc.s   9f
-        bra     hurt_pit                        | $DA8B
+        bra     hurt_pit_far                        | $DA8B
 3:      move.b  E_X(%a2),%d2                    | left: x - length to x; right: x + 8 to x + 8 + length
         move.b  %d2,%d3
         btst    #0,%d0
@@ -260,7 +260,7 @@ f_swhit:
         addq.b  #8,%d3
         bsr.s   f_ovy
         bcc.s   9f
-        bra     hurt_pit
+        bra     hurt_pit_far
 9:      rts
 | carry set when d2..d3 crosses Pit's x - 4 .. x + 8 ($8AAD, $8ADD), or his height ($8ABF)
 f_ovx:
