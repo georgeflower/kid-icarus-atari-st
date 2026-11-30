@@ -28,7 +28,7 @@ make_password:
         cmp.w   #3,%d1
         bne.s   6f
         addq.w  #1,%d0
-        add.w   V_FNUM(%a5),%d0                 | (World 2's fortress: area 5)
+        add.w   V_FNUM(%a5),%d0                 | (World 2's fortress: area 5, World 3's 7)
         add.w   V_FNUM(%a5),%d0
         moveq   #0,%d1
         bra.s   61f
@@ -402,11 +402,9 @@ pw_entry:
         moveq   #(V_TU-V_PWC)/2-1,%d0
 1:      clr.w   (%a0)+
         dbra    %d0,1b
-        lea     stage_table(%pc),%a0            | the screen's data unpacked into stage_buf, which the stage
-        add.l   #entry_pack-stage_table,%a0     | fills again: the name table first (the copy typed into),
-        lea     stage_table(%pc),%a2            | then the tiles and the cursor
-        add.l   #entry_pack_end-stage_table,%a2
-        lea     stage_table(%pc),%a1
+        moveq   #18,%d0                         | the screen's data (pack 18, ENTRY.DAT) unpacked into
+        bsr     pack_get_far                    | stage_buf, which the stage fills again: the name table
+        lea     stage_table(%pc),%a1            | first (the copy typed into), then the tiles and the cursor
         add.l   #stage_buf-stage_table,%a1
         bsr     lz_unpack
 e_again:
@@ -835,7 +833,12 @@ e_check:
         cmp.w   #3,%d0
         bcc     e_wrong
         bra.s   13f
-16:     cmp.b   #5,%d1                          | World 2's fortress
+16:     cmp.b   #7,%d1                          | World 3's fortress
+        bne.s   17f
+        move.w  #2,V_FNUM(%a5)
+        moveq   #3,%d1
+        bra.s   15f
+17:     cmp.b   #5,%d1                          | World 2's fortress
         bne.s   15f
         move.w  #1,V_FNUM(%a5)
         moveq   #3,%d1

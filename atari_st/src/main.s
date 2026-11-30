@@ -678,24 +678,27 @@ stage_done:
         bsr     rec_take                        | $EAC1: the record of the stage's end
         move.w  V_STAGE(%a5),%d0                | 1-3 leads into the fortress, 1-4; that into 2-1 (stages
         cmp.w   #6,%d0                          | 4-6); 2-3 into World 2's fortress (stage 3 again, V_FNUM
-        bne.s   31f                             | 1), that into 3-1 (stages 0-2 with V_W3); 3-3 into 1-1
-        move.w  #1,V_FNUM(%a5)                  | (World 3's fortress is not there yet)
-        moveq   #3,%d0
+        bne.s   31f                             | 1), that into 3-1 (stages 0-2 with V_W3); 3-3 into World
+        move.w  #1,V_FNUM(%a5)                  | 3's fortress (V_FNUM 2), that into 1-1 (the sky world is
+        moveq   #3,%d0                          | not there yet)
         bra.s   3f
 31:     cmp.w   #3,%d0
         bne.s   33f
-        tst.w   V_FNUM(%a5)
+        move.w  V_FNUM(%a5),%d1
         beq.s   32f
         clr.w   V_FNUM(%a5)
-        move.w  #1,V_W3(%a5)
         moveq   #0,%d0
+        subq.w  #1,%d1
+        bne.s   3f
+        move.w  #1,V_W3(%a5)
         bra.s   3f
-33:     cmp.w   #2,%d0
-        bne.s   32f
+33:     cmp.w   #2,%d0                          | (3-3 into World 3's fortress: stage 3, V_FNUM 2;
+        bne.s   32f                             | after it 1-1 until the sky world is there)
         tst.w   V_W3(%a5)
         beq.s   32f
         clr.w   V_W3(%a5)
-        moveq   #0,%d0
+        move.w  #2,V_FNUM(%a5)
+        moveq   #3,%d0
         bra.s   3f
 32:     addq.w  #1,%d0
 3:      move.w  %d0,V_STAGE(%a5)

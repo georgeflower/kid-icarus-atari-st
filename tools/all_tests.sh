@@ -61,6 +61,9 @@ run fort_shop $T tools/scripts/fort_shop.txt --state build/f1_r04.pkl --poke 14A
 run fort2_walk $T tools/scripts/fort2_walk.txt --state build/f2_start.pkl
 run fort2_boss $T tools/scripts/fort2_boss.txt --state build/f2_r2e.pkl --poke A6=27,AA=3
 run fort2_end $T tools/scripts/fort2_boss_end.txt --state build/f2_r2e.pkl --poke A6=27,AA=3,6B=1
+run fort3_walk $T tools/scripts/fort2_walk.txt --state build/f3_start.pkl
+run fort3_boss $T tools/scripts/fort3_boss.txt --state build/f3_r07.pkl --poke A6=27,AA=4
+run fort3_end $T tools/scripts/fort3_boss_end.txt --state build/f3_r07.pkl --poke A6=27,AA=4,6B=1
 printf '%-10s ' room20; FCADJ=1 python3 tools/room_test.py 20 274 room20 520 1 2>&1 | grep differ
 printf '%-10s ' room22; FCADJ=1 CHAMST=0x80 python3 tools/room_test.py 22 4 room22 700 2>&1 | grep differ
 printf '%-10s ' room25; FCADJ=1 CHAMST=0x80 HEARTS=500 python3 tools/room_test.py 25 5 room25 700 2>&1 | grep differ

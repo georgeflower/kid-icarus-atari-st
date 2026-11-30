@@ -868,7 +868,33 @@ damage, a table), read it from the disassembly rather than guessing.
   (`w2_rooms` takes pack 16 with `V_W3`; `w3_door_rooms`, `W3_CORR` for the corridor, the first screen of
   the pairs). `tools/make_room_state.py ... 25 --start build/w3_1.pkl --out build/w3_room25.pkl` makes a
   World 3 room's state; `room_test.py` with that `STATE` builds its check build with `TEST_W3` (area 6),
-  and the shop matches. Not done: its fortress.
+  and the shop matches.
+- **World 3's fortress** (area 7, stage 3-4): bank 5's code again with its own WRAM copy (bank 6 `$B6C1`):
+  64 rooms, 24 layouts, the same kinds of rooms and enemies as the other two, its own tiles and tables
+  (`make_w1.py` from `build/f3_start.pkl`), the map in room `$15`, the boss in room `$07`. On the ST
+  `V_FNUM` 2, pack 17 (`FORT3.DAT`; rooms with the same map share one pack in all three fortresses),
+  status STAGE3-4, password area 7 both ways, the world's pictures `PICS3.DAT`. 3-3 leads there, and it
+  back to 1-1 for now. `make START_STAGE=3 START_FNUM=2` starts in it; `fort3_walk` (`fort2_walk.txt`
+  from `build/f3_start.pkl`) matches.
+  **Pandora** (`$7003` = `jmp $B801`: `world_kind` 2, then `$B8A9`; on the ST `f_boss3` in
+  `fortboss.s`): slot `$07A0` (y, flags, -, x, x speed, y speed, timer, way, flash). States: 0 (`$B8BD`)
+  at (16, `$D0`), way 5; 1 a frame; 2 (`$B8E0`): the flash counts down, the timer up (at 0 a way at
+  random, `$EF` & 7, `$B9D0`); `$B912` turns her back at x `$E0`/8 and lines `$A0`/8 (`$B869`, four rows
+  of eight); the ways' speeds `$B899` (y) and `$B8A1` (x), moved on even frames; 16 sprites from `$B809`
+  (entry 0 or 4 by timer bit 4, 32 x 32 from (y - 8, x - 8), palette 2). `$B983` makes palette 2 black
+  while frame counter bit 7 is clear, or, with the flash running (it counts down a second time there),
+  on frames with bit 1 clear: she is not seen then, but can be hit. An arrow (`$D9C8`): flash `$40`,
+  harm as World 2's boss (`$B9DA`), the arrow gone, `$0383` = 8; then the centurions (`$97F7`) and Pit
+  (`$DA41`). Two little ones (slots `$0750`, `$0760`, `$BA4B`): in frame 32 (slot `$50`) or 0 (`$60`) of
+  every 64 they start where she is, a way at random, and fly as she does but a pixel every frame
+  (`$BAAD`), 16 x 16 (`$B859`, palette 1), touching Pit; they run only while she lives. Her end: 8000
+  points, her sprites and the little ones gone (`$9A69`, `$9A7D`: that arrow flies on), the burst from
+  her place (tile `$F0`, palette 1); state 4: the treasure (pose `$68`) for 256 frames, then `$0155` = 1,
+  `$20` = 1, `world_kind` 0 and the exit. `fort3_boss.txt` and `fort3_boss_end.txt` (from
+  `build/f3_r07.pkl`, made by `tools/make_fort_states.py`) match.
+  **`$EF` in the tests**: the sound engine changes it in the NMI after the frame's logic, so
+  `pit_test.py` gives the test build the value of the frame before (`test_ef`), as it does with `$26`,
+  and the NES's `$EF`/`$F0` at the start.
 - **The password screen showed zeros from the seventh character on** (found with World 2's first
   password): `pw_group` read the next group through `a4`, which the text routine uses since the font went
   far. The password itself was right (the check build writes `pw_buf`); the picture is now too.
@@ -909,7 +935,8 @@ damage, a table), read it from the disassembly rather than guessing.
   reads each stage's pack, the fortress's and the title's from files in the disk's folder DATA
   (`STAGE11.DAT` ... `FORT2.DAT`, `TITLE.DAT`, `PICS1.DAT`: `add_pack` in `make_w1.py` writes them to `build/data`;
   `pack_get`: 0-2 World 1's stages, 3 its fortress, 4-6 World 2's, 7 the title, 8 World 2's rooms, 9
-  World 2's fortress, 10-11 the worlds' pictures). Embedded packs (test builds) start on even addresses (a fortress's tables are read
+  World 2's fortress, 10-11 the worlds' pictures, 12-14 World 3's stages, 15 its pictures, 16 its rooms,
+  17 its fortress, 18 the entry screen). Embedded packs (test builds) start on even addresses (a fortress's tables are read
   as words).
   **Where a pack is read to**: a stage's, the title's and the fortress's go into the scroll buffers'
   memory, which is free at that moment (the picture is made black first; all buffers are drawn again
@@ -1043,7 +1070,10 @@ damage, a table), read it from the disassembly rather than guessing.
   1.9 KB) is unpacked when it opens into a scroll buffer that is not the one shown (`V_UNP`; the stage
   is drawn again in all four afterwards), the entry screen's (3.5 KB to 1.4 KB) into `stage_buf` with
   its name table first, which is the copy typed into (`pack_tail` in `make_w1.py`: `o_...` are the
-  labels' places in the unpacked bytes).
+  labels' places in the unpacked bytes). The entry screen's pack is a file (`ENTRY.DAT`, pack 18) since
+  World 3's fortress: about 390 KB in all then. Keeping the fortress's tables in `stage_buf` instead of
+  the pack buffer was tried: the largest fortress's blocks and pictures fill 14.9 KB of its 15.2, so
+  `stage_buf` grew more than the pack buffer shrank.
 - Branches across the code: the first code no longer reaches the last with a 16-bit branch either
   (`check_reach.py` says so): such calls go through a stub in the middle (`draw_boss_far`,
   `draw_shop_far`, `nes_row_far`, `draw_sprite_far`, with `snd_stop`, `stage_music` and `stage_sound` in
@@ -1120,7 +1150,7 @@ atari_st/src/fortobj.s   the fortress's enemies: flyers, walkers, snakes, the eg
 atari_st/src/fortmore.s  the hospital, the shop, kind 5's swords, the hammer, statues and centurions, the map,
                          the status row
 atari_st/src/fortboss.s  the boss's rooms: Twinbellows, his fireballs and burst, the centurions and their arrows;
-                         World 2's boss (the head and its body)
+                         World 2's boss (the head and its body); World 3's, Pandora, and her little ones
 atari_st/src/world2.s    the sideways stages: the eight buffers, their scrolling, the camera, samples
 atari_st/src/w2enemy.s   World 2's enemies: the snakes from the jars, the pop-up and its shot, type $48, the second
                          group ($20, $28, $38, $40, $50) and the moving platforms

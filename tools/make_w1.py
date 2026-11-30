@@ -665,8 +665,17 @@ def fortress_data(rom, L, base, number=0):
     if number == 0:
         pics.append(compose(f, [(0x3B, 0, 0, 0)], 8, p1, base))         # his fireballs ($AB10): two pictures
         pics.append(compose(f, [(0x3A, 0, 0, 0)], 8, p1, base))
-    else:
+    elif number == 1:
         fboss2(f, prg5, spal, base, pics)
+    else:                                           # Pandora ($B809: 16 sprites from entry 0 or 4, 32 x 32
+        pp = [spal[24], 0x11, 0x24, 0x32]           # from (y - 8, x - 8), palette 2 as $B9A1 sets it) as two
+        ent = [prg5[0x3809 + 4 * k:0x380D + 4 * k] for k in range(24)]     # pictures 16 wide of 32 lines a
+        for first in (0, 4):                        # pose; then a little one ($B859, palette 1, 16 x 16) and a
+            for col in range(2):                    # piece of her burst (tile $F0, palette 1)
+                pics.append(compose(f, [(t, a & 0xC0, sb(dx) + 8 - 16 * col, sb(dy) + 8)
+                                        for dy, t, a, dx in ent[first:first + 16]], 32, pp, base))
+        pics.append(compose(f, [(t, a & 0xC0, dx, dy) for dy, t, a, dx in ent[20:24]], 16, p1, base))
+        pics.append(compose(f, [(0xF0, 0, 0, 0)], 8, p1, base))
     pics.append(compose(f, [(0x38, 0, 0, 0), (0x39, 0, 0, 8)], 16, p0, base))            # the treasure: pose $68
     pics.append(compose(f, [(0xBB, 0x80, 0, 0), (0xBC, 0x80, 8, 0), (0xB8, 0x80, 0, 8), (0xB9, 0x80, 8, 8)],
                         16, p3, base))              # a centurion struck down: pose $94 (upside down, palette 3)
@@ -711,6 +720,10 @@ def fortress_data(rom, L, base, number=0):
         L.append("FORT_BOSS = %d                  | the boss: 4 poses of three pictures of 240 bytes" % fboss)
         L.append("FORT_FB = %d                    | then two fireballs (80 bytes each), the treasure, a centurion struck (160)" % (fboss + 2880))
         FORT_SW1[0] = fsw
+    elif number == 2:
+        assert fsw == FORT_SW1[0]
+        L.append("FORT3_BOSS = %d                 | Pandora's pictures from V_FPIC: 2 poses of two (320 bytes each), a little one (160), a piece of the burst (80)" % fboss)
+        L.append("FORT3_TR = %d                   | then the treasure, a centurion struck (160)" % (fboss + 1520))
     else:
         assert fsw == FORT_SW1[0]
         L.append("FORT2_BOSS = %d                 | World 2's boss's pictures from V_FPIC (fboss2)" % fboss)
@@ -719,14 +732,18 @@ def fortress_data(rom, L, base, number=0):
     # blocks, the tables, then those packs
     tab, body = [], b""
     base_off = 65 * 8 + len(head)
+    seen = {}                                   # (rooms with the same map share one pack)
     for r in list(range(64)) + ["b"]:
         pk = bpack if r == "b" else packs.get(r)
         if pk is None:
             tab += [0, 0]
+        elif pk in seen:
+            tab += seen[pk]
         else:
-            tab += [base_off + len(body), base_off + len(body) + len(pk)]
+            seen[pk] = [base_off + len(body), base_off + len(body) + len(pk)]
+            tab += seen[pk]
             body += pk
-    add_pack(3 if number == 0 else 9, "FORT%d.DAT" % (number + 1),
+    add_pack((3, 9, 17)[number], "FORT%d.DAT" % (number + 1),
              b"".join(v.to_bytes(4, "big") for v in tab) + head + body)
     FORT_RES.append(tab[128])                   # the part that stays in memory: table, tables, rooms' packs
     L.append("        .even")
@@ -829,7 +846,8 @@ WSETS = []                              # each world's own pictures: [(label, pi
 def add_pack(num, name, data):
     """A pack: in a DISKDATA build the file DATA\\name on the disk, else bytes in the program (pack_tab).
     Numbers: 0-2 World 1's stages, 3 its fortress, 4-6 World 2's stages, 7 the title, 8 World 2's rooms, 9
-    World 2's fortress, 10-11 the worlds' own pictures, 12-14 World 3's stages."""
+    World 2's fortress, 10-11 the worlds' own pictures, 12-14 World 3's stages, 15 its pictures, 16 its
+    rooms, 17 its fortress, 18 the entry screen."""
     PACKS[num] = (name, bytes(data))
 
 
@@ -839,7 +857,7 @@ def packs_out(L, datadir):
     nums = sorted(PACKS)
     assert nums == list(range(len(nums)))
     L.append("PACK_MAX = %d                   | the largest pack" % max(len(d) for _, d in PACKS.values()))
-    L.append("PACK_RES = %d                   | the pack buffer: a fortress's rooms or World 2's rooms"
+    L.append("PACK_RES = %d                   | the pack buffer: a fortress's rooms or World 2's or 3's rooms"
              % max(FORT_RES + [len(PACKS[n][1]) for n in (8, 16) if n in PACKS]))
     L.append(".ifdef DISKDATA")
     L.append("pack_names:                     | per pack 20 bytes: its file on the disk")
@@ -865,7 +883,7 @@ def packs_out(L, datadir):
         open(os.path.join(datadir, PACKS[n][0]), "wb").write(PACKS[n][1])
 
 
-def pack_tail(L, first, name, what):
+def pack_tail(L, first, name, what, disk=None):
     """The data lines from the label `first` to the end of L are taken out and put back packed (LZ4) as
     <name>_pack ... <name>_pack_end, with o_<label> = each label's place in the unpacked bytes: for screens
     that are only on now and then, unpacked when they open (pause.s, password.s)."""
@@ -892,6 +910,9 @@ def pack_tail(L, first, name, what):
     del L[i0:]
     for lab, o in offs:
         L.append("        .equ    o_%s, %d" % (lab, o))
+    if disk:                                    # (a pack of its own: a file on the disk, read when it opens)
+        add_pack(disk[0], disk[1], packed)
+        return len(buf)
     L.append("%s_pack:                     | %s, packed (tools/lzpack.py): %d bytes unpacked" % (name, what, len(buf)))
     for i in range(0, len(packed), 32):
         L.append("        .byte " + ",".join("%d" % b for b in packed[i:i + 32]))
@@ -1162,7 +1183,8 @@ def main():
     pause_screen(args.rom, PL)
     pack_tail(PL, "pause_map", "pause", "the pause screen's tiles, map and pictures")
     entry_screen(args.rom, PL)
-    entry_size = pack_tail(PL, "entry_map", "entry", "the entry screen's map (first: stage_buf is its copy), tiles and cursor")
+    entry_size = pack_tail(PL, "entry_map", "entry", "the entry screen's map (first: stage_buf is its copy), tiles and cursor",
+                           (17 + 1, "ENTRY.DAT"))
     words(L, "crystal_gfx", [compose(w1, [(0x99, 0, 0, 0)], 8, nes_pal[16:20], base)],
           "a protective crystal ($D93D: tile $99, palette 0)")
     words(L, "hud_gfx", hud, "digits, heart, health box")
@@ -1533,8 +1555,7 @@ def main():
     add_pack(16, "ROOMS3.DAT", w3pk)
     report.append("World 3's rooms: %d bytes packed to %d" % (len(w3raw), len(w3pk)))
 
-    stage_buf = max(stage_buf, title_screen(args.rom, PL), fortress_data(args.rom, PL, base),
-                    fortress_data(args.rom, PL, base, 1))
+    stage_buf = max([stage_buf, title_screen(args.rom, PL)] + [fortress_data(args.rom, PL, base, k) for k in range(3)])
     wsize = 0
     done = set()
     for n, ws in enumerate(WSETS):              # the worlds' pictures: packs 10, 11, 15, unpacked to wpics

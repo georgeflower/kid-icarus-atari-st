@@ -8,8 +8,10 @@ B_T     = 6
 f_bossroom:
         bsr     f_cents
         bsr     f_carrows
-        tst.w   V_FNUM(%a5)                     | (World 2's: $B001)
-        bne     f_boss2
+        move.w  V_FNUM(%a5),%d0                 | (World 2's: $B001; World 3's: $B801)
+        subq.w  #1,%d0
+        beq     f_boss2
+        bpl     f_boss3
         bsr     f_boss
         bsr     f_fballs                        | ($A801 runs $AA83 twice a frame)
         bra     f_fballs
@@ -578,6 +580,8 @@ b2_hide:
 | left, x - 24 right; the treasure 16 lines from (y - 8, x - 4). His burst's pieces (slots 21-25, 32-34)
 | and the fireballs (29-31): 8 lines from (y + 1, x). The centurions (12-14), their arrows (18-20).
 draw_boss:
+        cmp.w   #2,V_FNUM(%a5)                  | (Pandora: draw_boss3)
+        beq     draw_boss3
         move.w  V_BPIC(%a5),%d4
         bmi     3f
         moveq   #0,%d3
@@ -620,8 +624,10 @@ draw_boss:
         addq.w  #1,%d5
         cmp.w   #29,%d5
         bne.s   2b
-3:      tst.w   V_FNUM(%a5)                     | (World 2's boss: his head and body, his burst)
+3:      move.w  V_FNUM(%a5),%d0                 | (World 2's boss: his head and body, his burst)
         beq.s   30f
+        subq.w  #1,%d0
+        bne.s   5f
         bsr     draw_boss2
         bra.s   5f
 30:     moveq   #7,%d0                          | the burst
@@ -658,6 +664,7 @@ draw_boss:
         addq.w  #1,%d7
         cmp.w   #3,%d7
         bne.s   6b
+db_cents:
         lea     V_CPIC(%a5),%a2                 | the centurions
         moveq   #0,%d7
 7:      moveq   #0,%d0
@@ -740,6 +747,94 @@ db_ball:
         movem.l (%sp)+,%d7/%a2
 9:      rts
 
+| Pandora: two pictures 16 wide and 32 lines from (y - 7, x - 8) (slots 26, 27) while she is seen, or the
+| treasure; the little ones 16 x 16 from (y + 1, x) (28, 29) while she lives; her burst's pieces; then the
+| centurions and their arrows
+draw_boss3:
+        move.w  V_BPIC(%a5),%d4
+        bmi.s   3f
+        moveq   #0,%d3
+        move.b  V_BPY(%a5),%d3
+        moveq   #0,%d2
+        move.b  V_BPX(%a5),%d2
+        move.l  V_FPIC(%a5),%a0
+        cmp.w   #4,%d4
+        bne.s   1f
+        add.l   V_FTR(%a5),%a0                  | the treasure (16 lines from y - 8, x - 4)
+        subq.w  #8,%d3
+        bsr     nes_row_far
+        move.w  %d2,%d0
+        subq.w  #4,%d0
+        moveq   #16,%d6
+        moveq   #26,%d1
+        bsr     draw_sprite_far
+        bra.s   3f
+1:      move.w  %d4,%d0
+        mulu    #640,%d0
+        add.l   #FORT3_BOSS,%d0
+        add.l   %d0,%a0
+        subq.w  #7,%d3
+        bsr     nes_row_far
+        subq.w  #8,%d2
+        moveq   #26,%d5
+2:      cmp.w   #256,%d2                        | (a picture off the side: not drawn)
+        bcc.s   21f
+        move.w  %d2,%d0
+        moveq   #32,%d6
+        move.w  %d5,%d1
+        movem.l %d2-%d3/%d5/%a0,-(%sp)
+        bsr     draw_sprite_far
+        movem.l (%sp)+,%d2-%d3/%d5/%a0
+21:     lea     320(%a0),%a0
+        add.w   #16,%d2
+        addq.w  #1,%d5
+        cmp.w   #28,%d5
+        bne.s   2b
+3:      moveq   #7,%d0
+        and.b   P3+E_FL(%a5),%d0
+        cmp.b   #2,%d0
+        bne.s   5f
+        lea     V_H2(%a5),%a2                   | the little ones
+        moveq   #28,%d7
+4:      moveq   #7,%d0
+        and.b   E_FL(%a2),%d0
+        cmp.b   #1,%d0
+        bne.s   41f
+        moveq   #0,%d3
+        move.b  E_Y(%a2),%d3
+        addq.w  #1,%d3
+        bsr     nes_row_far
+        move.l  V_FPIC(%a5),%a0
+        add.l   #FORT3_BOSS+1280,%a0
+        moveq   #0,%d0
+        move.b  E_X(%a2),%d0
+        moveq   #16,%d6
+        move.w  %d7,%d1
+        movem.l %d7/%a2,-(%sp)
+        bsr     draw_sprite_far
+        movem.l (%sp)+,%d7/%a2
+41:     lea     V_LAIR(%a5),%a2
+        addq.w  #1,%d7
+        cmp.w   #30,%d7
+        bne.s   4b
+        bra.s   7f
+5:      cmp.b   #3,%d0                          | the burst
+        bne.s   7f
+        lea     V_BDD(%a5),%a2
+        moveq   #0,%d7
+6:      moveq   #21,%d1
+        add.w   %d7,%d1
+        cmp.w   #5,%d7
+        bcs.s   61f
+        addq.w  #6,%d1
+61:     moveq   #0,%d4
+        bsr     db_ball
+        addq.w  #2,%a2
+        addq.w  #1,%d7
+        cmp.w   #8,%d7
+        bne.s   6b
+7:      bra     db_cents
+
 | ---- World 2's boss (kind $F, room $2E; bank 5 $B001) ------------------------------------------------
 | A head that bounces through the room on a curve and drags twelve pieces of body behind it. Its slot is
 | $0750 (V_H2: y, flags, -, x, -, -, timer, way ($0707: 0 left), -, ..., flash ($070C), y's fraction
@@ -751,6 +846,221 @@ H2_W    = 7                                     | $0707: the way he goes (0 left
 H2_FL   = 0x0C                                  | $070C: after a hit (its palette writes are left out: no-ops)
 B2SEG   = V_LAIR+0x40
 B2D4    = V_LAIR+0x74
+
+| ---- World 3's boss, Pandora (kind $F, room $07; bank 5 $B801, $B8A9) -------------------------------
+| Slot $07A0 (V_LAIR + $40: y, flags, -, x, x speed, y speed, timer, way, flash). She flies one of eight
+| ways ($B899/$B8A1), a pixel on even frames, turning back at the room's sides ($B912, $B869), and takes
+| a way at random ($EF) when her timer comes round. She is seen only half the time: her palette ($B983)
+| is black while frame counter bit 7 is clear, or after a hit (flash $40) on frames with bit 1 clear.
+| Two little ones (slots $0750 and $0760: V_H2, V_LAIR) come from her every 64 frames, 32 apart, and fly
+| the same way, a pixel every frame. States: 0 placed ($B8BD), 1 a frame, 2 alive ($B8E0), 3 the burst
+| ($BA36), 4 the treasure ($BA85).
+P3      = V_LAIR+0x40
+P3_T    = 6
+P3_W    = 7
+P3_FL   = 8
+
+f_boss3:
+        lea     P3(%a5),%a2
+        moveq   #7,%d0
+        and.b   E_FL(%a2),%d0
+        beq.s   p3_0
+        cmp.b   #2,%d0
+        bcs.s   p3_1
+        beq.s   p3_2
+        cmp.b   #4,%d0
+        bcs     p3_3
+        beq     p3_4
+        rts
+p3_0:   move.b  #0x10,E_Y(%a2)                  | $B8BD: at (16, $D0), going down and left
+        move.b  #0xD0,E_X(%a2)
+        clr.b   P3_T(%a2)
+        clr.b   P3_FL(%a2)
+        move.b  #0x80,E_FL(%a2)
+        move.b  #5,P3_W(%a2)
+        bsr     p3_speed
+p3_1:   addq.b  #1,E_FL(%a2)                    | $B8DC
+        rts
+
+p3_2:   tst.b   P3_FL(%a2)                      | $B8E0
+        beq.s   1f
+        subq.b  #1,P3_FL(%a2)
+1:      addq.b  #1,P3_T(%a2)
+        bne.s   2f
+        bsr     p3_rnd                          | $B9D0
+2:      bsr     p3_turn                         | $B912
+        btst    #0,FC(%a5)                      | $B94A: on even frames
+        bne.s   3f
+        bsr     p3_move
+3:      moveq   #0,%d0                          | $B965: the picture (pose by timer bit 4)
+        btst    #4,P3_T(%a2)
+        beq.s   4f
+        moveq   #1,%d0
+4:      tst.b   P3_FL(%a2)                      | $B983: seen or not
+        beq.s   5f
+        subq.b  #1,P3_FL(%a2)
+        btst    #1,FC(%a5)
+        bne.s   6f
+        bra.s   7f
+5:      tst.b   FC(%a5)
+        bmi.s   6f
+7:      moveq   #-1,%d0
+6:      move.w  %d0,V_BPIC(%a5)
+        move.b  E_Y(%a2),V_BPY(%a5)
+        move.b  E_X(%a2),V_BPX(%a5)
+        bsr     b_hit                           | $B9B3: an arrow ($D9C8)
+        bne.s   8f
+        lea     P3(%a5),%a2
+        move.b  #0x40,P3_FL(%a2)
+        bsr     p3_struck                       | $B9DA
+        beq.s   81f
+        move.b  #0xF8,(%a0)
+81:     snd     3,0x08
+8:      lea     P3(%a5),%a2
+        bsr.s   p3_cent                         | $B9CA
+        lea     V_H2(%a5),%a2                   | $B8FF: the little ones
+        bsr.s   p3_little
+        lea     V_LAIR(%a5),%a2
+p3_little:
+        moveq   #7,%d0
+        and.b   E_FL(%a2),%d0
+        beq.s   p3_l0
+        cmp.b   #1,%d0
+        bne.s   9f
+        addq.b  #1,P3_T(%a2)                    | $BAAD
+        bne.s   1f
+        bsr     p3_rnd
+1:      bsr     p3_turn
+        bsr     p3_move                         | ($B950: every frame)
+p3_cent:
+        move.l  %a2,-(%sp)
+        bsr     b_cent                          | $97F7
+        move.l  (%sp)+,%a2
+        bra     touch_pit_far                   | $DA41
+9:      rts
+p3_l0:  move.b  FC(%a5),%d0                     | $BA4B: in frames 32 (slot $50) or 0 (slot $60) of 64
+        moveq   #0x1F,%d1
+        and.b   %d0,%d1
+        bne.s   9b
+        and.b   #0x20,%d0
+        lea     V_H2(%a5),%a1
+        cmp.l   %a1,%a2
+        bne.s   1f
+        eor.b   #0x20,%d0
+1:      tst.b   %d0
+        bne.s   9b
+        clr.b   P3_T(%a2)
+        move.b  P3+E_Y(%a5),E_Y(%a2)
+        move.b  P3+E_X(%a5),E_X(%a2)
+        move.b  #0x81,E_FL(%a2)
+p3_rnd: moveq   #7,%d0                          | $B9D0: a way at random
+        and.b   V_EF(%a5),%d0
+        move.b  %d0,P3_W(%a2)
+p3_speed:                                       | $B93C: the way's speeds
+        moveq   #0,%d0
+        move.b  P3_W(%a2),%d0
+        move.b  p3_vy(%pc,%d0.w),E_VY(%a2)
+        move.b  p3_vx(%pc,%d0.w),E_VX(%a2)
+        rts
+p3_vy:  .byte   0xFF,0xFF,0x00,0x01,0x01,0x01,0x00,0xFF         | $B899
+p3_vx:  .byte   0x00,0x01,0x01,0x01,0x00,0xFF,0xFF,0xFF         | $B8A1
+p3_move:                                        | $B950
+        move.b  E_VY(%a2),%d0
+        add.b   %d0,E_Y(%a2)
+        move.b  E_VX(%a2),%d0
+        add.b   %d0,E_X(%a2)
+        rts
+| $B912: at x $E0 or more, under 8, at line $A0 or more or under 8 the way is turned back ($B869)
+p3_turn:
+        moveq   #0,%d1
+        move.b  E_X(%a2),%d0
+        cmp.b   #0xE0,%d0
+        bcc.s   1f
+        moveq   #8,%d1
+        cmp.b   #8,%d0
+        bcs.s   1f
+        moveq   #16,%d1
+        move.b  E_Y(%a2),%d0
+        cmp.b   #0xA0,%d0
+        bcc.s   1f
+        moveq   #24,%d1
+        cmp.b   #8,%d0
+        bcc.s   9f
+1:      add.b   P3_W(%a2),%d1
+        move.b  p3_back(%pc,%d1.w),P3_W(%a2)
+        bra.s   p3_speed
+9:      rts
+p3_back:.byte   0,7,6,5,4,5,6,7, 0,1,2,3,4,3,2,1, 0,1,2,1,0,7,6,7, 4,3,2,3,4,5,6,5
+        .even
+
+| $B9DA: 5 for the hammer or a centurion's arrow, strength + 1 for Pit's own; Z set at none left: 8000
+| points, the burst from where she is (tile $F0, $9A34), the little ones gone ($9A7D; that arrow flies on)
+p3_struck:
+        moveq   #5,%d0
+        tst.w   V_HAM(%a5)
+        bne.s   2f
+        lea     V_ARR(%a5),%a1
+        cmp.l   %a1,%a0
+        beq.s   1f
+        addq.w  #4,%a1
+        cmp.l   %a1,%a0
+        bne.s   2f
+1:      move.b  V_STR+1(%a5),%d0
+        addq.b  #1,%d0
+2:      move.b  V_BOSSHP+1(%a5),%d1
+        sub.b   %d0,%d1
+        bcs.s   3f
+        beq.s   3f
+        move.b  %d1,V_BOSSHP+1(%a5)
+        rts                                     | (Z clear)
+3:      clr.b   V_BOSSHP+1(%a5)
+        move.b  #0x80,%d0                       | $E319, $E328
+        bsr     points
+        lea     V_SCORE(%a5),%a0
+        bsr     add3
+        lea     V_SKILL(%a5),%a0
+        bsr     add3
+        lea     P3(%a5),%a2
+        move.b  #0x80,P3_T(%a2)
+        addq.b  #1,E_FL(%a2)
+        move.w  #-1,V_BPIC(%a5)                 | ($9A69: her sprites away)
+        move.w  #5,V_BDP(%a5)
+        bsr     bd_clear
+        lea     V_BDD(%a5),%a1
+        moveq   #3,%d0
+4:      move.l  #0xF8F8F8F8,(%a1)+
+        dbra    %d0,4b
+        lea     V_H2(%a5),%a0                   | $BA2E: $0750-$076F cleared
+        moveq   #7,%d0
+5:      clr.l   (%a0)+
+        dbra    %d0,5b
+        lea     V_LAIR(%a5),%a0
+        moveq   #3,%d0
+6:      clr.l   (%a0)+
+        dbra    %d0,6b
+        moveq   #0,%d0                          | (Z set)
+        rts
+
+| $BA36: the burst's rounds, then the treasure where she was (pose $68)
+p3_3:   move.w  V_BDP(%a5),%d0
+        beq.s   1f
+        bra     bd_step
+1:      clr.b   P3_T(%a2)
+        addq.b  #1,E_FL(%a2)
+        move.w  #4,V_BPIC(%a5)
+        move.b  E_Y(%a2),V_BPY(%a5)
+        move.b  E_X(%a2),V_BPX(%a5)
+        rts
+
+| $BA85: 256 frames, then the third sacred treasure ($0155) and the exit ($CAC8 with door $29)
+p3_4:   subq.b  #1,P3_T(%a2)
+        bne.s   9f
+        move.b  #0xF8,E_Y(%a2)
+        move.w  #-1,V_BPIC(%a5)
+        addq.b  #1,E_FL(%a2)
+        move.b  #1,V_SNAP+23(%a5)
+        move.w  #1,V_NEXT(%a5)
+9:      rts
 
 f_boss2:
         lea     V_H2(%a5),%a2

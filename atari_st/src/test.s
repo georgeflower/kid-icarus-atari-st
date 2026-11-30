@@ -38,6 +38,8 @@ test_random:
         lea     stage_table(%pc),%a0             | (far)
         add.l   #test_rng-stage_table,%a0
         move.b  0(%a0,%d0.w),V_RNG+1(%a5)
+        add.l   #test_ef-test_rng,%a0           | and its $EF
+        move.b  0(%a0,%d0.w),V_EF(%a5)
 9:      rts
 
 REC     = 104                           | bytes logged a frame
@@ -136,6 +138,8 @@ test_init:
         moveq   #15,%d0
 7:      move.b  (%a0)+,(%a1)+
         dbra    %d0,7b
+        move.b  (%a0)+,V_EF(%a5)                | the sound code's random bits ($EF, $F0)
+        move.b  (%a0)+,V_EF+1(%a5)
         cmp.w   #3,V_STAGE(%a5)                 | the fortress: $0760-$07DF are its eight slots
         bne.s   6f
         lea     V_LAIR(%a5),%a1
@@ -198,8 +202,8 @@ test_log:
         lea     V_FLK(%a5),%a1                  | the flock: y, flags, target, x
         cmp.w   #3,V_STAGE(%a5)                 | (the fortress: the second fireball, the boss, his burst)
         bne     21f
-        tst.w   V_FNUM(%a5)
-        beq.s   20f
+        cmp.w   #1,V_FNUM(%a5)
+        bne.s   20f
         cmp.w   #0xF0,V_FKIND(%a5)
         bcs.s   20f
         lea     V_H2(%a5),%a1                   | (World 2's boss: his head, three pieces, rounds, health)

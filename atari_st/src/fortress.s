@@ -14,9 +14,12 @@ F_CAM   = -2
 | new_stage for the fortress
 fort_start:
         moveq   #3,%d0                          | the fortress's pack: 65 entries of start and end (the
-        tst.w   V_FNUM(%a5)                     | rooms', then the blocks'), its tables (FH_...), then those
-        beq.s   0f                              | packs (World 2's fortress: pack 9)
+        move.w  V_FNUM(%a5),%d1                 | rooms', then the blocks'), its tables (FH_...), then those
+        beq.s   0f                              | packs (World 2's fortress: pack 9, World 3's 17)
         moveq   #9,%d0
+        subq.w  #1,%d1
+        beq.s   0f
+        moveq   #17,%d0
 0:      bsr     pack_get_far
 .ifdef DISKDATA
         move.l  %a0,%a2                         | (read from the disk it is in the scroll buffers' memory:
@@ -57,12 +60,18 @@ fort_start:
         move.l  #FORT_FB,V_FBD(%a5)             | health ($9142: $9117[world_kind], 100 and 200)
         move.w  #0x37,V_FBOSSRM(%a5)
         move.w  #100,V_BOSSHP(%a5)
-        tst.w   V_FNUM(%a5)
+        move.w  V_FNUM(%a5),%d0
         beq.s   0f
+        move.w  #200,V_BOSSHP(%a5)
+        subq.w  #1,%d0
+        bne.s   1f
         move.l  #FORT2_TR,V_FTR(%a5)
         move.l  #FORT2_BOSS+640,V_FBD(%a5)
         move.w  #0x2E,V_FBOSSRM(%a5)
-        move.w  #200,V_BOSSHP(%a5)
+        bra.s   0f
+1:      move.l  #FORT3_TR,V_FTR(%a5)            | (World 3's: Pandora in room $07)
+        move.l  #FORT3_BOSS+1440,V_FBD(%a5)
+        move.w  #0x07,V_FBOSSRM(%a5)
 0:
         move.w  #F_ROOM0,V_ROOM(%a5)
 .ifdef TEST_ROOM
@@ -416,10 +425,10 @@ fort_status:
         moveq   #25,%d0
         moveq   #22,%d1
         lea     fstage_text(%pc),%a2
-        tst.w   V_FNUM(%a5)
-        beq.s   0f
-        lea     fstage2_text(%pc),%a2
-0:      bsr.s   f_text
+        move.w  V_FNUM(%a5),%d2
+        mulu    #9,%d2
+        add.w   %d2,%a2
+        bsr.s   f_text
         moveq   #26,%d0
         moveq   #22,%d1
         lea     fboss_text(%pc),%a2
@@ -442,6 +451,7 @@ fstage_text:
         .byte   0x28,0x29,0x16,0x1C,0x1A,0x01,0x0F,0x04,0xFF    | STAGE1-4
 fstage2_text:
         .byte   0x28,0x29,0x16,0x1C,0x1A,0x02,0x0F,0x04,0xFF    | STAGE2-4
+        .byte   0x28,0x29,0x16,0x1C,0x1A,0x03,0x0F,0x04,0xFF    | STAGE3-4
 fboss_text:
         .byte   0x17,0x24,0x28,0x28,0x12,0x01,0x00,0x00,0xFF    | BOSS 100
         .even

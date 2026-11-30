@@ -188,14 +188,18 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   World 1's flyer, hopper and pop-up's shot as World 3 has them) and its pictures (`PICS3.DAT`); seven
   tests match the NES.
 - Done in World 3: its chambers and its score corridor in its own look (`ROOMS3.DAT`).
-- Next in World 3: the platform's picture, then its fortress. Memory: about 389 KB of
-  about 392 on EmuTOS 512k (World 3's pictures are the largest set: 10.9 KB unpacked).
+- Done: World 3's fortress (3-4) after 3-3: its 64 rooms as a third data file (`FORT3.DAT`, rooms with
+  the same map share one pack), and its boss, Pandora, who flies about unseen half the time with two
+  little ones; `fort3_walk`, `fort3_boss` and `fort3_end` match the NES. After it the game goes back to
+  1-1 until the sky world is in. The entry screen's data is a file now (`ENTRY.DAT`), to make room.
+  Memory: about 390 KB of about 392 on EmuTOS 512k.
+- Next: the sky world (area 8).
 - The picture moves every second frame while scrolling (2 pixels at 30 a second). If that shows on the
   real machine: 16 buffers of 1 pixel do not fit; sync scrolling would be the way.
 
 ## 4. Later
 
-- World 3, the fortresses, the sky world and the final shooter stage.
+- The sky world and the final shooter stage.
 - The endings.
 - Sound for the other worlds: their songs are in the engine already (`$0385` = `$02`, `$04`, `$08`,
   `$10`); the sky world's arrow sound and whatever else their code asks for.
