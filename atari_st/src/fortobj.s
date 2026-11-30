@@ -26,6 +26,11 @@ fort_clear:
         moveq   #3,%d0
 3:      move.l  #0xFFFF0000,(%a0)+
         dbra    %d0,3b
+        lea     V_H2(%a5),%a0                   | (World 2's boss's head, $0750-$075F)
+        move.l  #0xF8000000,(%a0)+
+        clr.l   (%a0)+
+        clr.l   (%a0)+
+        clr.l   (%a0)+
         clr.w   V_JAR(%a5)
         clr.w   V_MAPO(%a5)
         clr.w   V_FPT(%a5)                      | ($0724)
@@ -37,8 +42,8 @@ fort_clear:
 fort_place:
         move.w  V_ROOM(%a5),%d0
         and.w   #0x3F,%d0
-        lea     stage_table(%pc),%a0
-        add.l   #fort_kinds-stage_table,%a0
+        move.l  V_FPACK(%a5),%a0
+        lea     FH_KINDS(%a0),%a0
         moveq   #0,%d1
         move.b  0(%a0,%d0.w),%d1
         move.w  %d1,V_FKIND(%a5)
@@ -164,8 +169,8 @@ f_wizard:
         and.w   V_FKIND(%a5),%d0
         add.w   %d0,%d0
         add.w   %d7,%d0
-        lea     stage_table(%pc),%a0
-        add.l   #fort_wiz-stage_table,%a0
+        move.l  V_FPACK(%a5),%a0
+        lea     FH_WIZ(%a0),%a0
         move.b  0(%a0,%d0.w),%d0
         move.b  %d0,%d1
         and.b   #0xF0,%d1
@@ -468,8 +473,8 @@ f_wplace:
         and.w   V_FKIND(%a5),%d0
         lsl.w   #2,%d0
         add.w   %d7,%d0
-        lea     stage_table(%pc),%a0
-        add.l   #fort_places-stage_table,%a0
+        move.l  V_FPACK(%a5),%a0
+        lea     FH_PLACES(%a0),%a0
         move.b  0(%a0,%d0.w),%d0
         move.b  %d0,%d1
         and.b   #0xF0,%d1

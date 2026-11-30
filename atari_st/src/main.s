@@ -289,7 +289,16 @@ V_ITEMI         = V_WHUD+70             | .w  $A1: the next entry of its table
 V_HAMT          = V_WHUD+72             | .w  $3E: the harp's timer; while it runs enemies are hammers
 V_ITEMPIC       = V_WHUD+74             | .w  the item's picture (-1: none)
 V_LASTSCR       = V_WHUD+76             | .w  the screen the camera was in the frame before (-1: none yet)
-V_SIZE          = V_WHUD+78
+V_FNUM          = V_WHUD+78             | .w  which fortress: 0 World 1's, 1 World 2's (V_STAGE is 3 in both)
+V_FTR           = V_WHUD+80             | .l  the treasure's picture from V_FPIC (then a centurion struck)
+V_FBOSSRM       = V_WHUD+84             | .w  the boss's room ($CBC8: $37, $2E)
+V_H2            = V_WHUD+86             | 16: World 2's boss's head, as $0750-$075F (his body: V_LAIR+$40-$77)
+V_B2HP          = V_WHUD+102            | .w  the head's picture shown (0-3, -1 none), then its y, x
+V_B2HY          = V_WHUD+104            | .b
+V_B2HX          = V_WHUD+105            | .b
+V_B2P           = V_WHUD+106            | 12 x 2: the body's pieces as shown (y, x; y $F0 and more: none)
+V_FBD           = V_WHUD+130            | .l  the burst's piece's picture from V_FPIC
+V_SIZE          = V_WHUD+134
 .ifdef DISKDATA
 PACKSIZE        = (PACK_RES+255) & -256         | the pack buffer: what has to stay (disk.s)
 .else
@@ -445,6 +454,9 @@ start:
         bsr     game_new                        | a new game
 .ifdef START_STAGE
         move.w  #START_STAGE,V_STAGE(%a5)       | make START_STAGE=N: begin in 1-(N+1)
+.ifdef TEST_FNUM
+        move.w  #TEST_FNUM,V_FNUM(%a5)          | (make START_FNUM=1: World 2's fortress)
+.endif
 .endif
         move.w  #0x5A3C,V_EF(%a5)               | (any start but 0)
 .ifdef SNDTEST
@@ -655,10 +667,19 @@ stage_done:
 .endif
         bsr     rec_take                        | $EAC1: the record of the stage's end
         move.w  V_STAGE(%a5),%d0                | 1-3 leads into the fortress, 1-4; that into 2-1 (stages
-        addq.w  #1,%d0                          | 4-6); after 2-3, 1-1 again (the rest is not there yet)
-        cmp.w   #7,%d0
-        bcs.s   3f
+        cmp.w   #6,%d0                          | 4-6); 2-3 into World 2's fortress (stage 3 again, V_FNUM
+        bne.s   31f                             | 1), that into 1-1 (World 3 is not there yet)
+        move.w  #1,V_FNUM(%a5)
+        moveq   #3,%d0
+        bra.s   3f
+31:     cmp.w   #3,%d0
+        bne.s   32f
+        tst.w   V_FNUM(%a5)
+        beq.s   32f
+        clr.w   V_FNUM(%a5)
         moveq   #0,%d0
+        bra.s   3f
+32:     addq.w  #1,%d0
 3:      move.w  %d0,V_STAGE(%a5)
         bra.s   0f
 2:
@@ -2263,7 +2284,8 @@ stage_music:
         rts
 2:      snd     5,0x20
         rts
-3:      cmp.w   #0x37,V_ROOM(%a5)               | ($CBC8: the boss's room of each fortress)
+3:      move.w  V_FBOSSRM(%a5),%d0              | ($CBC8: the boss's room of each fortress)
+        cmp.w   V_ROOM(%a5),%d0
         beq.s   2b
         cmp.w   #0x1B,V_ROOM(%a5)
         bne.s   4f
@@ -2357,6 +2379,8 @@ heart_taken_far:
         bra     heart_taken
 ham_hit_far:
         bra     ham_hit
+clear_hud_far:
+        bra     clear_hud
 leave_far:
         bra     leave
 pack_get_far:

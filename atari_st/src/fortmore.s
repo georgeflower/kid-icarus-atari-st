@@ -181,8 +181,8 @@ f_sword:
         lsl.w   #3,%d0
         add.w   %d7,%d0
         add.w   %d7,%d0
-        lea     stage_table(%pc),%a0
-        add.l   #fort_k5-stage_table,%a0
+        move.l  V_FPACK(%a5),%a0
+        lea     FH_K5(%a0),%a0
         add.w   %d0,%a0
         move.b  (%a0),%d0
         move.b  %d0,%d1
@@ -519,8 +519,10 @@ f_statue:
         bcc.s   1f
         clr.w   V_HEARTS(%a5)
 1:      clr.b   (%a0)                           | $944D
+        move.l  V_FPACK(%a5),%a0
+        move.b  FH_BLANK+1(%a0),%d1
         move.l  V_SGFX(%a5),%a0
-        move.b  #FORT_BLANK,0(%a0,%d0.w)
+        move.b  %d1,0(%a0,%d0.w)
         move.w  %d3,V_FRDROW(%a5)               | (fort_show draws the row again)
         move.w  #3,V_FRD(%a5)
         lea     V_LAIR+64(%a5),%a2              | $9465
@@ -609,11 +611,17 @@ f_map:
         bne.s   1f
         tst.b   V_MAPT(%a5)
         bne.s   9f
-        move.w  V_ROOM(%a5),%d0
-        cmp.w   #FORT_MAP>>8,%d0
+        move.l  V_FPACK(%a5),%a0                | ($71BB, $71BC)
+        move.b  FH_MAP(%a0),%d0
+        and.w   #0x3F,%d0
+        cmp.w   V_ROOM(%a5),%d0
         bne.s   9f
-        move.b  #FORT_MAP&0xF0,V_MAPO(%a5)
-        move.b  #(FORT_MAP<<4)&0xF0,V_MAPO+1(%a5)
+        move.b  FH_MAP+1(%a0),%d0
+        move.b  %d0,%d1
+        and.b   #0xF0,%d0
+        lsl.b   #4,%d1
+        move.b  %d0,V_MAPO(%a5)
+        move.b  %d1,V_MAPO+1(%a5)
 9:      rts
 1:      move.b  PY(%a5),%d0                     | $D9C2
         sub.b   V_MAPO(%a5),%d0

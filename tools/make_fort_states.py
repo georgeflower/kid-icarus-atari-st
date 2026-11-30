@@ -6,6 +6,8 @@
                      build/f1_r04.pkl (a shop)
   build/f1_r1d.pkl   room $1D, Pit standing on its floor (through $1B and $1C)
   build/f1_r25.pkl   room $25, Pit on the platform under the opening in its top (down through $1D's floor)
+  build/f2_r2e.pkl   World 2's fortress (from build/f2_start.pkl): the boss's room $2E, poked while Pit goes
+                     down through the first room's floor, saved when he has landed
 
   tools/make_fort_states.py ext/KidIcarus.nes
 """
@@ -66,7 +68,25 @@ def main():
     run(n, [(30, "RIGHT"), (140, "DOWN"), (80, "-")])
     assert n.ram[0x46] == 0x25, "not in room $25"
     pickle.dump(n, open(os.path.join(ROOT, "build", "f1_r25.pkl"), "wb"))
-    print("build/f1_r1c.pkl, f1_r0b, f1_r16, f1_r0a, f1_r37, f1_r1d, f1_r25")
+    w = pickle.load(open(os.path.join(ROOT, "build", "f2_start.pkl"), "rb"))
+    k = 0
+    while w.ram[0x3A] & 15 != 2:                # to the opening in the floor, and down
+        x = w.ram[0x723]
+        w.pad = nesrun.parse_buttons("DOWN" if 114 <= x <= 122 else "RIGHT" if x < 118 else "LEFT")
+        w.frame()
+        k += 1
+        assert k < 600, "no way out of World 2's fortress's first room"
+    w.ram[0x46] = 0x2E
+    w.pad = 0
+    while w.ram[0x3A] & 15 != 5:
+        w.frame()
+    same, py = 0, -1
+    while same < 6:                             # in from the top: until he stands
+        w.frame()
+        same = same + 1 if w.ram[0x720] == py and w.ram[0x1E] == 0 else 0
+        py = w.ram[0x720]
+    pickle.dump(w, open(os.path.join(ROOT, "build", "f2_r2e.pkl"), "wb"))
+    print("build/f1_r1c.pkl, f1_r0b, f1_r16, f1_r0a, f1_r37, f1_r1d, f1_r25, f2_r2e")
 
 
 if __name__ == "__main__":

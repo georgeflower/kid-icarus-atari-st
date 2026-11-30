@@ -46,12 +46,13 @@ def nes_state(rom, path=None):
 
 def run_nes(rom, steps, frames, start=None, state=None):
     global CAM_SHIFT, STAGE
-    global ROOM, BOSS
+    global ROOM, BOSS, FNUM
     if state:                                   # how far up its stage the state's camera is, in lines
         n1 = nes_state(rom, state)
         STAGE = n1.ram[0x130]
-        if n1.ram[0xA0] == 3:                   # the fortress (1-4): its room, no camera
+        if n1.ram[0xA0] in (3, 5):              # a fortress (1-4, 2-4: stage 3 on the ST): its room
             STAGE, ROOM = 3, n1.ram[0x46]
+            FNUM = (n1.ram[0xA0] - 3) // 2
             BOSS = n1.wram[0x112F + (ROOM & 0x3F)] >= 0xF0
         elif n1.ram[0xA0] == 4:                 # World 2 (stages 4-6 on the ST): its camera goes sideways
             STAGE = 4 + n1.ram[0x130]
@@ -90,7 +91,8 @@ def run_nes(rom, steps, frames, start=None, state=None):
                    + [nes.ram[0x3C], nes.ram[0x156], nes.ram[0x13D], nes.ram[0x724], nes.ram[0x6B]]
                    + list(nes.ram[0x4E2:0x4E7]) + [nes.ram[0x106], nes.ram[0x105]]
                    + [nes.ram[0x4EB], nes.ram[0x3A]]
-                   + list(nes.ram[0x750:0x754]) + [nes.ram[0xA1], nes.ram[0x3E], nes.ram[0x41]])
+                   + list(nes.ram[0x750:0x754]) + [nes.ram[0xA1], nes.ram[0x3E], nes.ram[0x41]]
+                   + list(nes.ram[0x750:0x760]))
     out = []
     prev_rng = nes.ram[0x26]                    # a frame's logic uses $26 as the frame before left it
     cam0 = None
@@ -129,6 +131,13 @@ def run_nes(rom, steps, frames, start=None, state=None):
                 en = en[:8] + (0,) * 8          # (the NES keeps the burst's pieces in $07C4 on)
                 flk = tuple(nes.ram[0x7A8:0x7AC]) + tuple(nes.ram[0x7B8:0x7C0]) + (
                     nes.ram[0x174], nes.ram[0x6B], nes.ram[0x7CD], nes.ram[0x7C6])
+                if FNUM:                        # World 2's: his head ($0750), three pieces of body while he
+                    alive = nes.ram[0x751] & 7 == 1     # lives (the burst uses their bytes), rounds, health
+                    flk = tuple(nes.ram[a] for a in (0x750, 0x751, 0x753, 0x757, 0x75E, 0x75F, 0x756, 0x75C)) + (
+                        tuple(nes.ram[a] for a in (0x7A9, 0x7AA, 0x7B9, 0x7BA, 0x7C9, 0x7CA)) if alive
+                        else (0,) * 6) + (nes.ram[0x174], nes.ram[0x6B])
+                    if not alive:
+                        en = (0,) * 16
             g2 = tuple(nes.ram[0x760 + 16 * k + i] for k in range(4) for i in range(4))
             sc = tuple(nes.ram[0x131:0x137])
             fl = tuple(nes.ram[0x740 + i] for i in range(16))
@@ -149,6 +158,7 @@ CAM_SHIFT = None
 W2CAM = []                                      # World 2: the camera of the state the test starts from
 ROOM = None
 BOSS = False                                    # the fortress's room is the boss's
+FNUM = 0                                        # which fortress (World 2's: 1)
 PADS = []
 POKES = []                                      # (address, value) put into the NES's RAM at the start
 LAGS = 0
@@ -172,6 +182,8 @@ def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
         L = ["TEST_CX = %d" % W2CAM[0]] + L
     if ROOM is not None:
         L = ["TEST_ROOM = %d" % ROOM] + L
+    if FNUM:
+        L = ["TEST_FNUM = %d" % FNUM] + L
     if STAGE >= 3 and steps:                    # the fortress reads the pad before its logic (bank 5's NMI):
         steps = [(1, b) for b in PADS[:frames]]     # each frame the NES finished takes that frame's input,
                                                     # lag frames none (the state's first frame is one)
@@ -248,6 +260,8 @@ def main():
         sflk = b[31:47]
         if BOSS:
             sen = sen[:8] + (0,) * 8
+            if FNUM and nflk[1] & 7 != 1:
+                sen = (0,) * 16
         sg2 = b[47:63]
         ssc = tuple(b[63:69])
         sfl = b[69:85]
@@ -268,9 +282,13 @@ def main():
                 and enemies(nen) == enemies(sen) and enemies(ng2) == enemies(sg2)
                 and (enemies(nflk) == enemies(sflk) if STAGE != 3 else not BOSS or tuple(nflk) == tuple(sflk))
                 and tuple(nextra) == tuple(sextra) and tuple(nsc) == ssc and item(nitem) == item(sitem))
+        if os.environ.get("SHOWF") and int(os.environ["SHOWF"]) - 4 <= i <= int(os.environ["SHOWF"]):
+            print("frame %4d  NES %s %s %s  ST %s %s %s" % (i, nx, ny, tuple(nextra), sx, sy, tuple(sextra)))
         if not same:
             bad += 1
             if bad <= 15:
+                if BOSS and tuple(nflk) != tuple(sflk):
+                    print("frame %4d  the boss: NES %s\n                       ST  %s" % (i, tuple(nflk), tuple(sflk)))
                 if item(nitem) != item(sitem):
                     print("frame %4d  item, hammers, timer: NES %s  ST %s" % (i, nitem, tuple(sitem)))
                 print("frame %4d  NES x %3d y %3d cam -%d %s %s %s %s %s fl %s\n            ST  x %3d y %3d cam -%d %s %s %s %s %s fl %s"

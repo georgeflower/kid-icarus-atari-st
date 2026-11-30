@@ -2,7 +2,8 @@
 # Every comparison with the NES, one line each: tools/all_tests.sh ext/KidIcarus.nes etos512k.img
 # (the states in build/ are made by tools/make_*_state.py; see AGENTS.md; w1_room24g.pkl with --skill 10000;
 # the fortress's: tools/make_fort_states.py; World 2's: w2_N.pkl with nesrun.py --input tools/scripts/to_2_N.txt
-# --save, w2_2ice.pkl, w2_2b.pkl and w2_3b.pkl with tools/make_w2_state.py ROM 2 2880 / 2 3040 / 3 950)
+# --save, w2_2ice.pkl, w2_2b.pkl and w2_3b.pkl with tools/make_w2_state.py ROM 2 2880 / 2 3040 / 3 950; f2_start.pkl
+# by make_w1.py, f2_r2e.pkl by make_fort_states.py)
 ROM=$1; TOS=$2
 T="python3 tools/pit_test.py $ROM"
 run() { printf '%-10s ' "$1"; shift; "$@" --tos "$TOS" 2>&1 | grep -E "frames compared|lost" | tail -1; }
@@ -50,6 +51,9 @@ run fort_boss $T tools/scripts/fort_boss.txt --state build/f1_r37.pkl
 run fort_boss2 $T tools/scripts/fort_boss2.txt --state build/f1_r37.pkl --poke 156=3,6B=12
 run fort_boss_end $T tools/scripts/fort_boss_end.txt --state build/f1_r37.pkl --poke 6B=1
 run fort_shop $T tools/scripts/fort_shop.txt --state build/f1_r04.pkl --poke 14A=FF
+run fort2_walk $T tools/scripts/fort2_walk.txt --state build/f2_start.pkl
+run fort2_boss $T tools/scripts/fort2_boss.txt --state build/f2_r2e.pkl --poke A6=27,AA=3
+run fort2_end $T tools/scripts/fort2_boss_end.txt --state build/f2_r2e.pkl --poke A6=27,AA=3,6B=1
 printf '%-10s ' room20; FCADJ=1 python3 tools/room_test.py 20 274 room20 520 1 2>&1 | grep differ
 printf '%-10s ' room22; FCADJ=1 CHAMST=0x80 python3 tools/room_test.py 22 4 room22 700 2>&1 | grep differ
 printf '%-10s ' room25; FCADJ=1 CHAMST=0x80 HEARTS=500 python3 tools/room_test.py 25 5 room25 700 2>&1 | grep differ

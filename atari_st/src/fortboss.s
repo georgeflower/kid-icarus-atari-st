@@ -8,6 +8,8 @@ B_T     = 6
 f_bossroom:
         bsr     f_cents
         bsr     f_carrows
+        tst.w   V_FNUM(%a5)                     | (World 2's: $B001)
+        bne     f_boss2
         bsr     f_boss
         bsr     f_fballs                        | ($A801 runs $AA83 twice a frame)
         bra     f_fballs
@@ -393,7 +395,9 @@ b_4:    move.w  V_BDP(%a5),%d0
         move.b  E_Y(%a2),V_BPY(%a5)
         move.b  E_X(%a2),V_BPX(%a5)
         rts
-1:      snd     0,0x20                          | $9A8F: each frame of it
+1:
+bd_step:                                        | (d0 = rounds left, a2 the slot it flies from)
+        snd     0,0x20                          | $9A8F: each frame of it
         lea     bd_len-1(%pc),%a0
         move.b  0(%a0,%d0.w),%d6
         add.w   #0x03DB,V_BDR(%a5)
@@ -561,6 +565,12 @@ boss_clear:
         moveq   #5,%d0
 1:      move.l  #-1,(%a0)+
         dbra    %d0,1b
+b2_hide:
+        move.w  #-1,V_B2HP(%a5)                 | (World 2's boss: nothing shown)
+        lea     V_B2P(%a5),%a0
+        moveq   #11,%d0
+2:      move.w  #0xF800,(%a0)+
+        dbra    %d0,2b
         rts
 
 | ---- the pictures (before Pit's: he is in front) ----------------------------------------------------
@@ -577,7 +587,7 @@ draw_boss:
         move.l  V_FPIC(%a5),%a0
         cmp.w   #4,%d4
         bne.s   1f
-        add.l   #FORT_FB+160,%a0                | the treasure
+        add.l   V_FTR(%a5),%a0                  | the treasure
         subq.w  #8,%d3
         bsr     nes_row_far
         move.w  %d2,%d0
@@ -610,7 +620,11 @@ draw_boss:
         addq.w  #1,%d5
         cmp.w   #29,%d5
         bne.s   2b
-3:      moveq   #7,%d0                          | the burst
+3:      tst.w   V_FNUM(%a5)                     | (World 2's boss: his head and body, his burst)
+        beq.s   30f
+        bsr     draw_boss2
+        bra.s   5f
+30:     moveq   #7,%d0                          | the burst
         and.b   BOSS+E_FL(%a5),%d0
         cmp.b   #4,%d0
         bne.s   5f
@@ -655,7 +669,8 @@ draw_boss:
         move.l  V_FPIC(%a5),%a0
         cmp.b   #1,%d0
         bne.s   71f
-        add.l   #FORT_FB+320,%a0                | struck: upside down, a line lower
+        add.l   V_FTR(%a5),%a0                  | struck: upside down, a line lower
+        lea     160(%a0),%a0
         addq.w  #1,%d3
         bra.s   711f
 71:     mulu    #160,%d0
@@ -715,7 +730,7 @@ db_ball:
         addq.w  #1,%d3
         bsr     nes_row_far
         move.l  V_FPIC(%a5),%a0
-        add.l   #FORT_FB,%a0
+        add.l   V_FBD(%a5),%a0                  | (FORT_FB, or World 2's boss's piece)
         add.w   %d4,%a0
         moveq   #0,%d0
         move.b  1(%a2),%d0
@@ -724,3 +739,284 @@ db_ball:
         bsr     draw_sprite_far
         movem.l (%sp)+,%d7/%a2
 9:      rts
+
+| ---- World 2's boss (kind $F, room $2E; bank 5 $B001) ------------------------------------------------
+| A head that bounces through the room on a curve and drags twelve pieces of body behind it. Its slot is
+| $0750 (V_H2: y, flags, -, x, -, -, timer, way ($0707: 0 left), -, ..., flash ($070C), y's fraction
+| ($070D), y speed ($070E/$070F, low first)); the body is twelve places at $07A0 on (V_LAIR + $40: four
+| bytes each, y twice, x twice), each the one before it a step later, and $07D4 (V_LAIR + $74) is the slot
+| each piece is tried against Pit and the centurions with. Everything moves on even frames only.
+| States: 0 placed ($B02B), 1 alive ($B0DC), 2 the burst ($B227), 3 the treasure ($B242).
+H2_W    = 7                                     | $0707: the way he goes (0 left)
+H2_FL   = 0x0C                                  | $070C: after a hit (its palette writes are left out: no-ops)
+B2SEG   = V_LAIR+0x40
+B2D4    = V_LAIR+0x74
+
+f_boss2:
+        lea     V_H2(%a5),%a2
+        moveq   #7,%d0
+        and.b   E_FL(%a2),%d0
+        beq.s   b2_0
+        cmp.b   #2,%d0
+        bcs     b2_1
+        beq     b2_2
+        cmp.b   #3,%d0
+        beq     b2_3
+        rts
+b2_0:   bsr.s   b2_place                        | $B02B
+        move.b  #0x81,E_FL(%a2)
+        move.b  #0x81,B2D4+E_FL(%a5)
+        clr.b   H2_FL(%a2)
+        lea     B2SEG(%a5),%a0                  | $07A0-$07CF: none
+        moveq   #47,%d0
+1:      move.b  #0xF8,(%a0)+
+        dbra    %d0,1b
+        bsr     b2_head
+        bra     b2_body
+b2_place:                                       | $B054: at the right, going left
+        move.b  #0xF0,E_X(%a2)
+        move.b  #0xF4,B2SEG+2(%a5)
+        clr.b   H2_W(%a2)
+b2_bounce:                                      | $B068: at line $A0 with a y speed of -8
+        move.b  #0xA0,E_Y(%a2)
+        move.b  #0xA4,B2SEG+1(%a5)
+        clr.b   0x0D(%a2)
+        clr.b   0x0E(%a2)
+        move.b  #0xF8,0x0F(%a2)
+        rts
+
+b2_1:   btst    #0,FC(%a5)                      | $B0DC: on even frames only
+        bne.s   9f
+        bsr.s   b2_move                         | $B0F2
+        bsr     b2_head                         | $B15D
+        bsr     b2_hits                         | $B185
+        lea     V_H2(%a5),%a2
+        tst.b   H2_FL(%a2)                      | $B270
+        beq.s   1f
+        subq.b  #1,H2_FL(%a2)
+1:      bra     b2_body                         | $B083
+9:      rts
+
+| $B0F2: the first piece takes where his neck is; a pixel a step across, turning at x $10 and $E0; the y
+| speed grows $40 a step (8.8), and at line $A0 or below he bounces up again
+b2_move:
+        move.b  E_Y(%a2),%d0
+        addq.b  #4,%d0
+        move.b  %d0,B2SEG+1(%a5)
+        move.b  E_X(%a2),%d0
+        tst.b   H2_W(%a2)
+        bne.s   1f
+        addq.b  #8,%d0
+1:      move.b  %d0,B2SEG+2(%a5)
+        tst.b   H2_W(%a2)
+        bne.s   2f
+        subq.b  #1,E_X(%a2)
+        cmp.b   #0x10,E_X(%a2)
+        bcc.s   3f
+        addq.b  #1,H2_W(%a2)
+        bra.s   3f
+2:      addq.b  #1,E_X(%a2)
+        cmp.b   #0xE0,E_X(%a2)
+        bcs.s   3f
+        subq.b  #1,E_X(%a2)
+        subq.b  #1,H2_W(%a2)
+3:      moveq   #0,%d0
+        move.b  0x0F(%a2),%d0
+        lsl.w   #8,%d0
+        move.b  0x0E(%a2),%d0
+        add.w   #0x40,%d0
+        move.b  %d0,0x0E(%a2)
+        move.w  %d0,%d1
+        lsr.w   #8,%d1
+        move.b  %d1,0x0F(%a2)
+        moveq   #0,%d1
+        move.b  E_Y(%a2),%d1
+        lsl.w   #8,%d1
+        move.b  0x0D(%a2),%d1
+        add.w   %d0,%d1
+        move.b  %d1,0x0D(%a2)
+        lsr.w   #8,%d1
+        move.b  %d1,E_Y(%a2)
+        cmp.b   #0xA0,%d1
+        bcc     b2_bounce
+        rts
+
+| $B15D: the head's picture: the second pose while frame counter bit 4 is clear, the last two going right
+b2_head:
+        moveq   #0,%d0
+        btst    #4,FC(%a5)
+        bne.s   1f
+        moveq   #1,%d0
+1:      tst.b   H2_W(%a2)
+        beq.s   2f
+        addq.w  #2,%d0
+2:      move.w  %d0,V_B2HP(%a5)
+        move.b  E_Y(%a2),V_B2HY(%a5)
+        move.b  E_X(%a2),V_B2HX(%a5)
+        rts
+
+| $B185: an arrow (or the hammer) on the head; then the centurions and Pit
+b2_hits:
+        bsr     b_hit                           | $D9C8
+        bne.s   1f
+        move.b  #0xF8,(%a0)
+        snd     4,0x02
+        lea     V_H2(%a5),%a2
+        move.b  #0x20,H2_FL(%a2)
+        bsr.s   b2_struck                       | $B1A4
+1:      lea     V_H2(%a5),%a2
+        bsr     b_cent                          | $97F7
+        lea     V_H2(%a5),%a2
+        bra     touch_pit_far                   | $DA41
+
+| $B1A4: 5 for the hammer or a centurion's arrow, strength + 1 for Pit's own; at none left 8000 points,
+| the body away, and the burst from where his head was (slot $A0 = the first piece's place)
+b2_struck:
+        moveq   #5,%d0
+        tst.w   V_HAM(%a5)
+        bne.s   2f
+        lea     V_ARR(%a5),%a1
+        cmp.l   %a1,%a0
+        beq.s   1f
+        addq.w  #4,%a1
+        cmp.l   %a1,%a0
+        bne.s   2f
+1:      move.b  V_STR+1(%a5),%d0
+        addq.b  #1,%d0
+2:      move.b  V_BOSSHP+1(%a5),%d1
+        sub.b   %d0,%d1
+        bcs.s   3f
+        beq.s   3f
+        move.b  %d1,V_BOSSHP+1(%a5)
+        rts
+3:      clr.b   V_BOSSHP+1(%a5)
+        move.b  #0x80,%d0                       | $E319, $E328
+        bsr     points
+        lea     V_SCORE(%a5),%a0
+        bsr     add3
+        lea     V_SKILL(%a5),%a0
+        bsr     add3
+        lea     V_H2(%a5),%a2
+        move.b  #0x80,6(%a2)
+        move.b  #0x82,E_FL(%a2)                 | $B01B
+        lea     B2SEG(%a5),%a0                  | $B1EA: $07A0-$07DF cleared
+        moveq   #15,%d0
+4:      clr.l   (%a0)+
+        dbra    %d0,4b
+        move.b  E_Y(%a2),B2SEG(%a5)             | $B1F7: slot $A0 where he was
+        move.b  E_X(%a2),B2SEG+3(%a5)
+        move.w  #5,V_BDP(%a5)                   | $9A34: five rounds
+        bsr     bd_clear
+        lea     V_BDD(%a5),%a1
+        moveq   #3,%d0
+5:      move.l  #0xF8F8F8F8,(%a1)+
+        dbra    %d0,5b
+        bra     b2_hide                         | ($9A6D: his sprites away)
+
+| $B083: each piece takes the place of the one before it (from the last), is shown there and tried against
+| the centurions and Pit as slot $07D4, whose x (Pit may have pushed it) it keeps
+b2_body:
+        moveq   #11,%d7
+        lea     B2SEG+11*4(%a5),%a3
+        lea     V_B2P+11*2(%a5),%a4
+1:      lea     B2D4(%a5),%a2
+        move.b  2(%a3),%d0
+        move.b  %d0,E_X(%a2)
+        move.b  %d0,6(%a3)
+        move.b  %d0,7(%a3)
+        move.b  %d0,1(%a4)
+        move.b  1(%a3),%d0
+        move.b  %d0,E_Y(%a2)
+        move.b  %d0,5(%a3)
+        move.b  %d0,4(%a3)
+        move.b  %d0,(%a4)
+        movem.l %d7/%a3-%a4,-(%sp)
+        bsr     b_cent                          | $97F7
+        lea     B2D4(%a5),%a2
+        bsr     touch_pit_far                   | $DA41
+        movem.l (%sp)+,%d7/%a3-%a4
+        move.b  B2D4+E_X(%a5),%d0
+        move.b  %d0,7(%a3)
+        move.b  %d0,6(%a3)
+        subq.w  #4,%a3
+        subq.w  #2,%a4
+        dbra    %d7,1b
+        moveq   #7,%d0                          | (after his end nothing of it is shown)
+        and.b   V_H2+E_FL(%a5),%d0
+        cmp.b   #1,%d0
+        bne     b2_hide
+        rts
+
+| $B227: the burst's rounds from slot $A0, then the treasure there (pose $68)
+b2_2:   move.w  V_BDP(%a5),%d0
+        beq.s   1f
+        lea     B2SEG(%a5),%a2
+        bra     bd_step
+1:      clr.b   6(%a2)
+        addq.b  #1,E_FL(%a2)
+        move.w  #4,V_BPIC(%a5)
+        move.b  B2SEG(%a5),V_BPY(%a5)
+        move.b  B2SEG+3(%a5),V_BPX(%a5)
+        rts
+
+| $B242: 256 frames, then the second sacred treasure ($0154) and the exit ($CAC8 with door $29)
+b2_3:   subq.b  #1,6(%a2)
+        bne.s   9f
+        move.b  #0xF8,B2SEG(%a5)
+        move.w  #-1,V_BPIC(%a5)
+        addq.b  #1,E_FL(%a2)
+        move.b  #1,V_SNAP+22(%a5)
+        move.w  #1,V_NEXT(%a5)
+9:      rts
+
+| the head (16 x 16 from y + 1, x; slot 26), the body's pieces (8 x 8 from y + 1, x; slots 21-25, 27-33),
+| and in state 2 the burst (as the first boss's)
+draw_boss2:
+        move.w  V_B2HP(%a5),%d0
+        bmi.s   1f
+        mulu    #160,%d0
+        move.l  V_FPIC(%a5),%a0
+        add.l   #FORT2_BOSS,%a0
+        add.l   %d0,%a0
+        moveq   #0,%d3
+        move.b  V_B2HY(%a5),%d3
+        addq.w  #1,%d3
+        bsr     nes_row_far
+        moveq   #0,%d0
+        move.b  V_B2HX(%a5),%d0
+        moveq   #16,%d6
+        moveq   #26,%d1
+        bsr     draw_sprite_far
+1:      lea     V_B2P(%a5),%a2
+        moveq   #0,%d7
+2:      moveq   #21,%d1
+        add.w   %d7,%d1
+        cmp.w   #5,%d7
+        bcs.s   3f
+        addq.w  #1,%d1
+3:      moveq   #0,%d4
+        move.l  V_FPIC(%a5),%a0                 | (db_ball's picture is V_FBD: the same piece)
+        bsr     db_ball
+        addq.w  #2,%a2
+        addq.w  #1,%d7
+        cmp.w   #12,%d7
+        bne.s   2b
+        moveq   #7,%d0
+        and.b   V_H2+E_FL(%a5),%d0
+        cmp.b   #2,%d0
+        bne.s   9f
+        lea     V_BDD(%a5),%a2                  | the burst's pieces (slots 21-25, 32-34)
+        moveq   #0,%d7
+4:      moveq   #21,%d1
+        add.w   %d7,%d1
+        cmp.w   #5,%d7
+        bcs.s   5f
+        addq.w  #6,%d1
+5:      moveq   #0,%d4
+        bsr     db_ball
+        addq.w  #2,%a2
+        addq.w  #1,%d7
+        cmp.w   #8,%d7
+        bne.s   4b
+9:      rts
+

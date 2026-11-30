@@ -28,6 +28,8 @@ make_password:
         cmp.w   #3,%d1
         bne.s   6f
         addq.w  #1,%d0
+        add.w   V_FNUM(%a5),%d0                 | (World 2's fortress: area 5)
+        add.w   V_FNUM(%a5),%d0
         moveq   #0,%d1
 6:      move.b  %d0,PW_REC+27(%a0)
         move.b  %d1,PW_REC+28(%a0)
@@ -819,7 +821,12 @@ e_check:
         lsr.b   #4,%d1
         and.w   #7,%d0                          | (World 1, its fortress and World 2, here)
                                                 | (d2 = 0: a 1-1 record, a new game, $A1E7)
-        cmp.b   #3,%d1
+        clr.w   V_FNUM(%a5)
+        cmp.b   #5,%d1                          | World 2's fortress
+        bne.s   15f
+        move.w  #1,V_FNUM(%a5)
+        moveq   #3,%d1
+15:     cmp.b   #3,%d1
         bne.s   12f
         tst.w   %d0
         bne     e_wrong

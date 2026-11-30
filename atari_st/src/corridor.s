@@ -398,7 +398,8 @@ corr_rows:
 | tile d3 at NES row d0, column d1 (keeps all but a0, a1)
 corr_tile:
         movem.l %d0-%d3/%a2-%a4,-(%sp)
-        lea     corr_tiles(%pc),%a0
+        lea     stage_table(%pc),%a0
+        add.l   #corr_tiles-stage_table,%a0
         and.w   #0xFF,%d3
         lsl.w   #5,%d3
         add.w   %d3,%a0

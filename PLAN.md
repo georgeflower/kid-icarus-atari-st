@@ -172,12 +172,13 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   lava, the hot spring (`$27`), 2-2's own enemies and 2-3's moving platforms over the drop match the NES
   (`w2_ice`, `w2_lava`, `room27`, `w2_22b`, `w2_ride`). Found on the way: an enemy kind is given four
   times running in each screen, not in all (both worlds).
-- Next: the second fortress (area 5), which 2-3's exit should lead to; it goes back to 1-1 now. Looked
-  at with `tools/fortress.py` (number 1): 50 rooms from `$B3ED`, 21 layouts, the same kinds of rooms as
-  the first (flyers, walkers, snakes, swords, wizards, hospital, shop) with its own tables of hit points
-  and harm, so the rooms are mostly data: a second pack (`FORT2.DAT`: rooms, blocks, its enemies'
-  pictures from its own poses at `$7254`), the fortress's number in `fort_start`, its first room, its
-  map on the pause screen. New code: its boss (`$7000` = `jmp $B000`, room `$2E`).
+- Done: World 2's fortress (2-4), after 2-3: its 50 rooms, tiles, colours and tables from the ROM as
+  a second data file, the same code as the first fortress, and its boss (the head that bounces about
+  with its body trailing behind). It matches the NES frame by frame, the boss to his end and treasure
+  (`fort2_walk`, `fort2_boss`, `fort2_end`). After it the game goes back to 1-1.
+- Next: World 3 (it scrolls up like World 1: bank 3's code, its tables in WRAM from `$A790`), its
+  fortress, then the sky world. Memory first: about 390 KB of about 392 on EmuTOS 512k; each world's own
+  pictures should leave the program for its files before World 3 goes in.
 - Memory, before World 3: each world's own pictures out of the program (World 1's and World 2's are
   both in it: about 5 KB each).
 - The picture moves every second frame while scrolling (2 pixels at 30 a second). If that shows on the

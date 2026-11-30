@@ -132,6 +132,10 @@ test_init:
         move.b  (%a0)+,V_ITEMI+1(%a5)
         move.b  (%a0)+,V_HAMT+1(%a5)
         move.b  (%a0)+,V_TYPECNT2+1(%a5)        | the second group's type counter ($41)
+        lea     V_H2(%a5),%a1                   | World 2's boss's head ($0750-$075F)
+        moveq   #15,%d0
+7:      move.b  (%a0)+,(%a1)+
+        dbra    %d0,7b
         cmp.w   #3,V_STAGE(%a5)                 | the fortress: $0760-$07DF are its eight slots
         bne.s   6f
         lea     V_LAIR(%a5),%a1
@@ -193,8 +197,37 @@ test_log:
         move.w  V_HEARTS(%a5),(%a0)+
         lea     V_FLK(%a5),%a1                  | the flock: y, flags, target, x
         cmp.w   #3,V_STAGE(%a5)                 | (the fortress: the second fireball, the boss, his burst)
-        bne.s   21f
-        move.l  V_LAIR+0x48(%a5),(%a0)+
+        bne     21f
+        tst.w   V_FNUM(%a5)
+        beq.s   20f
+        cmp.w   #0xF0,V_FKIND(%a5)
+        bcs.s   20f
+        lea     V_H2(%a5),%a1                   | (World 2's boss: his head, three pieces, rounds, health)
+        move.b  (%a1),(%a0)+
+        move.b  1(%a1),(%a0)+
+        move.b  3(%a1),(%a0)+
+        move.b  7(%a1),(%a0)+
+        move.b  14(%a1),(%a0)+
+        move.b  15(%a1),(%a0)+
+        move.b  6(%a1),(%a0)+
+        move.b  12(%a1),(%a0)+
+        moveq   #7,%d1
+        and.b   1(%a1),%d1
+        cmp.b   #1,%d1
+        bne.s   23f
+        move.b  V_LAIR+0x49(%a5),(%a0)+
+        move.b  V_LAIR+0x4A(%a5),(%a0)+
+        move.b  V_LAIR+0x59(%a5),(%a0)+
+        move.b  V_LAIR+0x5A(%a5),(%a0)+
+        move.b  V_LAIR+0x69(%a5),(%a0)+
+        move.b  V_LAIR+0x6A(%a5),(%a0)+
+        bra.s   24f
+23:     clr.l   (%a0)+
+        clr.w   (%a0)+
+24:     move.b  V_BDP+1(%a5),(%a0)+
+        move.b  V_BOSSHP+1(%a5),(%a0)+
+        bra.s   22f
+20:     move.l  V_LAIR+0x48(%a5),(%a0)+
         move.l  V_LAIR+0x58(%a5),(%a0)+
         move.l  V_LAIR+0x5C(%a5),(%a0)+
         move.b  V_BDP+1(%a5),(%a0)+

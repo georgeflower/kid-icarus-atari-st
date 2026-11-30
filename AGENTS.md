@@ -510,7 +510,43 @@ damage, a table), read it from the disassembly rather than guessing.
   test `$48`). On the ST in `fortboss.s` (pictures: the boss as three 16-wide columns of 24 lines, drawn
   before Pit); `make START_STAGE=3 START_ROOM=0x37 BOSSHP=1` is a check build with three centurions.
   After the fortress the ST goes on to 2-1 (stage numbers on the ST: 0-2 World 1, 3 its fortress, 4-6
-  World 2; after 2-3 back to 1-1).
+  World 2; 2-3 leads into World 2's fortress, which is stage 3 again with `V_FNUM` = 1; after it back
+  to 1-1).
+- **World 2's fortress** (area 5, stage 2-4): bank 5's code again, with its own WRAM copy (bank 6 `$B3ED`):
+  50 rooms, 21 layouts, the same kinds of rooms and enemies as the first, its own tables of hit points,
+  hearts and harm, its own tiles (its CHR differs in sprite tiles `$C0-$FF` and background tiles
+  `$1C0-$1E6`: `make_w1.py` takes the CHR and colours from `build/f2_start.pkl`, made from
+  `tools/scripts/area_5.txt`), the map in room `$2B`, the boss in room `$2E` (`$CBC8`), his health 200
+  (`$9142`: `$9117[world_kind]`). **On the ST** one code for both fortresses: each fortress is a pack
+  (`FORT1.DAT`: 3, `FORT2.DAT`: 9) that begins with the rooms' table, then the fortress's own tables
+  (`FH_...` in `make_w1.py`: the pictures' and blocks' offsets, the empty block, the map's place, the
+  rooms' kinds, the walkers', wizards' and swords' places, the layouts, `fort_etab`, each block's map
+  number, the colours), then the rooms' packs; all of that stays in the pack buffer (`PACK_RES`, now 5 KB
+  for World 2's fortress) and the code reads the tables through `V_FPACK`. `V_FNUM` says which; the
+  password gives area 5, and an area-5 password starts there. `make START_STAGE=3 START_FNUM=1` starts
+  in it. Its status says STAGE2-4.
+  **Its boss** (kind `$F`, room `$2E`; `$7003` = `jmp $B001`, after the centurions and their arrows; on
+  the ST `f_boss2` in `fortboss.s`): a head in slot `$0750` (`V_H2`) and twelve pieces of body at
+  `$07A0` on (4 bytes each, y twice and x twice; the ST keeps them at the NES's places in `V_LAIR`).
+  States: 0 (`$B02B`): placed at (`$A0`, `$F0`) going left, the body hidden; 1 (`$B0DC`, on even frames
+  only, nothing on odd ones): `$B0F2` the first piece takes his neck's place, he moves a pixel across
+  (turning at x `$10` and `$E0`), the y speed (`$070E/$070F`, 8.8) grows `$40` and moves him, and at
+  line `$A0` or below he bounces with -8 (`$B04E`); `$B15D` the head's picture (`$B2A8`: four poses of
+  4 sprites, tiles `$C0-$C7`, palette 2, behind the background; the second pose while frame counter bit
+  4 is clear, the last two going right); `$B185` an arrow's hit (`$D9C8`: `$0384` = 2, `$070C` = `$20`,
+  `$B1A4` the harm as the first boss's), the centurions (`$97F7`), Pit (`$DA41`); `$B270` counts
+  `$070C` down (its palette writes are no-ops); `$B083` each piece takes the place of the one before it,
+  from the last, its picture there (tile `$F4`), and is tried against the centurions and Pit as slot
+  `$07D4`, whose x (Pit's push) it keeps. His end: 8000 points, `$07A0-$07DF` cleared, slot `$A0` where
+  the head was, the burst of `$9A34` with tile `$F4` (state 2, `$B227`), then the treasure (pose `$68`)
+  for 256 frames (state 3, `$B242`), `$0154` = 1 and the exit. On the ST the head and body are drawn
+  in front of the background. Tests: `fort2_walk.txt` (from `build/f2_start.pkl`: down through the first
+  room's floor into `$23` and its flyers), `fort2_boss.txt` and `fort2_boss_end.txt` (`--poke 6B=1`)
+  from `build/f2_r2e.pkl` (`tools/make_fort_states.py`); the test compares the head, three pieces of
+  body, the rounds and his health. All match.
+  **The hurt counter in a fortress** counts down after Pit's frame (`$98D7`: `$C3D9`), not before: a
+  harming block (`$30`, the boss room's lava) sets it in Pit's frame and the NES shows 126 at once.
+  Found in the boss's room; the ST counted down at the start of the frame.
 - **The fortress's status row** (`$8FF6`, name table 2 row 26, not while text runs): the hammers from
   column 3 (blank unless the hammer is in hand), the centurions from column 6, the boss's health from column
   27, each with its leading zeros blank; sprites: the arrow or the hammer at (24, 195) (`$90CA`), a
@@ -828,13 +864,15 @@ damage, a table), read it from the disassembly rather than guessing.
 - **The stages' data on the disk** (`disk.s`): the play build (`--defsym DISKDATA=1`, what `make` makes)
   reads each stage's pack, the fortress's and the title's from files in the disk's folder DATA
   (`STAGE11.DAT` ... `FORT1.DAT`, `TITLE.DAT`: `add_pack` in `make_w1.py` writes them to `build/data`;
-  `pack_get`: 0-2 World 1's stages, 3 its fortress, 4-6 World 2's, 7 the title, 8 World 2's rooms).
+  `pack_get`: 0-2 World 1's stages, 3 its fortress, 4-6 World 2's, 7 the title, 8 World 2's rooms, 9
+  World 2's fortress). Embedded packs (test builds) start on even addresses (a fortress's tables are read
+  as words).
   **Where a pack is read to**: a stage's, the title's and the fortress's go into the scroll buffers'
   memory, which is free at that moment (the picture is made black first; all buffers are drawn again
   after the unpacking), so they need no memory of their own and every start of a stage reads its file.
-  Only what has to stay while the picture is in use is in the pack buffer (`PACK_RES`, 3 KB): World 2's
-  rooms, and the fortress's table and rooms' packs, which `fort_start` copies there (the first 2,953
-  bytes of its file). First the pack buffer held the largest file (9 KB). GEMDOS reads with the system's VBL
+  Only what has to stay while the picture is in use is in the pack buffer (`PACK_RES`, 5 KB): World 2's
+  rooms, or a fortress's table, tables and rooms' packs, which `fort_start` copies there (all before
+  its blocks' pack). First the pack buffer held the largest file (9 KB). GEMDOS reads with the system's VBL
   routine back and the sound chip's levels down; the keyboard stays ours. A file missing ends the game
   with its name. The fortress's pack begins with 65 entries of start and end (the rooms', the blocks').
   The test and check builds keep the packs in the program (`pack_tab`); `make EMBED=1` does so for a play
@@ -984,7 +1022,7 @@ tools/make_w1.py         ROM -> atari_st/build/generated/w1.s: ST palette, block
                          by the game's own routine in py65), status digits
 tools/pit_test.py        the same pad script on the NES and the ST, compared frame by frame
 tools/password.py        passwords made and read as the NES does
-tools/fortress.py        World 1's fortress: its rooms from the ROM
+tools/fortress.py        a fortress's rooms from the ROM (World 1's, World 2's)
 tools/make_fort_states.py NES states in the fortress for the tests
 tools/make_*_state.py    NES states for the enemy tests (jumper, flock, jumper2, crawler, hopper, platform), the
                          chambers (make_room_state.py) and places further on in World 2's stages
@@ -1026,7 +1064,8 @@ atari_st/src/fortress.s  World 1's fortress: its rooms, Pit going from room to r
 atari_st/src/fortobj.s   the fortress's enemies: flyers, walkers, snakes, the eggplant wizards; Pit as an eggplant
 atari_st/src/fortmore.s  the hospital, the shop, kind 5's swords, the hammer, statues and centurions, the map,
                          the status row
-atari_st/src/fortboss.s  the boss's room: Twinbellows, his fireballs and burst, the centurions and their arrows
+atari_st/src/fortboss.s  the boss's rooms: Twinbellows, his fireballs and burst, the centurions and their arrows;
+                         World 2's boss (the head and its body)
 atari_st/src/world2.s    the sideways stages: the eight buffers, their scrolling, the camera, samples
 atari_st/src/w2enemy.s   World 2's enemies: the snakes from the jars, the pop-up and its shot, type $48, the second
                          group ($20, $28, $38, $40, $50) and the moving platforms

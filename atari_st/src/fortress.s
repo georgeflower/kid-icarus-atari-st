@@ -14,10 +14,13 @@ F_CAM   = -2
 | new_stage for the fortress
 fort_start:
         moveq   #3,%d0                          | the fortress's pack: 65 entries of start and end (the
-        bsr     pack_get_far                    | rooms', then the blocks'), then those packs
+        tst.w   V_FNUM(%a5)                     | rooms', then the blocks'), its tables (FH_...), then those
+        beq.s   0f                              | packs (World 2's fortress: pack 9)
+        moveq   #9,%d0
+0:      bsr     pack_get_far
 .ifdef DISKDATA
         move.l  %a0,%a2                         | (read from the disk it is in the scroll buffers' memory:
-        move.l  V_PACKB(%a5),%a1                | the table and the rooms' packs, all that comes before the
+        move.l  V_PACKB(%a5),%a1                | the table, tables and rooms' packs, all that comes before the
         move.l  %a1,V_FPACK(%a5)                | blocks', go into the pack buffer, where they stay)
         move.w  #-1,V_PACKN(%a5)
         move.l  64*8(%a0),%d0
@@ -33,24 +36,34 @@ fort_start:
         lea     stage_table(%pc),%a1
         add.l   #stage_buf-stage_table,%a1
         bsr     lz_unpack
-        lea     stage_table(%pc),%a0
-        add.l   #fort_etab-stage_table,%a0
+        move.l  V_FPACK(%a5),%a2
+        lea     FH_ETAB(%a2),%a0
         move.l  %a0,V_ETAB(%a5)
-        lea     stage_table(%pc),%a0
-        add.l   #stage_buf+FORT_SPR-stage_table,%a0
-        move.l  %a0,V_FPIC(%a5)
         lea     stage_table(%pc),%a0
         add.l   #stage_buf-stage_table,%a0
         move.l  %a0,V_SMT(%a5)
-        add.l   #FORT_BLOCKS,%a0
+        move.l  %a0,%a1
+        add.l   FH_SPR(%a2),%a1
+        move.l  %a1,V_FPIC(%a5)
+        add.l   FH_BLOCKS(%a2),%a0
         move.l  %a0,V_SGFX(%a5)
         lea     240(%a0),%a0
         move.l  %a0,V_SCOLL(%a5)
         move.w  #15,V_SROWS(%a5)
         move.w  #240,V_SLINES(%a5)
-        lea     stage_table(%pc),%a0
-        add.l   #fort_pal-stage_table,%a0
+        lea     FH_PAL(%a2),%a0
         move.l  %a0,V_SPAL(%a5)
+        move.l  #FORT_FB+160,V_FTR(%a5)         | the treasure's picture, the burst's, the boss's room, his
+        move.l  #FORT_FB,V_FBD(%a5)             | health ($9142: $9117[world_kind], 100 and 200)
+        move.w  #0x37,V_FBOSSRM(%a5)
+        move.w  #100,V_BOSSHP(%a5)
+        tst.w   V_FNUM(%a5)
+        beq.s   0f
+        move.l  #FORT2_TR,V_FTR(%a5)
+        move.l  #FORT2_BOSS+640,V_FBD(%a5)
+        move.w  #0x2E,V_FBOSSRM(%a5)
+        move.w  #200,V_BOSSHP(%a5)
+0:
         move.w  #F_ROOM0,V_ROOM(%a5)
 .ifdef TEST_ROOM
         move.w  #TEST_ROOM,V_ROOM(%a5)          | test build: the room of the NES state
@@ -59,7 +72,6 @@ fort_start:
         clr.w   V_EGG(%a5)                      | ($92DD)
         clr.w   V_HAM(%a5)
         clr.w   V_CENT(%a5)
-        move.w  #100,V_BOSSHP(%a5)              | ($9142: 100 in World 1)
 .ifdef BOSSHP
         move.w  #BOSSHP,V_BOSSHP(%a5)           | check build: his health, and three centurions
         move.w  #3,V_CENT(%a5)
@@ -93,8 +105,8 @@ fort_room:
         bsr     lz_unpack
         move.l  V_SGFX(%a5),%a0                 | the map numbers from the blocks; two empty rows below
         move.l  V_SCOLL(%a5),%a1
-        lea     stage_table(%pc),%a2
-        add.l   #fort_mt-stage_table,%a2
+        move.l  V_FPACK(%a5),%a2
+        lea     FH_MT(%a2),%a2
         move.w  #239,%d0
         moveq   #0,%d1
 1:      move.b  (%a0)+,%d1
@@ -106,8 +118,8 @@ fort_room:
         move.w  #F_CAM,V_CAM(%a5)
         move.w  V_ROOM(%a5),%d0                 | the layout byte: the hospital, a shop
         and.w   #0x3F,%d0
-        lea     stage_table(%pc),%a0
-        add.l   #fort_lay-stage_table,%a0
+        move.l  V_FPACK(%a5),%a0
+        lea     FH_LAY(%a0),%a0
         moveq   #0,%d1
         move.b  0(%a0,%d0.w),%d1
         move.w  %d1,V_FLAY(%a5)
@@ -289,12 +301,12 @@ room_turn:
         move.w  %d0,(%a1)
         move.l  V_PWIN(%a5),%a0                 | (and the clean copy's)
         lea     HUD_TOP*LINE(%a0),%a0
-        bsr     clear_hud
+        bsr     clear_hud_far
         move.l  V_PWIN(%a5),%a0
         bsr     draw_hud_far
         move.l  V_WIN(%a5),%a0
         lea     HUD_TOP*LINE(%a0),%a0
-        bsr     clear_hud
+        bsr     clear_hud_far
         move.l  V_WIN(%a5),%a0
         bsr     draw_hud_far
         lea     V_HUDA(%a5),%a1
@@ -404,7 +416,10 @@ fort_status:
         moveq   #25,%d0
         moveq   #22,%d1
         lea     fstage_text(%pc),%a2
-        bsr.s   f_text
+        tst.w   V_FNUM(%a5)
+        beq.s   0f
+        lea     fstage2_text(%pc),%a2
+0:      bsr.s   f_text
         moveq   #26,%d0
         moveq   #22,%d1
         lea     fboss_text(%pc),%a2
@@ -425,6 +440,8 @@ f_text:                                         | name table row d0 shows 2 line
         rts
 fstage_text:
         .byte   0x28,0x29,0x16,0x1C,0x1A,0x01,0x0F,0x04,0xFF    | STAGE1-4
+fstage2_text:
+        .byte   0x28,0x29,0x16,0x1C,0x1A,0x02,0x0F,0x04,0xFF    | STAGE2-4
 fboss_text:
         .byte   0x17,0x24,0x28,0x28,0x12,0x01,0x00,0x00,0xFF    | BOSS 100
         .even
@@ -467,12 +484,7 @@ fort_frame:
         clr.w   V_FT(%a5)
         addq.w  #1,V_FSTATE(%a5)
         bra     frame_end_far
-1:      cmp.w   #3,V_FPST(%a5)                  | (the hurt counter, $DD16, as camera does: not while
-        bcc.s   4f                              | climbing)
-        tst.b   V_INV+1(%a5)
-        beq.s   4f
-        subq.b  #1,V_INV+1(%a5)
-4:      bsr     fort_pit                        | $98B5
+1:      bsr     fort_pit                        | $98B5
         bsr     crystals                        | ($D8EF)
         tst.w   V_EGG(%a5)                      | $9305: an eggplant's arrows go
         beq.s   6f
@@ -514,7 +526,10 @@ fort_pit:
         cmp.w   #3,%d0
         bcc     f_climb
         bsr     pit_update_far                      | ($DFF0, $CFE1 and the rest, as in a stage)
-        cmp.b   #0x2F,V_SAMP+2(%a5)             | $98E0: the opening in the top, up held at line $20-$27
+        tst.b   V_INV+1(%a5)                    | $98D7: then the hurt counter ($C3D9: after a harming
+        beq.s   0f                              | block has set it in the same frame; not while climbing)
+        subq.b  #1,V_INV+1(%a5)
+0:        cmp.b   #0x2F,V_SAMP+2(%a5)             | $98E0: the opening in the top, up held at line $20-$27
         beq.s   1f
         cmp.b   #0x2E,V_SAMP+3(%a5)
         bne.s   2f

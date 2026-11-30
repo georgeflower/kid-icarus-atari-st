@@ -535,27 +535,52 @@ FORT_POSES = 10                                 # the enemies' poses at $7254
 FORT_WIZ = 27                                   # 16 x 16 pictures before the wizards' (see fortress_data)
 
 
-def fortress_data(rom, L, base):
-    """World 1's fortress (tools/fortress.py): its 35-odd blocks in the fortress's colours, packed, and each
-    room's map of blocks and map numbers (16 x 15, sides opened), packed one by one; fort_rooms gives each
-    room's pack (from fort_rooms, 0: none). The colours are the NES's at the fortress (build/f1_start.pkl:
-    tools/scripts/area_3.txt without its fuzz, made if missing). Gives the largest unpacked size."""
+FH = (("FH_SPR", 4), ("FH_BLOCKS", 4), ("FH_BLANK", 2), ("FH_MAP", 2), ("FH_KINDS", 64), ("FH_PLACES", 64),
+      ("FH_WIZ", 16), ("FH_LAY", 64), ("FH_K5", 32), ("FH_ETAB", 50), ("FH_MT", 64), ("FH_PAL", 32))
+
+
+FORT_SW1 = [0]
+FORT_RES = []
+FBOSS2_SIZE = [4 * 160 + 80]
+
+
+def fboss2(f, prg5, spal, base, pics):
+    """World 2's boss's pictures (bank 5 $B15D, $B083): the head's four poses of $B2A8 (16 x 16, palette 2,
+    from x and y as the sprites are placed: the second pose by frame counter bit 4, the last two facing
+    right), then a piece of his body (tile $F4, palette 2, 8 x 8)."""
+    p2 = spal[24:28]
+    for pose in range(4):
+        ent = [prg5[0x32A8 + 16 * pose + 4 * k:0x32AC + 16 * pose + 4 * k] for k in range(4)]
+        pics.append(compose(f, [(t, a & 0xC0, dx, dy) for dy, t, a, dx in ent], 16, p2, base))
+    pics.append(compose(f, [(0xF4, 0, 0, 0)], 8, p2, base))
+    assert sum(len(q) for q in pics[-5:]) * 10 == FBOSS2_SIZE[0]
+
+
+def fortress_data(rom, L, base, number=0):
+    """A fortress (tools/fortress.py; number 0 World 1's, 1 World 2's): its 35-odd blocks in the fortress's
+    colours, packed, and each room's map of blocks and map numbers (16 x 15, sides opened), packed one by one.
+    The colours and the tiles are the NES's at the fortress (build/fN_start.pkl: tools/scripts/area_3.txt or
+    area_5.txt without its fuzz, made if missing). The pack (FORT1.DAT, FORT2.DAT) begins with 65 entries of
+    start and end (the rooms', then the blocks'), then the fortress's own tables (FH_..., see FH), then the
+    rooms' packs: all that stays in the pack buffer. Gives the largest unpacked size."""
     import pickle
     import subprocess
     import __main__
     import fortress
     __main__.Nes, __main__.Rom = nesrun.Nes, nesrun.Rom
     here = os.path.dirname(os.path.abspath(__file__))
-    state = os.path.join(os.path.dirname(here), "build", "f1_start.pkl")
+    state = os.path.join(os.path.dirname(here), "build", "f%d_start.pkl" % (number + 1))
     if not state_ok(state, rom):
-        script = os.path.join(os.path.dirname(here), "build", "f1_start.txt")
-        lines = [ln for ln in open(os.path.join(here, "scripts", "area_3.txt")) if "fuzz" not in ln]
+        script = os.path.join(os.path.dirname(here), "build", "f%d_start.txt" % (number + 1))
+        lines = [ln for ln in open(os.path.join(here, "scripts", "area_%d.txt" % (3 + 2 * number)))
+                 if "fuzz" not in ln]
         open(script, "w").write("".join(ln for ln in lines if not ln.startswith("shot")))
         subprocess.run([sys.executable, os.path.join(here, "nesrun.py"), rom, "--input", script, "--save", state],
                        check=True)
     n = pickle.load(open(state, "rb"))
     fpal = list(n.pal)
-    f = fortress.Fortress(rom)
+    f = fortress.Fortress(rom, number)
+    f.chr = bytes(n.chrram)                     # (World 2's fortress has tiles of its own)
     pal = Palette()
     pal.nes = list(base.nes)
     pal.mapped = {}
@@ -629,14 +654,17 @@ def fortress_data(rom, L, base):
     prg5 = romrev.tables(rom)[5 * 0x4000:6 * 0x4000]
     p3 = spal[28:32]
     sb = lambda v: v - 256 if v > 127 else v
-    for pose in range(4):                           # as three pictures 16 wide: the left-facing ones from
+    for pose in (range(4) if number == 0 else ()):                           # as three pictures 16 wide: the left-facing ones from
         ent = [prg5[0x29D3 + 44 * pose + 4 * k:0x29D7 + 44 * pose + 4 * k] for k in range(11)]   # x - 8, the
         x0 = 24 if pose & 1 else 8                  # right-facing from x - 24; lines from y - 16
         for col in range(3):
             pics.append(compose(f, [(t, a & 0xC0, sb(dx) + x0 - 16 * col, sb(dy) + 16) for dy, t, a, dx in ent],
                                 24, p3, base))
-    pics.append(compose(f, [(0x3B, 0, 0, 0)], 8, p1, base))             # his fireballs ($AB10): two pictures
-    pics.append(compose(f, [(0x3A, 0, 0, 0)], 8, p1, base))
+    if number == 0:
+        pics.append(compose(f, [(0x3B, 0, 0, 0)], 8, p1, base))         # his fireballs ($AB10): two pictures
+        pics.append(compose(f, [(0x3A, 0, 0, 0)], 8, p1, base))
+    else:
+        fboss2(f, prg5, spal, base, pics)
     pics.append(compose(f, [(0x38, 0, 0, 0), (0x39, 0, 0, 8)], 16, p0, base))            # the treasure: pose $68
     pics.append(compose(f, [(0xBB, 0x80, 0, 0), (0xBC, 0x80, 8, 0), (0xB8, 0x80, 0, 8), (0xB9, 0x80, 8, 8)],
                         16, p3, base))              # a centurion struck down: pose $94 (upside down, palette 3)
@@ -652,50 +680,53 @@ def fortress_data(rom, L, base):
     print("fortress: %d rooms, %d blocks, %d colours, packed %d + %d bytes, near: %s" % (
         len(packs), len(gfx), len(pal.nes), len(bpack), sum(len(v) for v in packs.values()),
         " ".join("%02X->%02X" % kv for kv in sorted(pal.mapped.items())) or "none"))
-    L.append("FORT_SPR = %d                   | the blocks' bytes; then the enemies' pictures (160 bytes each)" % fspr)
-    L.append("FORT_BLOCKS = %d                | then a room: 240 blocks, 272 map numbers" % len(braw))
-    L.append("fort_kinds:                     | per room ($712F): its enemies in the high nibble, a place list low")
-    L.append("        .byte " + ",".join("%d" % f.b(0x712F + i) for i in range(64)))
-    L.append("fort_places:                    | $716F: four walkers' places (y high nibble, x low) per list")
-    L.append("        .byte " + ",".join("%d" % f.b(0x716F + i) for i in range(64)))
-    L.append("FORT_WIZ = %d                   | the pictures before the wizards' four (240 bytes each)" % FORT_WIZ)
-    L.append("fort_wiz:                       | $71B3: the two wizards' places per list")
-    L.append("        .byte " + ",".join("%d" % f.b(0x71B3 + i) for i in range(16)))
-    L.append("FORT_SW = %d                    | the swords' pictures from V_FPIC: up, down (400 bytes each), four of 80" % fsw)
-    L.append("FORT_BOSS = %d                  | the boss: 4 poses of three pictures of 240 bytes" % fboss)
-    L.append("FORT_FB = %d                    | then two fireballs (80 bytes each), the treasure, a centurion struck (160)" % (fboss + 2880))
-    L.append("FORT_BLANK = %d                 | an empty block" % blank[0])
-    L.append("fort_lay:                       | $70AF: each room's layout byte ($15 the hospital, $16 a shop)")
-    L.append("        .byte " + ",".join("%d" % f.b(0x70AF + 2 * i) for i in range(64)))
-    L.append("fort_k5:                        | $7193: kind 5's four swords per list: place, direction")
-    L.append("        .byte " + ",".join("%d" % f.b(0x7193 + i) for i in range(32)))
-    L.append("FORT_MAP = %d                   | $71BB: the map's room and place" % (f.b(0x71BB) << 8 | f.b(0x71BC)))
-    L.append("fort_etab:                      | by type / 8: hearts left ($7232), damage ($7243), hit points ($7221)")
-    L.append("        .byte " + ",".join("%d" % f.b(0x7232 + i) for i in range(16)))
-    L.append("        .byte " + ",".join("%d" % f.b(0x7243 + i) for i in range(16)))
-    L.append("        .byte " + ",".join("%d" % f.b(0x7221 + i) for i in range(16)))
-    L.append("        .byte %d                | the boss's damage (type $80: $7253)" % f.b(0x7243 + 16))
     mts = [0] * len(gfx)
     for (m, q), i in blocks.items():
         mts[i] = m
-    L.append("fort_mt:                        | each block's map number")
-    L.append("        .byte " + ",".join("%d" % v for v in mts))
-    L.append("        .even")
-    L.append("fort_pal:")
-    L.append("        .word " + ",".join("0x%03X" % c for c in st_pal))
-    # the fortress's pack: 65 entries of start and end (from the pack's start; 0: none) for the 64 rooms
-    # ($46) and the blocks, then those packs
+    assert len(mts) <= 64 and len(st_pal) == 16
+    hdr = {"FH_SPR": fspr.to_bytes(4, "big"), "FH_BLOCKS": len(braw).to_bytes(4, "big"),
+           "FH_BLANK": blank[0].to_bytes(2, "big"), "FH_MAP": (f.b(0x71BB) << 8 | f.b(0x71BC)).to_bytes(2, "big"),
+           "FH_KINDS": bytes(f.b(0x712F + i) for i in range(64)),           # $712F: per room its enemies, a list
+           "FH_PLACES": bytes(f.b(0x716F + i) for i in range(64)),          # $716F: four walkers' places per list
+           "FH_WIZ": bytes(f.b(0x71B3 + i) for i in range(16)),             # $71B3: the two wizards' places
+           "FH_LAY": bytes(f.b(0x70AF + 2 * i) for i in range(64)),         # $70AF: the layout bytes
+           "FH_K5": bytes(f.b(0x7193 + i) for i in range(32)),              # $7193: kind 5's swords
+           "FH_ETAB": bytes([f.b(0x7232 + i) for i in range(16)] + [f.b(0x7243 + i) for i in range(16)]
+                            + [f.b(0x7221 + i) for i in range(16)] + [f.b(0x7243 + 16), 0]),
+           "FH_MT": bytes(mts + [0] * (64 - len(mts))),                     # each block's map number
+           "FH_PAL": b"".join(c.to_bytes(2, "big") for c in st_pal)}
+    head = b""
+    for name, size in FH:
+        assert len(hdr[name]) == size, name
+        head += hdr[name]
+    if number == 0:
+        off = 0
+        for name, size in FH:
+            L.append("%s = %d" % (name, 65 * 8 + off))
+            off += size
+        L.append("FORT_WIZ = %d                   | the pictures before the wizards' four (240 bytes each)" % FORT_WIZ)
+        L.append("FORT_SW = %d                    | the swords' pictures from V_FPIC: up, down (400 bytes each), four of 80" % fsw)
+        L.append("FORT_BOSS = %d                  | the boss: 4 poses of three pictures of 240 bytes" % fboss)
+        L.append("FORT_FB = %d                    | then two fireballs (80 bytes each), the treasure, a centurion struck (160)" % (fboss + 2880))
+        FORT_SW1[0] = fsw
+    else:
+        assert fsw == FORT_SW1[0]
+        L.append("FORT2_BOSS = %d                 | World 2's boss's pictures from V_FPIC (fboss2)" % fboss)
+        L.append("FORT2_TR = %d                   | then the treasure, a centurion struck (160)" % (fboss + FBOSS2_SIZE[0]))
+    # the pack: 65 entries of start and end (from the pack's start; 0: none) for the 64 rooms ($46) and the
+    # blocks, the tables, then those packs
     tab, body = [], b""
+    base_off = 65 * 8 + len(head)
     for r in list(range(64)) + ["b"]:
         pk = bpack if r == "b" else packs.get(r)
         if pk is None:
             tab += [0, 0]
         else:
-            tab += [65 * 8 + len(body), 65 * 8 + len(body) + len(pk)]
+            tab += [base_off + len(body), base_off + len(body) + len(pk)]
             body += pk
-    add_pack(3, "FORT1.DAT", b"".join(v.to_bytes(4, "big") for v in tab) + body)
-    global FORT_RES                             # the part that stays in memory: the table and the rooms' packs
-    FORT_RES = tab[128]
+    add_pack(3 if number == 0 else 9, "FORT%d.DAT" % (number + 1),
+             b"".join(v.to_bytes(4, "big") for v in tab) + head + body)
+    FORT_RES.append(tab[128])                   # the part that stays in memory: table, tables, rooms' packs
     L.append("        .even")
     return len(braw) + 240 + 272
 
@@ -794,7 +825,8 @@ PACKS = {}                              # number -> (file name, bytes): data the
 
 def add_pack(num, name, data):
     """A pack: in a DISKDATA build the file DATA\\name on the disk, else bytes in the program (pack_tab).
-    Numbers: 0-2 World 1's stages, 3 its fortress, 4-6 World 2's stages, 7 the title, 8 World 2's rooms."""
+    Numbers: 0-2 World 1's stages, 3 its fortress, 4-6 World 2's stages, 7 the title, 8 World 2's rooms, 9
+    World 2's fortress."""
     PACKS[num] = (name, bytes(data))
 
 
@@ -804,8 +836,8 @@ def packs_out(L, datadir):
     nums = sorted(PACKS)
     assert nums == list(range(len(nums)))
     L.append("PACK_MAX = %d                   | the largest pack" % max(len(d) for _, d in PACKS.values()))
-    L.append("PACK_RES = %d                   | the pack buffer: the fortress's rooms or World 2's rooms"
-             % max(FORT_RES, len(PACKS[8][1]) if 8 in PACKS else 0))
+    L.append("PACK_RES = %d                   | the pack buffer: a fortress's rooms or World 2's rooms"
+             % max(FORT_RES + [len(PACKS[8][1]) if 8 in PACKS else 0]))
     L.append(".ifdef DISKDATA")
     L.append("pack_names:                     | per pack 20 bytes: its file on the disk")
     for n in nums:
@@ -819,6 +851,7 @@ def packs_out(L, datadir):
         L.append("        .long   pack%d-pack_tab, pack%d_end-pack_tab" % (n, n))
     for n in nums:
         d = PACKS[n][1]
+        L.append("        .even")
         L.append("pack%d:                         | %s" % (n, PACKS[n][0]))
         for i in range(0, len(d), 32):
             L.append("        .byte " + ",".join("%d" % b for b in d[i:i + 32]))
@@ -1407,7 +1440,8 @@ def main():
     add_pack(8, "ROOMS2.DAT", w2pk)
     report.append("World 2's rooms: %d bytes packed to %d" % (len(w2raw), len(w2pk)))
 
-    stage_buf = max(stage_buf, title_screen(args.rom, PL), fortress_data(args.rom, PL, base))
+    stage_buf = max(stage_buf, title_screen(args.rom, PL), fortress_data(args.rom, PL, base),
+                    fortress_data(args.rom, PL, base, 1))
     sound_data(args.rom, PL)
     if entry_size > stage_buf:
         raise SystemExit("the entry screen does not fit stage_buf")
