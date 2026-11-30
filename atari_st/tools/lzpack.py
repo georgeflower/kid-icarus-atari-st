@@ -145,3 +145,11 @@ def margin(packed: bytes) -> int:
         produced += lit + length
         worst = max(worst, produced - consumed)
     return worst
+
+
+if __name__ == "__main__":                      # lzpack.py IN OUT: a file packed (the overlays: Makefile)
+    import sys
+    raw = open(sys.argv[1], "rb").read()
+    out = pack(raw)
+    assert unpack(out) == raw
+    open(sys.argv[2], "wb").write(out)

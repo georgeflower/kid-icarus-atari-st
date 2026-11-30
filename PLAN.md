@@ -193,7 +193,10 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   little ones; `fort3_walk`, `fort3_boss` and `fort3_end` match the NES. After it the game goes back to
   1-1 until the sky world is in. The entry screen's data is a file now (`ENTRY.DAT`), to make room.
   Memory: about 390 KB of about 392 on EmuTOS 512k.
-- Next: the sky world (area 8).
+- Done: overlays, so the sky world fits on EmuTOS 512k: the fortress's enemies, bosses and other things
+  are read from a file (`OVLF.DAT`) into a hole in the program when a fortress starts; the sky world's
+  code is to use the same hole.
+- Next: the sky world (area 8): its scrolling stage, Pit flying, its enemies, Medusa.
 - The picture moves every second frame while scrolling (2 pixels at 30 a second). If that shows on the
   real machine: 16 buffers of 1 pixel do not fit; sync scrolling would be the way.
 

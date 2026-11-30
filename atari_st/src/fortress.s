@@ -13,6 +13,8 @@ F_CAM   = -2
 
 | new_stage for the fortress
 fort_start:
+        moveq   #19,%d0                         | the fortress's code (an overlay in the play build)
+        bsr     ovl_load
         moveq   #3,%d0                          | the fortress's pack: 65 entries of start and end (the
         move.w  V_FNUM(%a5),%d1                 | rooms', then the blocks'), its tables (FH_...), then those
         beq.s   0f                              | packs (World 2's fortress: pack 9, World 3's 17)

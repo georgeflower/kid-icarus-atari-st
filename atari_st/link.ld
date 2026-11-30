@@ -18,6 +18,8 @@ SECTIONS
     *(.text.boot)
     *(.data*)
     *(.text)
+    *(.text.ovlf)
+    *(.text.ovls)
     *(.text.late)
     *(.rodata*)
     *(.stack*)

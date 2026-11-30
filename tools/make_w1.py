@@ -847,8 +847,9 @@ def add_pack(num, name, data):
     """A pack: in a DISKDATA build the file DATA\\name on the disk, else bytes in the program (pack_tab).
     Numbers: 0-2 World 1's stages, 3 its fortress, 4-6 World 2's stages, 7 the title, 8 World 2's rooms, 9
     World 2's fortress, 10-11 the worlds' own pictures, 12-14 World 3's stages, 15 its pictures, 16 its
-    rooms, 17 its fortress, 18 the entry screen."""
-    PACKS[num] = (name, bytes(data))
+    rooms, 17 its fortress, 18 the entry screen, 19 the fortress's code (an overlay, made by the Makefile:
+    data None)."""
+    PACKS[num] = (name, None if data is None else bytes(data))
 
 
 def packs_out(L, datadir):
@@ -856,7 +857,7 @@ def packs_out(L, datadir):
     os.makedirs(datadir, exist_ok=True)
     nums = sorted(PACKS)
     assert nums == list(range(len(nums)))
-    L.append("PACK_MAX = %d                   | the largest pack" % max(len(d) for _, d in PACKS.values()))
+    L.append("PACK_MAX = %d                   | the largest pack" % max(len(d or b"") for _, d in PACKS.values()))
     L.append("PACK_RES = %d                   | the pack buffer: a fortress's rooms or World 2's or 3's rooms"
              % max(FORT_RES + [len(PACKS[n][1]) for n in (8, 16) if n in PACKS]))
     L.append(".ifdef DISKDATA")
@@ -871,7 +872,7 @@ def packs_out(L, datadir):
     for n in nums:
         L.append("        .long   pack%d-pack_tab, pack%d_end-pack_tab" % (n, n))
     for n in nums:
-        d = PACKS[n][1]
+        d = PACKS[n][1] or b""                  # (a pack the Makefile makes, the overlays: none here)
         L.append("        .even")
         L.append("pack%d:                         | %s" % (n, PACKS[n][0]))
         for i in range(0, len(d), 32):
@@ -880,7 +881,8 @@ def packs_out(L, datadir):
     L.append("        .even")
     L.append(".endif")
     for n in nums:
-        open(os.path.join(datadir, PACKS[n][0]), "wb").write(PACKS[n][1])
+        if PACKS[n][1] is not None:
+            open(os.path.join(datadir, PACKS[n][0]), "wb").write(PACKS[n][1])
 
 
 def pack_tail(L, first, name, what, disk=None):
@@ -1185,6 +1187,7 @@ def main():
     entry_screen(args.rom, PL)
     entry_size = pack_tail(PL, "entry_map", "entry", "the entry screen's map (first: stage_buf is its copy), tiles and cursor",
                            (17 + 1, "ENTRY.DAT"))
+    add_pack(19, "OVLF.DAT", None)              # the fortress's overlay: the Makefile makes it from the link
     words(L, "crystal_gfx", [compose(w1, [(0x99, 0, 0, 0)], 8, nes_pal[16:20], base)],
           "a protective crystal ($D93D: tile $99, palette 0)")
     words(L, "hud_gfx", hud, "digits, heart, health box")

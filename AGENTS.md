@@ -946,7 +946,7 @@ damage, a table), read it from the disassembly rather than guessing.
   (`STAGE11.DAT` ... `FORT2.DAT`, `TITLE.DAT`, `PICS1.DAT`: `add_pack` in `make_w1.py` writes them to `build/data`;
   `pack_get`: 0-2 World 1's stages, 3 its fortress, 4-6 World 2's, 7 the title, 8 World 2's rooms, 9
   World 2's fortress, 10-11 the worlds' pictures, 12-14 World 3's stages, 15 its pictures, 16 its rooms,
-  17 its fortress, 18 the entry screen). Embedded packs (test builds) start on even addresses (a fortress's tables are read
+  17 its fortress, 18 the entry screen, 19 the fortress's code). Embedded packs (test builds) start on even addresses (a fortress's tables are read
   as words).
   **Where a pack is read to**: a stage's, the title's and the fortress's go into the scroll buffers'
   memory, which is free at that moment (the picture is made black first; all buffers are drawn again
@@ -1084,6 +1084,18 @@ damage, a table), read it from the disassembly rather than guessing.
   World 3's fortress: about 390 KB in all then. Keeping the fortress's tables in `stage_buf` instead of
   the pack buffer was tried: the largest fortress's blocks and pictures fill 14.9 KB of its 15.2, so
   `stage_buf` grew more than the pack buffer shrank.
+- **Overlays** (decided with the author: the game must keep starting on EmuTOS 512k): code that only one
+  part of the game runs is linked to run in a hole in the program, `ovl_area`, and read from a file of
+  DATA when that part starts (`ovl_load` in `disk.s`, `V_OVL` says which is in). The play build links
+  with `link_ovl.ld`: the hole is where that code would be, so the overlays reach the rest of the code
+  with 16-bit branches as before; its size is the largest overlay's (a first link with `OVL_SIZE` 0,
+  then the real one, `--no-check-sections`); `objcopy -j .text` makes the program and `-j .ovlf` the
+  overlay, packed by `lzpack.py` into `DATA\OVLF.DAT` (pack 19, a name only in `make_w1.py`). The test,
+  check and `EMBED` builds link with `link.ld`, which puts the overlays' sections in the program like any
+  code. `check_reach.py` checks the overlays' branches from their first labels (`ovlf_start`). In it now:
+  `fortobj.s`, `fortmore.s` and `fortboss.s` (8.2 KB), loaded by `fort_start`; the sky world's code is to
+  share the hole (`.text.ovls`). Main code calls into them only in a fortress; `new_stage` clears the
+  hammer in hand and the eggplant outside one (their code is in the overlay).
 - Branches across the code: the first code no longer reaches the last with a 16-bit branch either
   (`check_reach.py` says so): such calls go through a stub in the middle (`draw_boss_far`,
   `draw_shop_far`, `nes_row_far`, `draw_sprite_far`, with `snd_stop`, `stage_music` and `stage_sound` in
@@ -1131,7 +1143,8 @@ atari_st/Makefile        build: as -> ld -> check_reach -> objcopy -> PRG -> the
                          and nothing else to take away: object, listing and ICARUS.PRG stay in build/obj.
                          `make_disk.py` puts the .PRG, README or CONTROLS files and save files (.SAV) in the disk's root and any
                          other file (`DISK_FILES`: the packs in build/data) into the folder DATA
-atari_st/link.ld         one flat section (from the Zelda port)
+atari_st/link.ld         one flat section (from the Zelda port): the test, check and EMBED builds
+atari_st/link_ovl.ld     the play build's: the same with a hole for the overlays (fortress code, sky world)
 atari_st/src/main.s      start-up, IKBD, the four scroll buffers, sprites (save slots per buffer), the status,
                          the frame loop
 atari_st/src/pit.s       Pit's movement, shooting, the arrows and the camera, from the NES code

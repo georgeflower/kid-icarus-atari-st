@@ -303,7 +303,8 @@ V_W3            = V_WHUD+136            | .w  1: World 3 (its stages are 0-2, wi
 V_RINGC         = V_WHUD+138            | .w  the camera V_RINGE was worked out for (sample_at)
 V_RINGE         = V_WHUD+140            | .w  the line where the NES's two screens of map end (sample_at)
 V_BIGP          = V_WHUD+142            | .b  the big flyer's picture this frame (World 3, w3enemy.s)
-V_SIZE          = V_WHUD+144
+V_OVL           = V_WHUD+144            | .w  the overlay in ovl_area (19 the fortress's), -1: none (ovl_load)
+V_SIZE          = V_WHUD+146
 .ifdef DISKDATA
 PACKSIZE        = (PACK_RES+255) & -256         | the pack buffer: what has to stay (disk.s)
 .else
@@ -396,6 +397,7 @@ start:
         move.w  #-1,V_PACKN(%a5)
         move.w  #-1,V_PICN(%a5)
         move.w  #-1,V_RINGC(%a5)
+        move.w  #-1,V_OVL(%a5)
         move.l  %d0,V_TESTP(%a5)
         add.l   #TESTSIZE,%d0
         add.l   #STACKRES,%d0
@@ -1163,6 +1165,9 @@ new_stage:
         bsr     pics_load
         cmp.w   #3,V_STAGE(%a5)
         beq     fort_start_far
+        clr.w   V_HAM(%a5)                      | (no hammer in hand or eggplant outside a fortress: their
+        clr.w   V_EGG(%a5)                      | code is the fortress's overlay)
+        cmp.w   #3,V_STAGE(%a5)
         bhi     w2_start                        | (world2.s)
         bsr     stage_no                        | the stage's blocks and maps unpacked into stage_buf
         move.w  %d0,%d1                         | (World 3's: packs 12-14)
@@ -2486,9 +2491,16 @@ all_black_far:
         .include "pause.s"
         .include "title.s"
         .include "fortress.s"
+| The fortress's enemies, its other things and its bosses are an overlay: in the play build they are linked
+| at ovl_area (link_ovl.ld) and read from DATA\OVLF.DAT when a fortress starts (ovl_load), sharing that
+| space with the sky world's code; elsewhere they are in the program as any code (link.ld).
+        .section .text.ovlf,"ax"
+ovlf_start:
         .include "fortobj.s"
         .include "fortmore.s"
         .include "fortboss.s"
+        .even
+        .text
 
 | The read-only tables are reached through a6 = table_anchor (the `ltab` macro, as in the Zelda port);
 | tools/check_reach.py checks every ltab symbol after the link.

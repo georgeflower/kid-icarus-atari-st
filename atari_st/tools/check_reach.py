@@ -51,16 +51,19 @@ def check_displacements(listing: Path, symbols: dict[str, int]) -> tuple[list[st
         if found:
             name = (found.group(1) or found.group(2) or found.group(3)).lstrip(".")
             section = name if name in ("text", "data", "bss", "rodata", "text.late") else "other"
+            if name in ("text.ovlf", "text.ovls") and name[5:] + "_start" in symbols:
+                section = name                  # an overlay: offsets from its first label
+                base[name] = symbols[name[5:] + "_start"]
             continue
         match = LISTING.match(line)
-        if not match or section != "text":
+        if not match or section not in base:
             continue
         offset, source = int(match.group(1), 16), match.group(2).strip()
         instruction = re.sub(r"^\w+:\s*", "", source)           # a label may share the line
         branch = BRANCH.match(instruction)
         if branch and branch.group(3) in symbols:
             limit = 127 if branch.group(2) in ("b", "s") else 32767
-            distance = symbols[branch.group(3)] - (base["text"] + offset + 2)
+            distance = symbols[branch.group(3)] - (base[section] + offset + 2)
             target = branch.group(3)
         else:
             pc = PC_OPERAND.search(instruction)
@@ -69,13 +72,13 @@ def check_displacements(listing: Path, symbols: dict[str, int]) -> tuple[list[st
             # the displacement word follows the opcode, or an immediate / register mask that comes first
             extra = 2 if re.match(r"^(btst|bset|bclr|bchg|movem)\S*\s+(#|%|\{)", instruction) or \
                 re.match(r"^(btst|bset|bclr|bchg)\S*\s+#", instruction) else 0
-            distance = symbols[pc.group(1)] - (base["text"] + offset + 2 + extra)
+            distance = symbols[pc.group(1)] - (base[section] + offset + 2 + extra)
             limit, target = 32767, pc.group(1)
         checked += 1
         room = limit - distance if distance >= 0 else limit + 1 + distance
-        tight = sorted(tight + [(room, f"{instruction.split('|')[0].strip()} at .text+{offset:#x}")])[:3]
+        tight = sorted(tight + [(room, f"{instruction.split('|')[0].strip()} at .{section}+{offset:#x}")])[:3]
         if not -limit - 1 <= distance <= limit:
-            failures.append(f"{source.split('|')[0].strip()} at .text+{offset:#x}: {target} is {distance} bytes away")
+            failures.append(f"{source.split('|')[0].strip()} at .{section}+{offset:#x}: {target} is {distance} bytes away")
     return failures, checked, tight
 
 
