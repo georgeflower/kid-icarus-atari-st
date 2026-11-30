@@ -95,8 +95,10 @@ pause:
         bsr     p_count
         move.w  V_STAGE(%a5),%d0                | STAGE w-s on row 13, columns 25 and 27 (the ST's stages:
         lsr.w   #2,%d0                          | four a world, the fourth its fortress; stage 3 is both
-        addq.w  #1,%d0                          | fortresses so far: V_FNUM)
+        addq.w  #1,%d0                          | fortresses so far: V_FNUM; World 3: V_W3)
         add.w   V_FNUM(%a5),%d0
+        add.w   V_W3(%a5),%d0
+        add.w   V_W3(%a5),%d0
         moveq   #13,%d1
         moveq   #25,%d2
         moveq   #1,%d4

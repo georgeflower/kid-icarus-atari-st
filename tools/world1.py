@@ -45,6 +45,10 @@ class World1:
         b0, b1 = self.prg[0:BANK], self.prg[BANK:2 * BANK]
         self.chr = bytes(b0[0x0000:0x0C00] + b1[0x0000:0x0400] + b0[0x1000:0x1C00] + b1[0x0400:0x0800])
 
+    def A(self, a):
+        """World 1's address of a WRAM table -> this world's (World 3: tools/world3.py)."""
+        return a
+
     def b(self, a):
         return self.wram[a - 0x6000]
 

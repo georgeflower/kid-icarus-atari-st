@@ -350,7 +350,7 @@ room_draw:                                      | d0: lines more up (the window'
 | the door, $51, $52), a0 = the list
 doors_list:
         lea     stage_doors(%pc),%a1
-        move.w  V_STAGE(%a5),%d0
+        bsr     stage_no
         lsl.w   #2,%d0
         move.l  0(%a1,%d0.w),%d0
         lea     0(%a1,%d0.l),%a0

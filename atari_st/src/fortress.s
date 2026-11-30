@@ -485,7 +485,7 @@ fort_frame:
         addq.w  #1,V_FSTATE(%a5)
         bra     frame_end_far
 1:      bsr     fort_pit                        | $98B5
-        bsr     crystals                        | ($D8EF)
+        bsr     crystals_far                        | ($D8EF)
         tst.w   V_EGG(%a5)                      | $9305: an eggplant's arrows go
         beq.s   6f
         move.b  #0xF8,V_ARR(%a5)                | ($D6D5)

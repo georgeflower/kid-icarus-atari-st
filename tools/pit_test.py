@@ -46,7 +46,7 @@ def nes_state(rom, path=None):
 
 def run_nes(rom, steps, frames, start=None, state=None):
     global CAM_SHIFT, STAGE
-    global ROOM, BOSS, FNUM
+    global ROOM, BOSS, FNUM, W3
     if state:                                   # how far up its stage the state's camera is, in lines
         n1 = nes_state(rom, state)
         STAGE = n1.ram[0x130]
@@ -57,8 +57,9 @@ def run_nes(rom, steps, frames, start=None, state=None):
         elif n1.ram[0xA0] == 4:                 # World 2 (stages 4-6 on the ST): its camera goes sideways
             STAGE = 4 + n1.ram[0x130]
             W2CAM.append(cam_x(n1))
-        else:
-            n0 = nes_state(rom, os.path.join(ROOT, "build", "w1_%d.pkl" % (STAGE + 1)))
+        else:                                   # World 1 or World 3 (area 6: the ST's stages 0-2 with V_W3)
+            W3 = n1.ram[0xA0] == 6
+            n0 = nes_state(rom, os.path.join(ROOT, "build", "w%d_%d.pkl" % (3 if W3 else 1, STAGE + 1)))
             CAM_SHIFT = (n0.ram[0x1A] * 240 + n0.ram[0xFD]) - (n1.ram[0x1A] * 240 + n1.ram[0xFD])
     nes = nes_state(rom, state)
     nes.finish_nmi()                            # a whole frame's state, not one cut in the middle of its logic
@@ -159,6 +160,7 @@ W2CAM = []                                      # World 2: the camera of the sta
 ROOM = None
 BOSS = False                                    # the fortress's room is the boss's
 FNUM = 0                                        # which fortress (World 2's: 1)
+W3 = False                                      # World 3's stages
 PADS = []
 POKES = []                                      # (address, value) put into the NES's RAM at the start
 LAGS = 0
@@ -177,14 +179,14 @@ def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
     if start:
         L = ["TEST_PX0 = %d" % start[0], "TEST_PY0 = %d" % start[1]] + L
     if CAM_SHIFT is not None:
-        L = ["TEST_CAM = S%d_CAM0 - %d" % (STAGE + 1, CAM_SHIFT)] + L
+        L = ["TEST_CAM = S%d_CAM0 - %d" % (STAGE + 1 + (3 if W3 else 0), CAM_SHIFT)] + L
     if W2CAM:
         L = ["TEST_CX = %d" % W2CAM[0]] + L
     if ROOM is not None:
         L = ["TEST_ROOM = %d" % ROOM] + L
     if FNUM:
         L = ["TEST_FNUM = %d" % FNUM] + L
-    if STAGE >= 3 and steps:                    # the fortress reads the pad before its logic (bank 5's NMI):
+    if (STAGE >= 3 or W3) and steps:           # (World 2 and World 3 too)                    # the fortress reads the pad before its logic (bank 5's NMI):
         steps = [(1, b) for b in PADS[:frames]]     # each frame the NES finished takes that frame's input,
                                                     # lag frames none (the state's first frame is one)
     for n, b in steps:
@@ -196,7 +198,7 @@ def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
     L.append("        .word 0")
     open(os.path.join(build, "test_input.s"), "w").write("\n".join(L) + "\n")
     subprocess.run(["make", "-s", "-C", os.path.join(ROOT, "atari_st"), "test"]
-                   + (["START_STAGE=%d" % STAGE] if STAGE else []), check=True)
+                   + (["START_STAGE=%d" % STAGE] if STAGE else []) + (["START_W3=1"] if W3 else []), check=True)
     hd = tempfile.mkdtemp()
     import shutil
     shutil.copy(os.path.join(build, "TEST.PRG"), os.path.join(hd, "TEST.PRG"))

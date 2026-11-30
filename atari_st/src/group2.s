@@ -467,7 +467,10 @@ h_wait:
 | matches, the slot becomes a moving platform at (0, $80) going left. $FF ends a slot's list.
 fixed_place:
         far     fixed_objects,%a0
-        lea     V_G2(%a5),%a2
+        tst.w   V_W3(%a5)
+        beq.s   1f
+        far     w3_fixed,%a0
+1:      lea     V_G2(%a5),%a2
         bsr     screen_no
         move.w  %d0,%d4
         bsr     cam_fd

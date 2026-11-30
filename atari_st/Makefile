@@ -15,7 +15,7 @@ LD := $(TOOLCHAIN_PREFIX)ld
 OBJCOPY := $(TOOLCHAIN_PREFIX)objcopy
 NM := $(TOOLCHAIN_PREFIX)nm
 
-ASFLAGS := -m68000 -I $(BUILD_DIR)/generated -I $(SRC_DIR) $(if $(NOBEAM),--defsym NOBEAM=1) $(if $(NOSND),--defsym NOSND=1) $(if $(PROF),--defsym PROF$(PROF)=1) $(if $(START_STAGE),--defsym START_STAGE=$(START_STAGE)) $(if $(START_EXIT),--defsym START_EXIT=1) $(if $(START_ROOM),--defsym TEST_ROOM=$(START_ROOM)) $(if $(START_FNUM),--defsym TEST_FNUM=$(START_FNUM)) $(if $(PAUSESHOT),--defsym PAUSESHOT=1) $(if $(BOSSHP),--defsym BOSSHP=$(BOSSHP)) $(if $(START_DOOR),--defsym START_DOOR=$(START_DOOR) $(if $(START_STAGE),,--defsym START_STAGE=0)) $(if $(START_HEALTH),--defsym START_HEALTH=$(START_HEALTH))
+ASFLAGS := -m68000 -I $(BUILD_DIR)/generated -I $(SRC_DIR) $(if $(NOBEAM),--defsym NOBEAM=1) $(if $(NOSND),--defsym NOSND=1) $(if $(PROF),--defsym PROF$(PROF)=1) $(if $(START_STAGE),--defsym START_STAGE=$(START_STAGE)) $(if $(START_EXIT),--defsym START_EXIT=1) $(if $(START_ROOM),--defsym TEST_ROOM=$(START_ROOM)) $(if $(START_FNUM),--defsym TEST_FNUM=$(START_FNUM)) $(if $(START_W3),--defsym TEST_W3=1) $(if $(PAUSESHOT),--defsym PAUSESHOT=1) $(if $(BOSSHP),--defsym BOSSHP=$(BOSSHP)) $(if $(START_DOOR),--defsym START_DOOR=$(START_DOOR) $(if $(START_STAGE),,--defsym START_STAGE=0)) $(if $(START_HEALTH),--defsym START_HEALTH=$(START_HEALTH))
 LDFLAGS := -T link.ld -nostdlib -e _start
 
 # `make` makes one thing: the disk image. Everything on the way to it stays in build/obj.
@@ -32,7 +32,7 @@ DISK := $(BUILD_DIR)/ICARUS.ST
 # README or CONTROLS files and save files (.SAV) go in the disk's root, everything else into DATA (tools/make_disk.py).
 # `make EMBED=1` keeps the data inside the program instead (it then needs about 25 KB more memory).
 DATA_DIR := $(BUILD_DIR)/data
-PACK_FILES := STAGE11.DAT STAGE12.DAT STAGE13.DAT FORT1.DAT STAGE21.DAT STAGE22.DAT STAGE23.DAT TITLE.DAT ROOMS2.DAT FORT2.DAT PICS1.DAT PICS2.DAT
+PACK_FILES := STAGE11.DAT STAGE12.DAT STAGE13.DAT FORT1.DAT STAGE21.DAT STAGE22.DAT STAGE23.DAT TITLE.DAT ROOMS2.DAT FORT2.DAT PICS1.DAT PICS2.DAT STAGE31.DAT STAGE32.DAT STAGE33.DAT
 DISK_FILES ?= $(if $(EMBED),,$(addprefix $(DATA_DIR)/,$(PACK_FILES)))
 PLAYFLAGS := $(if $(EMBED),,--defsym DISKDATA=1)
 

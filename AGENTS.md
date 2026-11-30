@@ -825,6 +825,21 @@ damage, a table), read it from the disassembly rather than guessing.
   dy `$7F`: none) at `$9C00` for poses 0-15 and `$9D00` for 16-31 (the header's `$7F52`/`$7F54`);
   `w2pose` in `make_w1.py` makes the pictures from them (the pop-up's were first taken from World 1's
   tile numbers, which are other pictures in World 2's tiles). `$A327`: the shot in slot `$F0` (above).
+- **World 3 (area 6: stages 3-1 to 3-3)**: bank 3 (`world_kind` 2) is World 1's code again for the
+  most part (two thirds of World 1's bytes, moved), with World 1's WRAM tables at other places (bank 6
+  copies them from `$A790`; `tools/world3.py` has the list: screens `$772B`, chunks `$77AD`, metatiles
+  `$74D7`, the types `$7855`/`$77E1`, the jumpers `$788F`/`$781B`, items `$792C`, platforms `$769B`,
+  hit points `$7939`, hearts `$7949`, damage `$7959`) and doors at `$F095`. Its CHR: bank 0
+  `$8000-$8BFF`, bank 1 `$9000-$93FF`, bank 0 `$9000-$9BFF`, bank 1 `$9400-$97FF`. Its objects run in
+  World 1's order (`$9489` flock, `$9157` walkers, `$85FF` second group, `$8431` item, `$9423` shot);
+  its kinds: walkers `$10`, `$18`, `$68`; second group `$38`, `$40`, `$50`, `$58`, `$60`, `$78`. It reads
+  the pad in the frame it uses it, as World 2 does (the test gives it its input so).
+  **On the ST** World 3 is stages 0-2 with `V_W3` set: World 1's code with World 3's tables
+  (`stage_no`: entries 3-5 of `stage_table` and `stage_doors`, packs 12-14 `STAGE31.DAT`...; `w3_hearts`,
+  `w3_hp`, `w3_fixed`, `w3_items`), song `$04`; the password's area 6 both ways; the pause screen's 3-s.
+  `make START_W3=1` (with `START_STAGE`) starts there. `tools/scripts/to_3_1.txt` makes `build/w3_1.pkl`;
+  `w3_walk.txt` from it matches the NES (with the snakes and pop-ups waiting). Not done: its enemies of
+  its own, its pictures (World 1's are used), its rooms (World 1's are drawn), its fortress.
 - **The password screen showed zeros from the seventh character on** (found with World 2's first
   password): `pw_group` read the next group through `a4`, which the text routine uses since the font went
   far. The password itself was right (the check build writes `pw_buf`); the picture is now too.
@@ -1027,6 +1042,7 @@ tools/nesrun.py          headless NES runner (py65, MMC1 with CHR RAM, NTSC fram
 tools/romrev.py          which ROM dump a file is (Rev 1 or the earlier revision) and where its tables are
 tools/world1.py          World 1's stages from the ROM (screens, chunks, metatiles, palettes); --png pictures
 tools/world2.py          World 2's stages from the ROM (bank 2's tables); --png pictures
+tools/world3.py          World 3's stages from the ROM (World 1's formats at World 3's places); --png pictures
 tools/make_w1.py         ROM -> atari_st/build/generated/w1.s: ST palette, blocks, stage map, Pit's poses (built
                          by the game's own routine in py65), status digits
 tools/pit_test.py        the same pad script on the NES and the ST, compared frame by frame

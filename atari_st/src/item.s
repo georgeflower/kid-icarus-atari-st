@@ -43,6 +43,9 @@ item_frame:
         move.b  %d0,%d4
         move.b  V_STAGE+1(%a5),%d2
         far     w1_items,%a0
+        tst.w   V_W3(%a5)
+        beq.s   3f
+        far     w3_items,%a0
 3:      move.w  V_ITEMI(%a5),%d0                | $8448
         cmp.b   (%a0),%d0
         bcc     it_none

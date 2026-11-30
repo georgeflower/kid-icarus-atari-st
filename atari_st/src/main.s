@@ -299,7 +299,8 @@ V_B2HX          = V_WHUD+105            | .b
 V_B2P           = V_WHUD+106            | 12 x 2: the body's pieces as shown (y, x; y $F0 and more: none)
 V_FBD           = V_WHUD+130            | .l  the burst's piece's picture from V_FPIC
 V_PICN          = V_WHUD+134            | .w  the world whose pictures are in wpics, -1: none (pics_load)
-V_SIZE          = V_WHUD+136
+V_W3            = V_WHUD+136            | .w  1: World 3 (its stages are 0-2, with World 1's code and World 3's tables)
+V_SIZE          = V_WHUD+138
 .ifdef DISKDATA
 PACKSIZE        = (PACK_RES+255) & -256         | the pack buffer: what has to stay (disk.s)
 .else
@@ -459,6 +460,9 @@ start:
 .ifdef TEST_FNUM
         move.w  #TEST_FNUM,V_FNUM(%a5)          | (make START_FNUM=1: World 2's fortress)
 .endif
+.endif
+.ifdef TEST_W3
+        move.w  #1,V_W3(%a5)                    | (make START_W3=1: World 3's stages)
 .endif
         move.w  #0x5A3C,V_EF(%a5)               | (any start but 0)
 .ifdef SNDTEST
@@ -670,15 +674,23 @@ stage_done:
         bsr     rec_take                        | $EAC1: the record of the stage's end
         move.w  V_STAGE(%a5),%d0                | 1-3 leads into the fortress, 1-4; that into 2-1 (stages
         cmp.w   #6,%d0                          | 4-6); 2-3 into World 2's fortress (stage 3 again, V_FNUM
-        bne.s   31f                             | 1), that into 1-1 (World 3 is not there yet)
-        move.w  #1,V_FNUM(%a5)
+        bne.s   31f                             | 1), that into 3-1 (stages 0-2 with V_W3); 3-3 into 1-1
+        move.w  #1,V_FNUM(%a5)                  | (World 3's fortress is not there yet)
         moveq   #3,%d0
         bra.s   3f
 31:     cmp.w   #3,%d0
-        bne.s   32f
+        bne.s   33f
         tst.w   V_FNUM(%a5)
         beq.s   32f
         clr.w   V_FNUM(%a5)
+        move.w  #1,V_W3(%a5)
+        moveq   #0,%d0
+        bra.s   3f
+33:     cmp.w   #2,%d0
+        bne.s   32f
+        tst.w   V_W3(%a5)
+        beq.s   32f
+        clr.w   V_W3(%a5)
         moveq   #0,%d0
         bra.s   3f
 32:     addq.w  #1,%d0
@@ -1079,6 +1091,7 @@ start_menu:
 | a new game in 1-1: the record of an empty slot, and what is not in a record
 game_new:
         clr.w   V_STAGE(%a5)
+        clr.w   V_W3(%a5)
         bsr     rec_new
 game_clear:
         clr.b   V_WON(%a5)
@@ -1111,6 +1124,14 @@ pics_load:
         bsr     lz_unpack
 9:      rts
 
+| d0.w = the stage's entry in stage_table and stage_doors: 0-2 World 1's, 3-5 World 3's
+stage_no:
+        move.w  V_STAGE(%a5),%d0
+        tst.w   V_W3(%a5)
+        beq.s   1f
+        addq.w  #3,%d0
+1:      rts
+
 new_stage:
         bsr     w2_off
         bsr     item_reset                      | $8426, $A9F9
@@ -1120,18 +1141,25 @@ new_stage:
         clr.w   V_SLOFF(%a5)
         far     stage_table,%a0            | the enemies' hearts and damage by type
         add.l   #enemy_hearts-stage_table,%a0
-        move.l  %a0,V_ETAB(%a5)
+        tst.w   V_W3(%a5)
+        beq.s   1f
+        add.l   #w3_hearts-enemy_hearts,%a0
+1:      move.l  %a0,V_ETAB(%a5)
         bsr.s   pics_load
         cmp.w   #3,V_STAGE(%a5)
         beq     fort_start_far
         bhi     w2_start                        | (world2.s)
-        move.w  V_STAGE(%a5),%d0                | the stage's blocks and maps unpacked into stage_buf
-        bsr     pack_get_far
+        bsr     stage_no                        | the stage's blocks and maps unpacked into stage_buf
+        move.w  %d0,%d1                         | (World 3's: packs 12-14)
+        cmp.w   #3,%d0
+        bcs.s   1f
+        add.w   #9,%d0
+1:      bsr     pack_get_far
         far     stage_table,%a1
         add.l   #stage_buf-stage_table,%a1
         bsr     lz_unpack
         far     stage_table,%a0            | the stage's tables and its colours
-        move.w  V_STAGE(%a5),%d0
+        bsr     stage_no
         mulu    #36,%d0
         add.w   %d0,%a0
         lea     V_SPAL(%a5),%a1
@@ -2298,7 +2326,11 @@ stage_music:
         bcs.s   0f
         snd     5,0x02
         rts
-0:      snd     5,0x01
+0:      tst.w   V_W3(%a5)
+        beq.s   4f
+        snd     5,0x04
+        rts
+4:      snd     5,0x01
         rts
 1:      cmp.w   #0x22,%d0
         beq.s   2f
@@ -2405,6 +2437,8 @@ ham_hit_far:
         bra     ham_hit
 clear_hud_far:
         bra     clear_hud
+crystals_far:
+        bra     crystals
 leave_far:
         bra     leave
 pack_get_far:

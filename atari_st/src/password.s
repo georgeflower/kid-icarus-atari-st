@@ -31,7 +31,11 @@ make_password:
         add.w   V_FNUM(%a5),%d0                 | (World 2's fortress: area 5)
         add.w   V_FNUM(%a5),%d0
         moveq   #0,%d1
-6:      move.b  %d0,PW_REC+27(%a0)
+        bra.s   61f
+6:      tst.w   V_W3(%a5)                       | (World 3: area 6)
+        beq.s   61f
+        addq.w  #4,%d0
+61:      move.b  %d0,PW_REC+27(%a0)
         move.b  %d1,PW_REC+28(%a0)
         lea     PW_REC(%a0),%a1                 | $C9A0: pack
         lea     PW_P(%a0),%a2
@@ -822,7 +826,16 @@ e_check:
         and.w   #7,%d0                          | (World 1, its fortress and World 2, here)
                                                 | (d2 = 0: a 1-1 record, a new game, $A1E7)
         clr.w   V_FNUM(%a5)
-        cmp.b   #5,%d1                          | World 2's fortress
+        clr.w   V_W3(%a5)
+        cmp.b   #6,%d1                          | World 3: stages 0-2 with V_W3
+        bne.s   16f
+        move.w  #1,V_W3(%a5)
+        moveq   #2,%d1
+        moveq   #1,%d2
+        cmp.w   #3,%d0
+        bcc     e_wrong
+        bra.s   13f
+16:     cmp.b   #5,%d1                          | World 2's fortress
         bne.s   15f
         move.w  #1,V_FNUM(%a5)
         moveq   #3,%d1
