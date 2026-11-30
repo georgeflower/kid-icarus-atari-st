@@ -1034,7 +1034,7 @@ tools/disasm.py          ROM + code/data logs + notes -> ca65 source in build/di
 disassembly/notes/*.cfg  our names and notes (format at the top of tools/disasm.py)
 atari_st/Makefile        build: as -> ld -> check_reach -> objcopy -> PRG -> the .st. `make` makes build/ICARUS.ST
                          and nothing else to take away: object, listing and ICARUS.PRG stay in build/obj.
-                         `make_disk.py` puts the .PRG and README or CONTROLS files in the disk's root and any
+                         `make_disk.py` puts the .PRG, README or CONTROLS files and save files (.SAV) in the disk's root and any
                          other file (`DISK_FILES`: the packs in build/data) into the folder DATA
 atari_st/link.ld         one flat section (from the Zelda port)
 atari_st/src/main.s      start-up, IKBD, the four scroll buffers, sprites (save slots per buffer), the status,

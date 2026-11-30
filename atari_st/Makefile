@@ -29,7 +29,7 @@ SOURCES := $(wildcard $(SRC_DIR)/*.s)
 DISK := $(BUILD_DIR)/ICARUS.ST
 # The stages', the fortress's and the title's packed data are files in the disk's folder DATA
 # (tools/make_w1.py writes them into build/data, the program reads them: src/disk.s). The program and
-# README or CONTROLS files go in the disk's root, everything else into DATA (tools/make_disk.py).
+# README or CONTROLS files and save files (.SAV) go in the disk's root, everything else into DATA (tools/make_disk.py).
 # `make EMBED=1` keeps the data inside the program instead (it then needs about 25 KB more memory).
 DATA_DIR := $(BUILD_DIR)/data
 PACK_FILES := STAGE11.DAT STAGE12.DAT STAGE13.DAT FORT1.DAT STAGE21.DAT STAGE22.DAT STAGE23.DAT TITLE.DAT ROOMS2.DAT FORT2.DAT

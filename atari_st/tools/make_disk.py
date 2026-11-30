@@ -5,7 +5,7 @@ The image is plain FAT12 as TOS writes it (80 tracks, 2 sides, 9 sectors of 512 
 directory of 112 entries). It is not a boot disk: open the drive on the desktop and run ICARUS.PRG. A Gotek or HxC reads
 it as it is, and Hatari takes it as a floppy image.
 
-The root directory holds only what is meant to be opened: the .PRG and any README or CONTROLS file. Every other file
+The root directory holds only the .PRG, any README or CONTROLS file and save files (.SAV). Every other file
 goes into the folder DATA.
 
     make_disk.py OUT.st FILE [FILE ...]        (each FILE is a path, stored under its upper-case 8.3 name)
@@ -43,10 +43,10 @@ def short_name(name: str) -> bytes:
 
 
 def place(name: str) -> str:
-    """Where a file goes on the disk: programs and the texts to read in the root, the rest in DATA."""
+    """Where a file goes on the disk: programs, the texts to read and save files in the root, the rest in DATA."""
     name = name.upper()
     base, _, ext = name.partition(".")
-    if ext == "PRG" or base.startswith(("README", "CONTROL")):
+    if ext in ("PRG", "SAV") or base.startswith(("README", "CONTROL")):
         return name
     return FOLDER + "/" + name
 
