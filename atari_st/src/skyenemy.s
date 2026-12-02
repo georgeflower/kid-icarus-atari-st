@@ -25,6 +25,18 @@ sky_enemies:
 2:      bsr     sky_projectile
 9:      rts
 
+| The NES keeps $04D1 at screen 12 while recycling the sky's map.
+sky_screen:
+        move.w  V_SKYSC(%a5),%d0
+        move.w  V_CX(%a5),%d1
+        lsr.w   #8,%d1
+        add.w   %d1,%d0
+        addq.w  #1,%d0
+        cmp.w   #12,%d0
+        bls.s   1f
+        moveq   #12,%d0
+1:      rts
+
 | $A79B: all four walker slots receive the screen's type, at most four times in succession.
 sky_first:
         lea     V_EN(%a5),%a0
@@ -33,8 +45,7 @@ sky_first:
         or.b    16+E_FL(%a0),%d0
         or.b    24+E_FL(%a0),%d0
         bne.s   2f
-        sky_call w2_screen
-        add.w   V_SKYSC(%a5),%d0
+        bsr.s   sky_screen
         move.l  V_WTYPES(%a5),%a0
         moveq   #0,%d1
         move.b  0(%a0,%d0.w),%d1
@@ -321,8 +332,7 @@ sky_second:
         or.b    32+E_FL(%a0),%d0
         or.b    48+E_FL(%a0),%d0
         bne.s   2f
-        sky_call w2_screen
-        add.w   V_SKYSC(%a5),%d0
+        bsr     sky_screen
         move.l  V_STYPE2(%a5),%a0
         moveq   #0,%d1
         move.b  0(%a0,%d0.w),%d1
