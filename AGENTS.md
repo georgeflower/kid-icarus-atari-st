@@ -905,6 +905,13 @@ damage, a table), read it from the disassembly rather than guessing.
   The camera scrolls by itself. `$AB` bit 7 ends it (`$EAC1`, then area 9: the ending), bit 6 is Pit's
   death (`$C0A0`). A code log over 8000 frames (`build/cdl/sky.cdl`, Pit kept alive) used about 1.7 KB of
   bank 3's code (`$9C8A-$BA45`) and 1.9 KB of its data.
+  **The sky stage's data**: 15 screens, left to right, using the same screen and chunk format as World 2.
+  Bank 3 `$BE77` points to the screen list, `$BEC1` to chunks, `$BCA3` to metatiles; palette offsets
+  are at `$BF1C`, colours at `$BF1F`. The CHR upload uses bank 0 `$8000-$8BFF` and `$9000-$9BFF`, with
+  bank 1 `$9800-$9BFF` and `$9C00-$9FFF` between them. `tools/sky.py` decodes it; `tools/sky_test.py`
+  compares all screens, their attributes, the palette and the CHR with the NES's routines on both ROM
+  revisions. The earlier ROM's bank 3 pointers are five bytes higher. The existing sideways renderer's
+  format would need 240 columns, 39 block/palette pairs and 8,928 unpacked bytes for this stage.
 - **The password screen showed zeros from the seventh character on** (found with World 2's first
   password): `pw_group` read the next group through `a4`, which the text routine uses since the font went
   far. The password itself was right (the check build writes `pw_buf`); the picture is now too.
@@ -1125,6 +1132,7 @@ tools/romrev.py          which ROM dump a file is (Rev 1 or the earlier revision
 tools/world1.py          World 1's stages from the ROM (screens, chunks, metatiles, palettes); --png pictures
 tools/world2.py          World 2's stages from the ROM (bank 2's tables); --png pictures
 tools/world3.py          World 3's stages from the ROM (World 1's formats at World 3's places); --png pictures
+tools/sky.py             the sky world's stage from the ROM; tools/sky_test.py compares it with the NES
 tools/make_w1.py         ROM -> atari_st/build/generated/w1.s: ST palette, blocks, stage map, Pit's poses (built
                          by the game's own routine in py65), status digits
 tools/pit_test.py        the same pad script on the NES and the ST, compared frame by frame

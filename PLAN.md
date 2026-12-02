@@ -196,7 +196,8 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Done: overlays, so the sky world fits on EmuTOS 512k: the fortress's enemies, bosses and other things
   are read from a file (`OVLF.DAT`) into a hole in the program when a fortress starts; the sky world's
   code is to use the same hole.
-- Next: the sky world (area 8): its scrolling stage, Pit flying, its enemies, Medusa.
+- Sky world (area 8): its screen, palette and CHR decoder matches the NES on both ROM revisions.
+  Next: its scrolling stage on the ST, Pit flying, its enemies, Medusa.
 - The picture moves every second frame while scrolling (2 pixels at 30 a second). If that shows on the
   real machine: 16 buffers of 1 pixel do not fit; sync scrolling would be the way.
 
