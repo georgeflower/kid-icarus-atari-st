@@ -76,6 +76,14 @@ w2_start:
         add.l   %a3,%d0
         move.l  %d0,V_SPAL(%a5)
         bsr     lz_unpack
+.ifdef START_SKY
+        move.l  V_WMAP(%a5),%a0
+        lea     (16*16)(%a0),%a1               | screen 1 follows screen 12 while looping
+        lea     (13*16*16)(%a0),%a2
+        moveq   #63,%d0
+1:      move.l  (%a1)+,(%a2)+
+        dbra    %d0,1b
+.endif
         bsr     wait_vbl
         move.l  V_SPAL(%a5),%a0
         lea     0xffff8240.w,%a1
@@ -324,6 +332,11 @@ w2_row: move.w  %d7,%d5
         lsl.w   #6,%d1
         add.w   %d1,%a3
         move.w  %d4,%d1
+.ifdef START_SKY
+        bpl.s   0f
+        move.w  #0xBF,%d1                       | the last column before the camera wrapped
+0:
+.endif
         lsr.w   #3,%d1
         add.w   %d1,%a3
         move.b  (%a3)+,%d0
@@ -404,7 +417,11 @@ w2_work:
         move.w  %d7,%d1
         add.w   %d1,%d1
         cmp.w   0(%a0,%d1.w),%d0
+.ifdef START_SKY
+        ble.s   3f
+.else
         bls.s   3f
+.endif
         bsr     w2_row
         tst.w   %d6
         bgt.s   2b
@@ -422,7 +439,11 @@ w2_ready:
         move.w  %d7,%d1
         add.w   %d1,%d1
         cmp.w   0(%a0,%d1.w),%d0
+.ifdef START_SKY
+        ble.s   9f
+.else
         bls.s   9f
+.endif
         bsr     w2_row
         bra.s   1b
 9:      rts
@@ -505,12 +526,13 @@ w2_sample:
 | stage's last screen. It never goes left.
 w2_camera:
 .ifdef START_SKY
-        cmp.w   #0x0B00,V_CX(%a5)               | check build: stop before the unimplemented loop
-        bcc.s   1f
         btst    #0,V_FC+1(%a5)
         bne.s   1f
         addq.w  #1,V_CX(%a5)
         move.w  #1,V_SCROLLED(%a5)
+        cmp.w   #0x0C00,V_CX(%a5)
+        bne.s   1f
+        bsr     sky_loop
 1:      cmp.b   #0xF5,V_PX+1(%a5)
         bcs.s   2f
         move.b  #0xF5,V_PX+1(%a5)
@@ -533,3 +555,25 @@ w2_camera:
         move.w  #1,V_SCROLLED(%a5)
 .endif
 9:      bra     crystals
+
+.ifdef START_SKY
+| $B613 with no enemies: the camera returns to screen 0, but the NES still displays screen 12.
+sky_loop:
+        clr.w   V_CX(%a5)
+        sub.w   #0x0C00,V_DX(%a5)
+        lea     V_WCOL(%a5),%a0
+        moveq   #W2BUFS-1,%d0
+1:      sub.w   #0xC0,(%a0)+
+        dbra    %d0,1b
+        move.l  V_WMAP(%a5),%a0
+        lea     (12*16*16)(%a0),%a1
+        moveq   #63,%d0
+2:      move.l  (%a1)+,(%a0)+
+        dbra    %d0,2b
+        lea     V_WDIFF(%a5),%a0
+        moveq   #W2ROWS-1,%d0
+3:      move.w  24(%a0),(%a0)                  | screen 12's differences, then screen 1
+        lea     64(%a0),%a0
+        dbra    %d0,3b
+        rts
+.endif

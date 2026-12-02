@@ -2429,6 +2429,8 @@ set_base_far:
         bra     set_base
 touch_pit_far:
         bra     touch_pit
+draw_group_far:
+        bra     draw_group
 wait_vbl_far:
         bra     wait_vbl
 stage_objects_far:

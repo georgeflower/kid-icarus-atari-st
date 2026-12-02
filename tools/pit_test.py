@@ -54,9 +54,12 @@ def run_nes(rom, steps, frames, start=None, state=None):
             if n1.ram[0xA0] != 8:
                 raise SystemExit("--sky-motion needs a sky-world state")
             n1.finish_nmi()
-            if (n1.ram[0x14], n1.ram[0x1B], n1.ram[0xFE], n1.ram[0x720], n1.ram[0x723],
-                    n1.ram[0x1C], n1.ram[0x1D], n1.ram[0x1F]) != (0, 1, 1, 0xB0, 0x24, 0, 0, 0):
-                raise SystemExit("--sky-motion needs the sky entry state, before Pit starts moving")
+            entry = (n1.ram[0x14], n1.ram[0x1B], n1.ram[0xFE], n1.ram[0x720], n1.ram[0x723],
+                     n1.ram[0x1C], n1.ram[0x1D], n1.ram[0x1F]) == (0, 1, 1, 0xB0, 0x24, 0, 0, 0)
+            before_loop = (n1.ram[0x1B] == 12 and n1.ram[0xFE] >= 0xE0
+                           and n1.ram[0xC9] < 0x32 and n1.ram[0x81] == 0)
+            if not (entry or before_loop):
+                raise SystemExit("--sky-motion needs the sky entry state or a state just before its first loop")
             STAGE = 4
             W2CAM.append(cam_x(n1))
         elif n1.ram[0xA0] in (3, 5, 7):         # a fortress (1-4, 2-4, 3-4: stage 3 on the ST): its room
@@ -206,6 +209,8 @@ def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
         L = ["TEST_CAM = S%d_CAM0 - %d" % (STAGE + 1 + (3 if W3 else 0), CAM_SHIFT)] + L
     if W2CAM:
         L = ["TEST_CX = %d" % W2CAM[0]] + L
+    if SKY_MOTION and W2CAM[0] >= 0xBE0:
+        L = ["TEST_SKY_LATER = 1"] + L
     if ROOM is not None:
         L = ["TEST_ROOM = %d" % ROOM] + L
     if FNUM:

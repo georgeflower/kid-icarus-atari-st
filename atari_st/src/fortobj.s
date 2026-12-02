@@ -353,7 +353,7 @@ f_flyer:                                        | $83CC
         bne.s   3f
         move.b  #0xF8,(%a0)                     | $83FC: the arrow goes
         bra     f_harm                          | $DCE1, $8541
-3:      bsr     touch_pit                       | $DA41
+3:      bsr     touch_pit_far                   | $DA41
         move.b  #0x30,%d4                       | $844A: across x $30-$D0, lines $30-$C0
         move.b  #0xC0,%d5
         move.b  E_TG(%a2),%d0
@@ -527,7 +527,7 @@ draw_fort:
         lea     V_ESPR(%a5),%a0
         lea     V_LAIR+96(%a5),%a1
         moveq   #4,%d0
-        bsr     draw_group
+        bsr     draw_group_far
         lea     V_LPIC(%a5),%a2
         lea     V_LAIR(%a5),%a4
         moveq   #0,%d7

@@ -51,6 +51,9 @@ test_init:
         clr.l   V_SREQ(%a5)
         clr.w   V_SREQ+4(%a5)
         move.b  #0x08,V_SREQ+5(%a5)
+.ifdef TEST_SKY_LATER
+        bsr     snd_frame
+.endif
 .else
         move.b  #0x01,V_SREQ+5(%a5)             | music plays, as in the game (the stage's, the fortress's),
         cmp.w   #3,V_STAGE(%a5)                 | so that the frames' times are the game's

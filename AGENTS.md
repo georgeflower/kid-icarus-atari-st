@@ -917,11 +917,18 @@ damage, a table), read it from the disassembly rather than guessing.
   **The camera** (`$B535`/`$B559`): one pixel on even frames, without moving Pit back; x is held between
   `$10` and `$F5`, y at or below `$30`. `$B613` advances `$FE` and `$1B`; when `$1B` reaches `$0D` it
   returns to 1 if `$C9` is under `$32`. Enemy ends at `$A16A` and `$A867` raise `$C9` through `$9E56`.
+  The NES still shows buffered screen 12 at the wrap, followed by screen 1. In the check build `sky_loop`
+  resets the camera and buffer columns, copies screen 12 into screen 0 and keeps screen 1 after screen 12.
+  The scroll's difference bits for screen 12 move with it; a buffer one column behind uses column -1.
+  This costs about 3,000 cycles at the wrap, and little between wraps. It always loops: ending the loop at
+  50 enemies and the boss are not done. `tools/make_sky_loop_state.py ROM build/s8_start.pkl
+  build/sky_loop.pkl` makes a state with enemies skipped; `sky_loop.txt` with `--sky-motion` matches the
+  NES across the wrap (158 completed frames, none lost). Consecutive ST frames show no background jump.
   The ordinary flight poses and their ST colours are the same as World 1's: they can use `pit_frames`.
   **Flight**: `$CE67` uses down and up for the y speed; with neither, it rises or falls by frame bit 4.
   Pit and his arrows ignore map collision (`$CE1F`, `$CEBA`, `$D6C0`). The shot timer counts down only
-  on odd frames (`$CF8F`), so one press can start two arrows. The check build has no enemies or boss and
-  stops the camera before the loop. `tools/pit_test.py` with `--sky-motion` and `build/s8_start.pkl` skips
+  on odd frames (`$CF8F`), so one press can start two arrows. The check build has no enemies or boss.
+  `tools/pit_test.py` with `--sky-motion` and `build/s8_start.pkl` skips
   the NES enemies and compares the flight; `sky_flight.txt` matches for 968 completed frames, including
   the edges and shots. The extra steering and timer tests cost about 100 cycles at most per frame, and
   sky flight skips the ordinary map samples; the test lost no frames. The check disk starts on EmuTOS
