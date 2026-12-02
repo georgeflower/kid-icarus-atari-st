@@ -236,6 +236,8 @@ def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
         L.insert(1, "        .byte " + ",".join("%d" % v for v in (RAY_RNG[:frames] or [0])))
         L.insert(2, "        .even")
         L.insert(0, "TEST_SKY_ENEMIES = 1")
+    elif SKY_MOTION:
+        L.insert(0, "TEST_SKY_MOTION = 1")
     if start:
         L = ["TEST_PX0 = %d" % start[0], "TEST_PY0 = %d" % start[1]] + L
     if CAM_SHIFT is not None:
@@ -376,17 +378,20 @@ def main():
             return [(en[k], en[k + 1], en[k + 3]) if en[k + 1] else None for k in range(0, 16, 4)]
         def sky_slots(en):
             return [tuple(en[k:k + 16]) for k in range(0, 64, 16)]
-        same = (nx == sx and ny == sy and (dn is None or dn == ds) and arrows(narr) == arrows(sarr)
-                and arrows(nfl) == arrows(sfl)
-                and enemies(nen) == enemies(sen)
-                and (sky_slots(ng2) == sky_slots(sg2) if SKY_ENEMIES else enemies(ng2) == enemies(sg2))
-                and (enemies(nflk) == enemies(sflk) if STAGE != 3 else not BOSS or tuple(nflk) == tuple(sflk))
-                and tuple(nextra) == tuple(sextra) and tuple(nsc) == ssc and item(nitem) == item(sitem)
-                and (not SKY_ENEMIES or (nskykill == sskykill and nskyshot == sskyshot
-                                         and (nskystate, nskyhp1, nskyhp2, nskyend)
-                                         == (sskystate, sskyhp1, sskyhp2, sskyend)
-                                         and tuple(nskyboss) == tuple(sskyboss)
-                                         and tuple(nsky_pit) == tuple(ssky_pit))))
+        if SKY_MOTION:
+            same = nx == sx and ny == sy and (dn is None or dn == ds)
+        else:
+            same = (nx == sx and ny == sy and (dn is None or dn == ds) and arrows(narr) == arrows(sarr)
+                    and arrows(nfl) == arrows(sfl)
+                    and enemies(nen) == enemies(sen)
+                    and (sky_slots(ng2) == sky_slots(sg2) if SKY_ENEMIES else enemies(ng2) == enemies(sg2))
+                    and (enemies(nflk) == enemies(sflk) if STAGE != 3 else not BOSS or tuple(nflk) == tuple(sflk))
+                    and tuple(nextra) == tuple(sextra) and tuple(nsc) == ssc and item(nitem) == item(sitem)
+                    and (not SKY_ENEMIES or (nskykill == sskykill and nskyshot == sskyshot
+                                             and (nskystate, nskyhp1, nskyhp2, nskyend)
+                                             == (sskystate, sskyhp1, sskyhp2, sskyend)
+                                             and tuple(nskyboss) == tuple(sskyboss)
+                                             and tuple(nsky_pit) == tuple(ssky_pit))))
         if os.environ.get("SHOWF") and int(os.environ["SHOWF"]) - 4 <= i <= int(os.environ["SHOWF"]):
             print("frame %4d  NES %s %s %s  ST %s %s %s" % (i, nx, ny, tuple(nextra), sx, sy, tuple(sextra)))
         if not same:

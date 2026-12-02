@@ -920,10 +920,10 @@ damage, a table), read it from the disassembly rather than guessing.
   The NES still shows buffered screen 12 at the wrap, followed by screen 1. In the check build `sky_loop`
   resets the camera and buffer columns, copies screen 12 into screen 0 and keeps screen 1 after screen 12.
   The scroll's difference bits for screen 12 move with it; a buffer one column behind uses column -1.
-  This costs about 3,000 cycles at the wrap, and little between wraps. It always loops: ending the loop at
-  50 enemies and the boss are not done. `tools/make_sky_loop_state.py ROM build/s8_start.pkl
-  build/sky_loop.pkl` makes a state with enemies skipped; `sky_loop.txt` with `--sky-motion` matches the
-  NES across the wrap (158 completed frames, none lost). Consecutive ST frames show no background jump.
+  This costs about 3,000 cycles at the wrap, and little between wraps. It loops while `$C9` is under `$32`;
+  at 50 defeats it continues to the boss. `tools/make_sky_loop_state.py ROM build/s8_start.pkl
+  build/sky_loop.pkl` makes a state with enemies skipped. `sky_loop.txt` with `--sky-motion` matches the
+  flight and camera for 40 frames at 49 and 50 defeats; the check skips enemies on both machines.
   The ordinary flight poses and their ST colours are the same as World 1's: they can use `pit_frames`.
   **Flight**: `$CE67` uses down and up for the y speed; with neither, it rises or falls by frame bit 4.
   Pit and his arrows ignore map collision (`$CE1F`, `$CEBA`, `$D6C0`). The shot timer counts down only

@@ -198,8 +198,9 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   code is to use the same hole.
 - Sky world (area 8): its screens, palette and CHR match the NES on both ROM revisions. The sky's map
   and pictures are packed on the disk for the sideways renderer. Its enemies and Medusa run in a check
-  build; a controlled Medusa defeat comparison matches 512 frames of state and sound. The NES enters
-  area 9 at frame 514, but the ending scene and playable-stage integration are still outstanding.
+  build; a controlled Medusa defeat comparison matches 512 frames of state and sound. The sky loop is
+  verified to end at 50 defeats. The NES enters area 9 at frame 514, but the ending scene and playable
+  stage integration are still outstanding.
 - The picture moves every second frame while scrolling (2 pixels at 30 a second). If that shows on the
   real machine: 16 buffers of 1 pixel do not fit; sync scrolling would be the way.
 

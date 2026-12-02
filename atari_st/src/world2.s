@@ -576,8 +576,10 @@ w2_camera:
 9:      bra     crystals
 
 .ifdef START_SKY
-| $B613 with no enemies: the camera returns to screen 0, but the NES still displays screen 12.
+| $B613: return to screen 0 until 50 enemies have been defeated; the NES still displays screen 12.
 sky_loop:
+        cmp.b   #0x32,V_SKYKILL(%a5)
+        bcc.s   9f                              | after 50 defeats, continue on to the boss
         add.w   #12,V_SKYSC(%a5)
         clr.w   V_CX(%a5)
         sub.w   #0x0C00,V_DX(%a5)
@@ -595,5 +597,6 @@ sky_loop:
 3:      move.w  24(%a0),(%a0)                  | screen 12's differences, then screen 1
         lea     64(%a0),%a0
         dbra    %d0,3b
+9:
         rts
 .endif

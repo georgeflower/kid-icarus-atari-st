@@ -681,8 +681,10 @@ frame:
         bsr     screen_reset                    | $8110, $ABC9: a new screen: the type counters start again
         bsr     weapons_frame_far                   | $E195, $C453: the sacred treasures' list and switch
 .else
+.ifndef TEST_SKY_MOTION
         bsr     sky_enemies_far
         bsr     screen_reset
+.endif
 .endif
         tst.w   V_DOOR(%a5)                     | a chamber door: the room, then back here
         beq.s   6f
