@@ -209,3 +209,18 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Integrate the sky world as a playable stage and port the area-9 ending scene.
 - Sound for the other worlds: their songs are in the engine already (`$0385` = `$02`, `$04`, `$08`,
   `$10`); the sky world's arrow sound and whatever else their code asks for.
+
+## 5. Other machines
+
+The 512 KB STFM stays the first target: every build must keep starting on it (EmuTOS 512k). Beside it,
+the port should work towards two more versions, chosen at start-up or built separately:
+
+- **ST with 1 MB**: room for more scroll buffers. Upright stages could move one line a frame as the NES's
+  camera does (eight buffers instead of four), World 2 and the sky world one pixel at a time (sixteen
+  buffers instead of eight), and the stages could put sprites back from a clean copy as the rooms do.
+  Packs and overlays could stay in memory instead of being read again from the disk.
+- **STE with the blitter**: the best machine for scrolling. The STE's fine scroll (`$FF8264`/`$FF8265`)
+  and line width (`$FF820F`) move the picture a pixel at a time without extra buffers, and the blitter
+  draws the sprites and the new rows and columns, which frees time for the crowded screens.
+- **STE DMA sound**: the NES's channels mixed as samples (the pulse duties, the triangle and the noise as
+  they sound on the NES) instead of the YM2149's squares and noise; the YM stays for the ST.
