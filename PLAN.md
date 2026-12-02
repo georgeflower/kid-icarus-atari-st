@@ -197,15 +197,14 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   are read from a file (`OVLF.DAT`) into a hole in the program when a fortress starts; the sky world's
   code is to use the same hole.
 - Sky world (area 8): its screens, palette and CHR match the NES on both ROM revisions. The sky's map
-  and pictures are packed on the disk for the sideways renderer. The flight-loop enemy handlers for
-  types `$48`, `$20`, `$30`, `$38`, `$40` and `$50` match 120-frame NES comparisons from the loop state.
-  Medusa and an end-to-end playable stage are still outstanding.
+  and pictures are packed on the disk for the sideways renderer. Its enemies and Medusa run in a check
+  build; a controlled Medusa defeat comparison matches 512 frames of state and sound. The NES enters
+  area 9 at frame 514, but the ending scene and playable-stage integration are still outstanding.
 - The picture moves every second frame while scrolling (2 pixels at 30 a second). If that shows on the
   real machine: 16 buffers of 1 pixel do not fit; sync scrolling would be the way.
 
 ## 4. Later
 
-- The sky world and the final shooter stage.
-- The endings.
+- Integrate the sky world as a playable stage and port the area-9 ending scene.
 - Sound for the other worlds: their songs are in the engine already (`$0385` = `$02`, `$04`, `$08`,
   `$10`); the sky world's arrow sound and whatever else their code asks for.

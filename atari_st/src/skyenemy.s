@@ -734,9 +734,14 @@ sky_boss_active:
         move.b  E_FL(%a2),V_SKYHP(%a5)
         clr.b   V_SKYHP+1(%a5)
         move.b  #16,V_SKYBOSS+4(%a5)
-        snd     4,0x04
         tst.b   %d1
-        beq.s   sky_boss_done
+        beq.w   sky_boss_done
+        move.b  #0xFF,E_TG(%a2)
+        move.b  #0xFF,V_SKYHP+1(%a5)
+        moveq   #1,%d0
+        bsr     points
+        lea     V_SCORE(%a5),%a0
+        bsr     add3
         move.b  #2,V_SKYSTATE(%a5)
         clr.w   V_FC(%a5)
         bra.s   sky_boss_done
@@ -752,10 +757,16 @@ sky_boss_states:
 2:      cmp.b   #3,V_SKYSTATE(%a5)
         bne.s   3f
         bsr     sky_medusa_flash
+        moveq   #0,%d0
+        move.b  FC(%a5),%d0
+        and.b   #3,%d0
+        tst.b   %d0
+        bne.s   4f
+        snd     4,0x01
+4:
         cmp.b   #1,V_SKYBOSS+4(%a5)
         bne.s   sky_boss_done
         move.b  #4,V_SKYSTATE(%a5)
-        move.b  #0xFF,V_SKYBOSS+4(%a5)
         snd     4,0x20
         bra.s   sky_boss_done
 3:      cmp.b   #4,V_SKYSTATE(%a5)
