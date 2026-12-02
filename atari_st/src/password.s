@@ -19,7 +19,12 @@ make_password:
 5:      move.b  (%a1)+,(%a0)+
         dbra    %d0,5b
         lea     pw_buf(%pc),%a0
-        move.w  V_STAGE(%a5),%d0                | the NES's area (2 World 1, 3 its fortress, 4 World 2)
+        tst.b   V_SKYMODE(%a5)
+        beq.s   5f
+        moveq   #8,%d0                          | the sky world is area 8, stage 0
+        moveq   #0,%d1
+        bra.s   61f
+5:      move.w  V_STAGE(%a5),%d0                | the NES's area (2 World 1, 3 its fortress, 4 World 2)
         moveq   #3,%d1                          | and stage (0-2; a fortress: 0) from the ST's stage
         and.w   %d0,%d1
         lsr.w   #2,%d0
@@ -824,6 +829,7 @@ e_check:
                                                 | (d2 = 0: a 1-1 record, a new game, $A1E7)
         clr.w   V_FNUM(%a5)
         clr.w   V_W3(%a5)
+        clr.b   V_SKYMODE(%a5)
         cmp.b   #6,%d1                          | World 3: stages 0-2 with V_W3
         bne.s   16f
         move.w  #1,V_W3(%a5)
@@ -833,10 +839,18 @@ e_check:
         bcc     e_wrong
         bra.s   13f
 16:     cmp.b   #7,%d1                          | World 3's fortress
-        bne.s   17f
+        bne.s   18f
         move.w  #2,V_FNUM(%a5)
         moveq   #3,%d1
         bra.s   15f
+18:     cmp.b   #8,%d1                          | the sky world
+        bne.s   17f
+        tst.w   %d0
+        bne     e_wrong
+        move.b  #1,V_SKYMODE(%a5)
+        moveq   #7,%d0
+        moveq   #0,%d2
+        bra.s   13f
 17:     cmp.b   #5,%d1                          | World 2's fortress
         bne.s   15f
         move.w  #1,V_FNUM(%a5)

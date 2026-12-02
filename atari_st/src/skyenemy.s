@@ -625,22 +625,59 @@ sky_g2_ai:
         move.b  E_FL(%a2),%d0
         and.b   #0xF8,%d0
         cmp.b   #0x50,%d0
-        beq.s   3f
+        beq.w   3f
         cmp.b   #0x30,%d0
         beq.s   2f
         cmp.b   #0x40,%d0
         beq.s   2f
         cmp.b   #0x20,%d0
-        beq.s   1f
+        beq.w   sky_rock_ai
         cmp.b   #0x38,%d0
-        beq.s   4f
+        beq.w   4f
         move.b  #0x60,E_TG(%a2)
         move.b  PX(%a5),%d0
         cmp.b   E_X(%a2),%d0
         bcc.s   9f
         move.b  #0x6F,E_TG(%a2)
 9:      rts
-1:      move.b  #0x60,E_TG(%a2)
+sky_rock_ai:
+        lea     V_G2(%a5),%a0
+        moveq   #3,%d1
+sky_rock_check_slot:
+        cmpa.l  %a2,%a0
+        beq.s   sky_rock_next_slot
+        cmp.b   #0x21,E_FL(%a0)
+        bne.s   sky_rock_next_slot
+        move.b  E_Y(%a2),%d0
+        addq.b  #7,%d0
+        move.b  E_Y(%a0),%d2
+        sub.b   %d0,%d2
+        bcc.s   1f
+        not.b   %d2
+1:      cmp.b   #0x0C,%d2
+        bcc.s   sky_rock_next_slot
+        move.b  E_X(%a0),%d0
+        sub.b   E_X(%a2),%d0
+        bcc.s   2f
+        not.b   %d0
+2:      cmp.b   #8,%d0
+        bcc.s   sky_rock_next_slot
+        bra.s   sky_rock_stop
+sky_rock_next_slot:
+        lea     16(%a0),%a0
+        dbra    %d1,sky_rock_check_slot
+        move.b  ES3(%a5),%d0
+        cmp.b   #0x40,%d0
+        bcc.s   sky_rock_stop
+        move.b  ES4(%a5),%d0
+        cmp.b   #0x40,%d0
+        bcc.s   sky_rock_stop
+        move.b  #0x60,E_TG(%a2)
+        rts
+sky_rock_stop:
+        clr.b   E_TG(%a2)
+        clr.b   E_VX(%a2)
+        clr.b   E_VY(%a2)
         rts
 2:      move.b  E_TG(%a2),%d0
         and.b   #0x0F,%d0

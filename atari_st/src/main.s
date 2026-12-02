@@ -309,6 +309,7 @@ V_SKYSTATE      = V_WHUD+147            | .b  sky boss state ($81)
 V_SKYHP         = V_WHUD+148            | 2 bytes: boss slot flags/target ($07C5-$07C6)
 V_SKYEND        = V_WHUD+150            | .b  sky-world completion flag ($AB)
 V_SKYSC         = V_WHUD+152            | .w  sky's cumulative screen index across its loop
+V_SKYMODE       = V_WHUD+154            | .b  sky-world runtime mode
 V_SKYTOP        = V_WHUD+162            | .b  sky steering bounds (shares V_CLINE with the text scratch)
 V_SKYBOT        = V_WHUD+163            | .b
 V_CLINE         = V_WHUD+162            | 8-byte scratch line shared by corridor and password text
@@ -483,6 +484,9 @@ start:
         move.w  #TEST_FNUM,V_FNUM(%a5)          | (make START_FNUM=1: World 2's fortress)
 .endif
 .endif
+.ifdef START_SKY
+        move.b  #1,V_SKYMODE(%a5)               | check build: start in the sky world
+.endif
 .ifdef TEST_W3
         move.w  #1,V_W3(%a5)                    | (make START_W3=1: World 3's stages)
 .endif
@@ -570,7 +574,7 @@ chamtest_name:
         move.b  #0x09,V_SKILL(%a5)
         move.b  #0x03,V_SKILL+1(%a5)
         move.l  V_TESTP(%a5),-(%sp)             | check build: the corridor at once, Pit's path to C:\CORR.BIN
-        bsr     corridor
+        bsr     corridor_far
         lea     corrtest_name(%pc),%a1
         bra.s   write_log
 corrtest_name:
@@ -659,12 +663,14 @@ frame:
 .endif
         bsr     random                          | $EB59
         bsr     pit_update
-.ifndef START_SKY
+        tst.b   V_SKYMODE(%a5)
+        bne.s   1f
         bsr     doors
-.endif
+1:
         bsr     camera
         bsr     arrows
-.ifndef START_SKY
+        tst.b   V_SKYMODE(%a5)
+        bne.w   61f
         tst.w   V_W2(%a5)                       | (the sideways stages' enemies: not yet)
         beq.s   59f
         bsr     w2_enemies                      | ($9B17 on: w2enemy.s)
@@ -680,12 +686,13 @@ frame:
         bsr     item_frame                      | $8434, $AA07: the stage's item
         bsr     screen_reset                    | $8110, $ABC9: a new screen: the type counters start again
         bsr     weapons_frame_far                   | $E195, $C453: the sacred treasures' list and switch
-.else
+        bra.w   62f
+61:
 .ifndef TEST_SKY_MOTION
         bsr     sky_enemies_far
         bsr     screen_reset
 .endif
-.endif
+62:
         tst.w   V_DOOR(%a5)                     | a chamber door: the room, then back here
         beq.s   6f
 .ifndef TEST
@@ -703,7 +710,7 @@ frame:
 stage_done:
         bsr     w2_off                          | (the corridor is drawn as the upright stages are)
 .ifndef TEST
-        bsr     corridor
+        bsr     corridor_far
 .endif
         bsr     rec_take                        | $EAC1: the record of the stage's end
         move.w  V_STAGE(%a5),%d0                | 1-3 leads into the fortress, 1-4; that into 2-1 (stages
@@ -716,11 +723,17 @@ stage_done:
         bne.s   33f
         move.w  V_FNUM(%a5),%d1
         beq.s   32f
+        cmp.w   #2,%d1
+        beq.s   34f
         clr.w   V_FNUM(%a5)
         moveq   #0,%d0
         subq.w  #1,%d1
         bne.s   3f
         move.w  #1,V_W3(%a5)
+        bra.s   3f
+34:     clr.w   V_FNUM(%a5)
+        move.b  #1,V_SKYMODE(%a5)
+        moveq   #7,%d0                          | 4-1: the sky world
         bra.s   3f
 33:     cmp.w   #2,%d0                          | (3-3 into World 3's fortress: stage 3, V_FNUM 2;
         bne.s   32f                             | after it 1-1 until the sky world is there)
@@ -1028,11 +1041,14 @@ read_pad:
 9:      btst    #7,%d2
         beq.s   10f
         bset    #6,%d0                          | fire: B
-10:     btst    #0,%d2
-.ifdef START_SKY
+10:     tst.b   V_SKYMODE(%a5)
+        beq.s   11f
+        btst    #0,%d2
         beq.s   14f
         bset    #3,%d0                          | flight: up steers, even while firing
-.else
+        bra.s   14f
+11:
+        btst    #0,%d2
         bne.s   11f
         clr.w   V_AIM(%a5)                      | up let go
         clr.w   V_UPPREV(%a5)
@@ -1049,7 +1065,6 @@ read_pad:
         bset    #3,%d0                          | aiming up
         bra.s   14f
 13:     bset    #7,%d0                          | jump
-.endif
 14:     move.w  V_HELD(%a5),%d1
         move.w  %d0,V_HELD(%a5)
         not.w   %d1
@@ -1134,6 +1149,7 @@ start_menu:
 game_new:
         clr.w   V_STAGE(%a5)
         clr.w   V_W3(%a5)
+        clr.b   V_SKYMODE(%a5)
         bsr     rec_new
 game_clear:
         clr.b   V_WON(%a5)
@@ -1151,12 +1167,14 @@ game_clear:
 pics_load:
         moveq   #0,%d0
         move.w  V_STAGE(%a5),%d1
-.ifdef START_SKY
+        tst.b   V_SKYMODE(%a5)
+        beq.s   8f
         moveq   #21,%d0
         cmp.w   V_PICN(%a5),%d0
         beq.s   9f
         move.w  %d0,V_PICN(%a5)
-.else
+        bra.s   7f
+8:
         cmp.w   #3,%d1
         bcs.s   3f
         bhi.s   2f
@@ -1175,7 +1193,7 @@ pics_load:
         bne.s   4f
         moveq   #15,%d0
 4:
-.endif
+7:
         bsr     pack_get_far
         far     wpics,%a1
         bsr     lz_unpack
@@ -1864,16 +1882,17 @@ draw_sprites:
         cmp.w   #0x16,V_FLAY(%a5)
         beq     draw_shop_far                   | its shop: the keeper and the items (slots 4-7)
         bra     draw_fort_far                       | its enemies: slots 26-33
-.ifdef START_SKY
+        tst.b   V_SKYMODE(%a5)
+        beq.s   4f
         bsr     draw_sky_far
-.else
+        bra     draw_sprites_return
+4:
         bsr     draw_flock                      | slots 18-25
         bsr     draw_walkers                    | slots 4-11
         bsr     draw_jumper                     | slots 12-14, 34-36
         bsr     draw_shot                       | slot 37
         bsr     draw_group2                     | slots 26-33
         bra     draw_item                       | slot 40
-.endif
 
 | The fire arrows' flames (slots 15, 16): pose by the turn ($D893); with the fire arrows working and the first
 | flame not flying, a flame beside Pit (slot 17, $D797: by the frame, above him while up is held, else at
@@ -1937,7 +1956,9 @@ draw_flames:
         movem.l %d7,-(%sp)
         bsr     draw_sprite
         movem.l (%sp)+,%d7
-9:      rts
+9:
+draw_sprites_return:
+        rts
 | the crystals (slots 38, 39; $D93D: tile $99)
 draw_crystals:
         moveq   #0,%d7
@@ -2383,10 +2404,11 @@ snd_stop:
 | fortress ($3A $10 and up): the boss's room has its tune, the room it starts in the fortress's, and the
 | other rooms leave what plays.
 stage_music:
-.ifdef START_SKY
+        tst.b   V_SKYMODE(%a5)
+        beq.w   5f
         snd     5,0x08
         rts
-.endif
+5:
         cmp.w   #3,V_STAGE(%a5)
         beq.s   3f
         move.w  V_DOOR(%a5),%d0
@@ -2419,7 +2441,7 @@ stage_music:
 | a stage or the fortress begins ($C093, then $808B or $9152)
 stage_sound:
 .ifndef TEST
-        bsr.s   snd_stop
+        bsr.w   snd_stop
         bra.s   stage_music
 .else
         rts
@@ -2438,6 +2460,8 @@ nes_row_far:                                    | (and the other way, for the la
         bra     nes_row
 stage_done_far:
         bra     stage_done
+corridor_far:
+        bra     corridor
 stage_no_far:
         bra     stage_no
 frame_end_far:

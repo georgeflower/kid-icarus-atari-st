@@ -38,17 +38,19 @@ w2_start:
         subq.w  #4,%d0
         lsl.w   #4,%d0
         lea     0(%a3,%d0.w),%a4                | its entry: palette, doors; columns, blocks
-.ifdef START_SKY
+        tst.b   V_SKYMODE(%a5)
+        beq.s   0f
         far     stage_table,%a4
         add.l   #sky_table-stage_table,%a4
-.endif
+0:
         move.l  4(%a4),%d0
         add.l   %a3,%d0
         move.l  %d0,V_WDOORS(%a5)
         move.l  12(%a4),%d0
         add.l   %a3,%d0
         move.l  %d0,V_WTYPES(%a5)
-.ifdef START_SKY
+        tst.b   V_SKYMODE(%a5)
+        beq.s   1f
         move.l  16(%a4),%d0
         add.l   %a3,%d0
         move.l  %d0,V_STYPE2(%a5)
@@ -63,15 +65,17 @@ w2_start:
         clr.l   V_SKYBOSS(%a5)
         clr.l   V_SKYBOSS+4(%a5)
         clr.b   V_SKYREADY(%a5)
-.else
+        bra.s   2f
+1:
         far     stage_table,%a0                 | World 2's enemies: hearts' worth and damage by type
         add.l   #w2_etab-stage_table,%a0
         move.l  %a0,V_ETAB(%a5)
-.endif
+2:
         move.w  V_STAGE(%a5),%d0
-.ifdef START_SKY
+        tst.b   V_SKYMODE(%a5)
+        beq.s   3f
         moveq   #20,%d0
-.endif
+3:
         bsr     pack_get
         far     stage_table,%a1
         add.l   #stage_buf-stage_table,%a1
@@ -93,14 +97,15 @@ w2_start:
         add.l   %a3,%d0
         move.l  %d0,V_SPAL(%a5)
         bsr     lz_unpack
-.ifdef START_SKY
+        tst.b   V_SKYMODE(%a5)
+        beq.s   4f
         move.l  V_WMAP(%a5),%a0
         lea     (16*16)(%a0),%a1               | screen 1 follows screen 12 while looping
         lea     (13*16*16)(%a0),%a2
         moveq   #63,%d0
 1:      move.l  (%a1)+,(%a2)+
         dbra    %d0,1b
-.endif
+4:
         bsr     wait_vbl
         move.l  V_SPAL(%a5),%a0
         lea     0xffff8240.w,%a1
@@ -127,13 +132,16 @@ w2_start:
         move.w  #0x70,V_PX(%a5)
 .endif
         bsr     stage_objects
-.ifdef START_SKY
+        tst.b   V_SKYMODE(%a5)
+        beq.s   5f
         move.w  #0x24,V_PX(%a5)
         move.w  #0xB0,V_PY(%a5)
         move.w  #0xFF,V_FLY(%a5)
+.ifdef START_SKY
         move.w  #0x27,V_HEALTH(%a5)
-        move.b  #0x0A,V_WON(%a5)
 .endif
+        move.b  #0x0A,V_WON(%a5)
+5:
         bsr.s   w2_diff
         bra     w2_view
 | V_WDIFF from the map (the stage's start; a door shut)
@@ -349,11 +357,11 @@ w2_row: move.w  %d7,%d5
         lsl.w   #6,%d1
         add.w   %d1,%a3
         move.w  %d4,%d1
-.ifdef START_SKY
+        tst.b   V_SKYMODE(%a5)
+        beq.s   0f
         bpl.s   0f
         move.w  #0xBF,%d1                       | the last column before the camera wrapped
 0:
-.endif
         lsr.w   #3,%d1
         add.w   %d1,%a3
         move.b  (%a3)+,%d0
@@ -433,12 +441,15 @@ w2_work:
         lea     V_WCOL(%a5),%a0
         move.w  %d7,%d1
         add.w   %d1,%d1
+        tst.b   V_SKYMODE(%a5)
+        beq.s   4f
         cmp.w   0(%a0,%d1.w),%d0
-.ifdef START_SKY
         ble.s   3f
-.else
+        bra.s   5f
+4:
+        cmp.w   0(%a0,%d1.w),%d0
         bls.s   3f
-.endif
+5:
         bsr     w2_row
         tst.w   %d6
         bgt.s   2b
@@ -455,12 +466,15 @@ w2_ready:
         lea     V_WCOL(%a5),%a0
         move.w  %d7,%d1
         add.w   %d1,%d1
+        tst.b   V_SKYMODE(%a5)
+        beq.s   4f
         cmp.w   0(%a0,%d1.w),%d0
-.ifdef START_SKY
         ble.s   9f
-.else
+        bra.s   5f
+4:
+        cmp.w   0(%a0,%d1.w),%d0
         bls.s   9f
-.endif
+5:
         bsr     w2_row
         bra.s   1b
 9:      rts
@@ -542,7 +556,8 @@ w2_sample:
 | $AB3E: while Pit is at x 128 or more the camera goes right a pixel and he goes back one, until the
 | stage's last screen. It never goes left.
 w2_camera:
-.ifdef START_SKY
+        tst.b   V_SKYMODE(%a5)
+        beq.s   w2_camera_normal
         tst.b   V_SKYSTATE(%a5)
         bne.s   1f
         btst    #0,V_FC+1(%a5)
@@ -563,7 +578,8 @@ w2_camera:
 3:      cmp.b   #0x30,V_PY+1(%a5)
         bcc.s   9f
         move.b  #0x30,V_PY+1(%a5)
-.else
+        bra.s   9f
+w2_camera_normal:
         move.w  V_CX(%a5),%d0
         cmp.w   V_CXMAX(%a5),%d0
         bcc.s   9f
@@ -572,10 +588,8 @@ w2_camera:
         subq.b  #1,V_PX+1(%a5)
         addq.w  #1,V_CX(%a5)
         move.w  #1,V_SCROLLED(%a5)
-.endif
 9:      bra     crystals
 
-.ifdef START_SKY
 | $B613: return to screen 0 until 50 enemies have been defeated; the NES still displays screen 12.
 sky_loop:
         cmp.b   #0x32,V_SKYKILL(%a5)
@@ -599,4 +613,3 @@ sky_loop:
         dbra    %d0,3b
 9:
         rts
-.endif

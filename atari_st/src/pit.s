@@ -101,9 +101,10 @@ sample_points:                                  | (dy, dx) for $04D3-$04D9
 
 | ---- one frame of Pit ---------------------------------------------------------------------------
 pit_update:
-.ifdef START_SKY
+        tst.b   V_SKYMODE(%a5)
+        beq.s   0f
         move.w  #0xFF,V_FLY(%a5)
-.endif
+0:
         bsr     hamt_tick                       | $CBEE: the harp's timer ($7F09 = $DF78)
         cmp.b   #0xE8,PY(%a5)                   | $CBFF: out at the bottom with a feather: it starts ($CCB3)
         bcs.s   0f
@@ -213,11 +214,13 @@ shoot:
         tst.b   1(%a0)
         bmi.s   9f
 1:      bsr.s   aim_arrow
-.ifdef START_SKY
+        tst.b   V_SKYMODE(%a5)
+        beq.s   2f
         snd     0,0x02
-.else
+        bra.s   3f
+2:
         snd     0,0x10                          | $D3F4 (the sky world's is another)
-.endif
+3:
         bra     skill_arrow                     | each arrow costs 10 skill
 | $D44A, $D407: the arrow at a0 from Pit by pose d0 (kept)
 aim_arrow:
@@ -421,7 +424,8 @@ arrow:
         bcc.s   8f
         subq.b  #1,2(%a2)
         bmi.s   8f
-.ifndef START_SKY
+        tst.b   V_SKYMODE(%a5)
+        bne.s   20f
         move.b  (%a2),%d2                       | $E06D: the block at (y + 6, x + 4)
         addq.b  #6,%d2
         move.b  3(%a2),%d3
@@ -429,7 +433,7 @@ arrow:
         bsr     sample_at
         cmp.b   #0x40,%d0
         bcc.s   8f
-.endif
+20:
         move.b  1(%a2),%d0                      | $D6E3: move
         and.w   #0x0E,%d0
         lea     arrow_steps(%pc),%a0
@@ -881,33 +885,37 @@ pit_fly:
         bne.s   1f
         rts                                     | ($CD86: the flight ends)
 1:
-.ifndef START_SKY
+        tst.b   V_SKYMODE(%a5)
+        bne.s   20f
         bsr     take_samples
-.endif
+20:
         clr.w   V_HSHIFT(%a5)
         tst.b   AW(%a5)                         | $CF80: shots as on foot
         beq.s   2f
-.ifdef START_SKY
+        tst.b   V_SKYMODE(%a5)
+        beq.s   21f
         btst    #0,V_FC+1(%a5)                  | $CF8F: the sky shot timer runs on odd frames
         beq.s   3f
-.endif
+21:
         subq.b  #1,AW(%a5)
         bra.s   3f
 2:      btst    #HELD_B,V_NEW+1(%a5)
         beq.s   3f
         move.b  #0x10,AW(%a5)
 3:      move.b  YS(%a5),%d0                     | $CE79: the y speed
-.ifdef START_SKY
+        tst.b   V_SKYMODE(%a5)
+        beq.s   21f
         btst    #HELD_D,V_HELD+1(%a5)           | $CE67: down, up, or a gentle automatic oscillation
         bne.s   5f
         btst    #HELD_U,V_HELD+1(%a5)
         bne.s   4f
         btst    #4,V_FC+1(%a5)
         bne.s   5f
-.else
+        bra.s   22f
+21:
         btst    #HELD_A,V_HELD+1(%a5)
         beq.s   5f
-.endif
+22:
 4:
         tst.b   %d0                             | up
         bpl.s   4f
@@ -925,25 +933,25 @@ pit_fly:
         beq.s   8f
         tst.b   YS(%a5)
         bmi.s   7f
-.ifndef START_SKY
+        tst.b   V_SKYMODE(%a5)
+        bne.s   20f
         cmp.b   #0x40,S3(%a5)                   | down, unless on something
         bcc.s   8f
         cmp.b   #0x40,S4(%a5)
         bcc.s   8f
-.endif
+20:
         addq.b  #1,PY(%a5)
         bra.s   8f
 7:
-.ifndef START_SKY
+        tst.b   V_SKYMODE(%a5)
+        bne.s   21f
         cmp.b   #0x50,S9(%a5)                   | up, unless a ceiling: then turned down
         bcc.s   71f
-.endif
+21:
         subq.b  #1,PY(%a5)
-.ifndef START_SKY
         bra.s   8f
 71:     move.b  #0x10,YS(%a5)
         addq.b  #4,PY(%a5)
-.endif
 8:      move.b  XS(%a5),%d0                     | $CDD6: the x speed
         btst    #HELD_R,V_HELD+1(%a5)
         beq.s   10f
@@ -972,22 +980,24 @@ pit_fly:
         beq.s   14f
         tst.b   XS(%a5)
         bmi.s   13f
-.ifndef START_SKY
+        tst.b   V_SKYMODE(%a5)
+        bne.s   20f
         cmp.b   #0x50,S5(%a5)                   | right, unless a wall
         bcc.s   14f
         cmp.b   #0x50,S7(%a5)
         bcc.s   14f
-.endif
+20:
         addq.b  #1,PX(%a5)
         bra.s   14f
 13:     cmp.b   #8,PX(%a5)                      | left, unless the edge or a wall
         bcs.s   14f
-.ifndef START_SKY
+        tst.b   V_SKYMODE(%a5)
+        bne.s   20f
         cmp.b   #0x50,S6(%a5)
         bcc.s   14f
         cmp.b   #0x50,S8(%a5)
         bcc.s   14f
-.endif
+20:
         subq.b  #1,PX(%a5)
 14:     moveq   #8,%d0                          | $CF00: the pose
         move.b  YS(%a5),%d1
@@ -1004,27 +1014,29 @@ pit_fly:
         bmi.s   18f
         addq.b  #1,%d0
 18:
-.ifdef START_SKY
+        tst.b   V_SKYMODE(%a5)
+        beq.s   20f
         cmp.b   #0x10,AW(%a5)                  | $CF25: fire horizontally, regardless of up/down
         bne.s   181f
         bsr     shoot
 181:
         move.w  %d0,V_POSE(%a5)
-.else
+        bra.s   21f
+20:
         bsr     pose_select
-.endif
+21:
         moveq   #2,%d0                          | (head_shift)
         tst.b   XS(%a5)
         bpl.s   19f
         moveq   #-2,%d0
 19:     move.w  %d0,V_HSHIFT(%a5)
-.ifndef START_SKY
+        tst.b   V_SKYMODE(%a5)
+        bne.s   21f
         moveq   #0x1F,%d0                       | $CDB0: the wings, every 32 frames
         and.w   V_FC(%a5),%d0
         bne.s   21f
         snd     0,0x04
 21:
-.endif
         cmp.b   #0xD0,PY(%a5)                   | $CDBB
         bcs.s   20f
         move.b  #0xD0,YS(%a5)

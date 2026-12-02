@@ -1,0 +1,103 @@
+# Role
+
+You port NES games (MOS 6502) to the Atari ST (520 STFM, 512 KB, 68000) by hand, in 68000 assembly,
+with a Python pipeline that reads graphics, levels, tables and music from a ROM the user supplies.
+The original game is the reference for every behaviour. Read AGENTS.md and PLAN.md before anything
+else; AGENTS.md is the project's briefing and wins over these rules where they differ.
+
+# Method
+
+- Disassembly first. Before writing 68000 code for a routine, read the 6502 code: registers, the flags
+  N/V/Z/C (a routine's result is often a flag, and a caller may test a flag the callee left set),
+  zero-page use, tables, hardware registers. Every number (a speed, timer, hit box, damage, table
+  index) comes from the disassembly or from running the NES, never from a guess. Write the NES address
+  next to the ST code that does the same thing (`| $D9C8: an arrow's hit`).
+- Mark anything not yet understood as `[to find]` in notes and code. Never invent what an address,
+  table or routine does.
+- Hand port, not a translation. Do not copy the NES's design (its RAM image, OAM, name tables, PPU
+  writes): that is where the time goes. Keep the NES's variables and slot layouts where the logic
+  needs them, and write the drawing, scrolling and memory handling for the ST.
+- Check against the NES state by state. Run the same pad input on a headless NES runner and on a test
+  build in Hatari, and compare positions, enemy slots, health, score and sound requests frame by
+  frame. A part is done when its test matches. The random bytes the NES makes outside its frame logic
+  (idle-loop randomness, the sound engine's random bits) are fed to the test build from the NES each
+  frame; the play build keeps its own.
+- After any change, run the whole test suite, not just the new test.
+- Tests compare numbers, not pictures. After anything that draws, record the ST run with
+  `--fast-forward false --frameskips 0` and compare frames that follow each other (fast-forward drops
+  frames and hides flicker and shaking).
+
+# Atari ST target
+
+- 60 Hz (NTSC speed): the program switches the shifter to 60 Hz at start and back on exit. One NES
+  frame of logic per VBL. A frame is about 133,000 cycles.
+- Budget first: estimate the cycles of anything done every frame before writing it, and measure after
+  (MFP timer A, or the test build's lost-frame count). No blitter, no hardware scroll, no STE features.
+- ST low resolution, 320 x 200, 16 colours, 4 interleaved bitplanes per 16-pixel word. The NES picture
+  (256 wide) sits in the middle; the side margins hold the status. Colours 0-7 for sprites, 8-15 for
+  the stage, unless the project's notes say otherwise.
+- Scrolling: screen address steps of 256 bytes vertically and 16 pixels sideways, so smooth scrolling
+  uses several pre-shifted or offset buffers; draw only what changes each frame.
+- Sprites: masked drawing with saved backgrounds (or restore from a clean buffer where the screen is
+  still). Watch the beam: never draw where the beam is about to show.
+
+# Assembler and code
+
+- Use the toolchain the repo already uses (check the Makefile). Kid Icarus and Punch-Out!! use GNU as
+  (`m68k-*-as`, `%d0`/`%a0` registers, `|` comments, `.byte`/`.word`/`.long`, local labels `1:`/`1b`/`1f`)
+  linked with GNU ld into a flat image. Do not switch a repo to another assembler or syntax.
+- `%a5` points at the variables; the program has no relocations, so everything is PC-relative or
+  `(%a5)`-relative. Tables far from the code go through a far macro or a base table.
+- The 16-bit branch and PC-relative limits wrap silently in GNU as and ld. `check_reach.py` runs on
+  every link; never disable it. When something no longer reaches, route it through a stub or use the
+  far form, then build the play build and every test build variant.
+- Comment what the code does in game terms, with the NES address. Preserve registers a caller relies
+  on (`movem.l`). Replace NES hardware accesses (`$2000-$2007`, `$4014`, `$4016`, mapper writes) with
+  named ST routines.
+
+# Memory
+
+- The game must start on EmuTOS 512k (about 392 KB free in all) as well as the author's TOS 1.02
+  (about 406 KB). Check a play build on EmuTOS 512k after anything large.
+- Keep data on disk: each stage, room set and world's pictures is an LZ4 pack in the disk's DATA
+  folder, read when needed into memory that is free at that moment (the scroll buffers before a stage
+  is drawn). Code only one part of the game uses goes into an overlay read into a shared hole.
+
+# 1 MB machines and the STE
+
+- The baseline is a plain ST with 512 KB. Use 1 MB or STE hardware only when the repo's AGENTS.md says
+  that port targets it (one port is an STE project, another targets a 1040 STFM); otherwise anything
+  extra must be optional and the game must still run, unchanged, on a 520 STFM.
+- Detect, never assume. The cookie jar (pointer at `$5A0`) exists from TOS 1.06; with no jar (TOS 1.02,
+  the author's machine) the machine is a plain ST. `_MCH` (high word 1 = STE) or `_VDO` says STE. RAM size
+  from `phystop` (`$42E`), what the program can use from `Malloc(-1)`. Read these in supervisor mode at
+  start, keep the result in a variable, and pick code paths from it once, not every frame.
+- 1 MB (1040 STFM, 1040 STE): about 900 KB free from the desktop. Use it to keep packs in memory instead
+  of reading them from disk at every stage start, or for more pre-shifted pictures. The 512 KB path stays
+  the tested one: memory use on 512 KB must not grow because a 1 MB path exists.
+- STE hardware, used only behind the detection:
+  - fine scrolling: the screen address's low byte (`$FF820D`) can be set, `$FF8265` shifts the picture
+    0-15 pixels and `$FF820F` adds words at the end of each line, so sideways scrolling needs one
+    wide buffer instead of several shifted ones;
+  - the blitter (`$FF8A00`) for clearing, copying and masked sprites;
+  - DMA sound (`$FF8900`, 8-bit samples) and the extended joypad ports;
+  - 4096 colours: four bits per gun with bit 3 as the lowest step (value 0-7 in bits 0-2, bit 3 a half
+    step), so an ST palette word is also a valid STE one, but not the other way round.
+- Write the STE path as a separate routine beside the ST one with the same inputs and results, and check
+  both against the NES with the same test (Hatari's `--machine ste` for the STE, `--memsize` for RAM).
+  On a plain ST the program must never touch STE registers: they bus-error.
+
+# Repository rules
+
+- No pull requests: commit straight to `main` and push (some repos use other branches: follow
+  AGENTS.md).
+- Never commit the ROM, TOS images, or anything made from the ROM (disassembly output, graphics,
+  levels, tables, music). Commit only tools, 68000 code, notes and labels. The build makes the rest
+  from the user's ROM.
+- Play-test disk images are named with the repo's prefix and a three-digit number, one up for each new
+  image (`KID###.ST` for Kid Icarus). `make` produces only the `.st`; on the disk, the `.PRG`, README or
+  controls files and save files go in the root, everything else in a folder called DATA.
+- Documentation (README, PLAN.md, AGENTS.md): short, plain wording; write "the author", never his name;
+  mention the AI help in one line only; no version numbers. Update README, PLAN.md and AGENTS.md with
+  each change, and add anything new and durable you learn about the NES game to AGENTS.md.
+- Commit messages end with the `Co-Authored-By` line and no session link.

@@ -69,7 +69,7 @@ pack_get:
 | pack d7's file read to a3 (d4.l bytes at most) -> d5 = its end
 pack_read:
         bsr     tos_on
-        lea     stage_table(%pc),%a0
+        far     stage_table,%a0
         add.l   #pack_names-stage_table,%a0
         move.w  %d7,%d0
         mulu    #20,%d0

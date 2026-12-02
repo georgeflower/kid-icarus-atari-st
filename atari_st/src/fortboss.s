@@ -762,19 +762,19 @@ draw_boss3:
         bne.s   1f
         add.l   V_FTR(%a5),%a0                  | the treasure (16 lines from y - 8, x - 4)
         subq.w  #8,%d3
-        bsr     nes_row_far
+        jsr     nes_row_far
         move.w  %d2,%d0
         subq.w  #4,%d0
         moveq   #16,%d6
         moveq   #26,%d1
-        bsr     draw_sprite_far
+        jsr     draw_sprite_far
         bra.s   3f
 1:      move.w  %d4,%d0
         mulu    #640,%d0
         add.l   #FORT3_BOSS,%d0
         add.l   %d0,%a0
         subq.w  #7,%d3
-        bsr     nes_row_far
+        jsr     nes_row_far
         subq.w  #8,%d2
         moveq   #26,%d5
 2:      cmp.w   #256,%d2                        | (a picture off the side: not drawn)
@@ -783,7 +783,7 @@ draw_boss3:
         moveq   #32,%d6
         move.w  %d5,%d1
         movem.l %d2-%d3/%d5/%a0,-(%sp)
-        bsr     draw_sprite_far
+        jsr     draw_sprite_far
         movem.l (%sp)+,%d2-%d3/%d5/%a0
 21:     lea     320(%a0),%a0
         add.w   #16,%d2
@@ -803,7 +803,7 @@ draw_boss3:
         moveq   #0,%d3
         move.b  E_Y(%a2),%d3
         addq.w  #1,%d3
-        bsr     nes_row_far
+        jsr     nes_row_far
         move.l  V_FPIC(%a5),%a0
         add.l   #FORT3_BOSS+1280,%a0
         moveq   #0,%d0
@@ -811,7 +811,7 @@ draw_boss3:
         moveq   #16,%d6
         move.w  %d7,%d1
         movem.l %d7/%a2,-(%sp)
-        bsr     draw_sprite_far
+        jsr     draw_sprite_far
         movem.l (%sp)+,%d7/%a2
 41:     lea     V_LAIR(%a5),%a2
         addq.w  #1,%d7
