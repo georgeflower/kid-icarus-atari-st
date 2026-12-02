@@ -32,7 +32,7 @@ DISK := $(BUILD_DIR)/ICARUS.ST
 # README or CONTROLS files and save files (.SAV) go in the disk's root, everything else into DATA (tools/make_disk.py).
 # `make EMBED=1` keeps the data inside the program instead (it then needs about 25 KB more memory).
 DATA_DIR := $(BUILD_DIR)/data
-PACK_FILES := STAGE11.DAT STAGE12.DAT STAGE13.DAT FORT1.DAT STAGE21.DAT STAGE22.DAT STAGE23.DAT TITLE.DAT ROOMS2.DAT FORT2.DAT PICS1.DAT PICS2.DAT STAGE31.DAT STAGE32.DAT STAGE33.DAT PICS3.DAT ROOMS3.DAT FORT3.DAT ENTRY.DAT
+PACK_FILES := STAGE11.DAT STAGE12.DAT STAGE13.DAT FORT1.DAT STAGE21.DAT STAGE22.DAT STAGE23.DAT TITLE.DAT ROOMS2.DAT FORT2.DAT PICS1.DAT PICS2.DAT STAGE31.DAT STAGE32.DAT STAGE33.DAT PICS3.DAT ROOMS3.DAT FORT3.DAT ENTRY.DAT SKY.DAT
 DISK_FILES ?= $(if $(EMBED),,$(addprefix $(DATA_DIR)/,$(PACK_FILES)) $(DATA_DIR)/OVLF.DAT)
 PLAYFLAGS := $(if $(EMBED),,--defsym DISKDATA=1)
 
@@ -43,7 +43,7 @@ disk: $(DISK)
 ROM ?= ../ext/KidIcarus.nes
 GENERATED := $(BUILD_DIR)/generated/w1.s
 
-$(GENERATED): ../tools/make_w1.py ../tools/world1.py ../tools/fortress.py tools/lzpack.py ../tools/nesrun.py $(ROM)
+$(GENERATED): ../tools/make_w1.py ../tools/world1.py ../tools/world2.py ../tools/world3.py ../tools/sky.py ../tools/fortress.py tools/lzpack.py ../tools/nesrun.py $(ROM)
 	@mkdir -p $(BUILD_DIR)/generated
 	$(PYTHON) ../tools/make_w1.py $(ROM) $(BUILD_DIR)/generated
 

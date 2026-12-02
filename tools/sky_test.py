@@ -5,9 +5,51 @@
 """
 import argparse
 
+import make_w1
 import nesrun
 import romrev
 import sky
+import world2
+
+
+def check_pack(world, stage):
+    base = make_w1.Palette()
+    base.nes = list(make_w1.FIXED_COLOURS)
+    base.mapped = {}
+    base.cap = 8
+    cols, count, pal, _, size, packed = make_w1.sideways_pack(world, stage, base)
+    raw = make_w1.lzpack.unpack(packed)
+    rows, attrs = world.stage_map(stage)
+    if cols != len(rows[0]) or len(raw) != size or size != 64 + (cols + 2) * 16 + count * 128:
+        raise AssertionError("incorrect sideways pack size")
+    gfx = 64 + (cols + 2) * 16
+    checked = {}
+    for x in range(cols + 2):
+        source_x = min(x, cols - 1)
+        if raw[64 + x * 16 + 15] != 0:
+            raise AssertionError("nonzero column padding at %d" % x)
+        for y in range(15):
+            block = raw[64 + x * 16 + y]
+            key = (rows[y][source_x], attrs[y][source_x])
+            if block >= count or raw[block] != key[0]:
+                raise AssertionError("incorrect metatile at (%d, %d)" % (x, y))
+            if block in checked:
+                if checked[block] != key:
+                    raise AssertionError("different blocks share picture %d" % block)
+                continue
+            checked[block] = key
+            tiles = world.metatile(key[0])
+            nes_pal = world.palette(stage)
+            for py in range(16):
+                offset = gfx + block * 128 + py * 8
+                planes = [int.from_bytes(raw[offset + p * 2:offset + p * 2 + 2], "big") for p in range(4)]
+                for px in range(16):
+                    tile = tiles[(py // 8) * 2 + px // 8]
+                    pixel = world.tile_pixels(tile)[py % 8][px % 8]
+                    colour = pal.index(nes_pal[key[1] * 4 + pixel] if pixel else nes_pal[0])
+                    actual = sum(((plane >> (15 - px)) & 1) << p for p, plane in enumerate(planes))
+                    if actual != colour:
+                        raise AssertionError("incorrect pixel in block %d at (%d, %d)" % (block, px, py))
 
 
 def run_to(nes, address, stop, limit):
@@ -50,7 +92,11 @@ def check(rom):
             raise AssertionError("screen %d metatiles differ from the NES" % screen)
         if attr != nes.ram[attr_addr:attr_addr + 0x40]:
             raise AssertionError("screen %d attributes differ from the NES" % screen)
-    print("%s: CHR, palette and %d screens match the NES" % (rom, len(screens)))
+    check_pack(data, 0)
+    w2 = world2.World2(rom)
+    for stage in range(3):
+        check_pack(w2, stage)
+    print("%s: CHR, palette, %d screens and sideways packs match" % (rom, len(screens)))
 
 
 def main():

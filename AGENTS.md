@@ -895,7 +895,7 @@ damage, a table), read it from the disassembly rather than guessing.
   **`$EF` in the tests**: the sound engine changes it in the NMI after the frame's logic, so
   `pit_test.py` gives the test build the value of the frame before (`test_ef`), as it does with `$26`,
   and the NES's `$EF`/`$F0` at the start.
-- **The sky world** (area 8; first look, nothing on the ST yet): bank 3's second half, its own row of 22
+- **The sky world** (area 8; its data is packed, the stage is not on the ST yet): bank 3's second half, its own row of 22
   JMPs at `$9C30` (`$9C8A` set-up, `$9D0B` NMI). `tools/scripts/to_sky.txt` makes `build/s8_start.pkl`
   (it is ready about 110 frames later). `$9E2E`: `world_kind` 3, `weapons_on` `$0A`, Pit's state `$8A`
   (flying), the three treasures (`$0153-$0155`) 2, health `$27`. A frame (`$9DC9`): `feather_timer` 255,
@@ -910,8 +910,14 @@ damage, a table), read it from the disassembly rather than guessing.
   are at `$BF1C`, colours at `$BF1F`. The CHR upload uses bank 0 `$8000-$8BFF` and `$9000-$9BFF`, with
   bank 1 `$9800-$9BFF` and `$9C00-$9FFF` between them. `tools/sky.py` decodes it; `tools/sky_test.py`
   compares all screens, their attributes, the palette and the CHR with the NES's routines on both ROM
-  revisions. The earlier ROM's bank 3 pointers are five bytes higher. The existing sideways renderer's
-  format would need 240 columns, 39 block/palette pairs and 8,928 unpacked bytes for this stage.
+  revisions. The earlier ROM's bank 3 pointers are five bytes higher. `make_w1.py` packs it as `SKY.DAT`
+  (pack 20) in the sideways renderer's format: 240 columns, 39 block/palette pairs and 8,928 unpacked bytes.
+  `sky_test.py` also checks every packed map entry and block pixel for the sky and World 2 on both ROMs.
+  This is data only: nothing loads the sky pack or runs the stage yet.
+  **The camera** (`$B535`/`$B559`): one pixel on even frames, without moving Pit back; x is held between
+  `$10` and `$F5`, y at or below `$30`. `$B613` advances `$FE` and `$1B`; when `$1B` reaches `$0D` it
+  returns to 1 if `$C9` is under `$32`. Enemy ends at `$A16A` and `$A867` raise `$C9` through `$9E56`.
+  The ordinary flight poses and their ST colours are the same as World 1's: they can use `pit_frames`.
 - **The password screen showed zeros from the seventh character on** (found with World 2's first
   password): `pw_group` read the next group through `a4`, which the text routine uses since the font went
   far. The password itself was right (the check build writes `pw_buf`); the picture is now too.
@@ -953,7 +959,7 @@ damage, a table), read it from the disassembly rather than guessing.
   (`STAGE11.DAT` ... `FORT2.DAT`, `TITLE.DAT`, `PICS1.DAT`: `add_pack` in `make_w1.py` writes them to `build/data`;
   `pack_get`: 0-2 World 1's stages, 3 its fortress, 4-6 World 2's, 7 the title, 8 World 2's rooms, 9
   World 2's fortress, 10-11 the worlds' pictures, 12-14 World 3's stages, 15 its pictures, 16 its rooms,
-  17 its fortress, 18 the entry screen, 19 the fortress's code). Embedded packs (test builds) start on even addresses (a fortress's tables are read
+  17 its fortress, 18 the entry screen, 19 the fortress's code, 20 the sky stage). Embedded packs (test builds) start on even addresses (a fortress's tables are read
   as words).
   **Where a pack is read to**: a stage's, the title's and the fortress's go into the scroll buffers'
   memory, which is free at that moment (the picture is made black first; all buffers are drawn again

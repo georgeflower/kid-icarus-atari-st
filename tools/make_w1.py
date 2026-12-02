@@ -25,6 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from world1 import World1  # noqa: E402
 from world2 import World2  # noqa: E402
 from world3 import World3  # noqa: E402
+from sky import Sky  # noqa: E402
 import nesrun  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'atari_st', 'tools'))
 import lzpack  # noqa: E402
@@ -192,11 +193,56 @@ def block_gfx(w1, m, nes_pal, sub, pal, back=0):
 W2_COLPAD = 2                                   # columns after the stage's end (the scroller looks ahead)
 
 
+def sideways_pack(world, stage, base):
+    """Pack a sideways stage for the eight-buffer scroller."""
+    spal = world.palette(stage)
+    pal = Palette()
+    pal.nes = list(base.nes)
+    pal.mapped = {}
+    pal.cap = 16
+    back = pal.index(spal[0])
+    rows, pals = world.stage_map(stage)
+    cols = len(rows[0])
+    blocks, gfx, mts = {}, [], []
+    cmap = bytearray()
+    for x in range(cols + W2_COLPAD):
+        xx = min(x, cols - 1)
+        for y in range(15):
+            key = (rows[y][xx], pals[y][xx])
+            if key not in blocks:
+                blocks[key] = len(gfx)
+                gfx.append(block_gfx(world, key[0], spal, key[1], pal, back))
+                mts.append(key[0])
+            cmap.append(blocks[key])
+        cmap.append(0)
+    door_list = []
+    for sc, pos, door in world.doors(stage):
+        x, y = sc * 16 + (pos & 15), (pos >> 4) + 1
+        ent = [x * 16 + y, door]
+        for m, yy in ((0x51, y - 1), (0x52, y)):
+            key = (m, pals[yy][x])
+            if key not in blocks:
+                blocks[key] = len(gfx)
+                gfx.append(block_gfx(world, key[0], spal, key[1], pal, back))
+                mts.append(key[0])
+            ent.append(blocks[key])
+        door_list.append(ent)
+    if len(gfx) > 64:
+        raise SystemExit("sideways stage %d: more than 64 different blocks: %d" % (stage + 1, len(gfx)))
+    raw = bytearray(mts) + bytes(64 - len(mts)) + cmap
+    for lines in gfx:
+        for planes in lines:
+            for q in planes:
+                raw += bytes([q >> 8, q & 255])
+    packed = lzpack.pack(bytes(raw))
+    assert lzpack.unpack(packed) == bytes(raw)
+    return cols, len(gfx), pal, door_list, len(raw), packed
+
+
 def world2_data(rom, L, base, report):
     """World 2's three sideways stages (tools/world2.py): per stage a palette and a pack of
     block -> metatile (64 bytes), the map of blocks (16 bytes a column: rows 0-14, one spare) and the
     blocks (128 bytes each), unpacked into stage_buf."""
-    w2 = World2(rom)
     w2 = World2(rom)
     L.append("w2_etab:                        | World 2's enemies by type / 8: hearts' worth ($BEA5), damage ($BEB4)")
     L.append("        .byte " + ",".join("%d" % w2.b(0xBEA5 + i) for i in range(15)) + ",0")
@@ -216,51 +262,11 @@ def world2_data(rom, L, base, report):
     size = 0
     for stage in range(3):
         n = stage + 1
-        spal = w2.palette(stage)
-        pal = Palette()
-        pal.nes = list(base.nes)
-        pal.mapped = {}
-        pal.cap = 16
-        back = pal.index(spal[0])
-        rows, pals = w2.stage_map(stage)
-        cols = len(rows[0])
-        blocks, gfx, mts = {}, [], []
-        cmap = bytearray()
-        for x in range(cols + W2_COLPAD):
-            xx = min(x, cols - 1)
-            for y in range(15):
-                key = (rows[y][xx], pals[y][xx])
-                if key not in blocks:
-                    blocks[key] = len(gfx)
-                    gfx.append(block_gfx(w2, key[0], spal, key[1], pal, back))
-                    mts.append(key[0])
-                cmap.append(blocks[key])
-            cmap.append(0)
-        door_list = []                          # the chamber doors: where, which, and the blocks that shut one
-        for sc, pos, door in w2.doors(stage):   # ($8333: $51 over $52)
-            x, y = sc * 16 + (pos & 15), (pos >> 4) + 1
-            ent = [x * 16 + y, door]
-            for m, yy in ((0x51, y - 1), (0x52, y)):
-                key = (m, pals[yy][x])
-                if key not in blocks:
-                    blocks[key] = len(gfx)
-                    gfx.append(block_gfx(w2, key[0], spal, key[1], pal, back))
-                    mts.append(key[0])
-                ent.append(blocks[key])
-            door_list.append(ent)
-        if len(gfx) > 64:
-            raise SystemExit("stage 2-%d: more than 64 different blocks: %d" % (n, len(gfx)))
-        raw = bytearray(mts) + bytes(64 - len(mts)) + cmap
-        for lines in gfx:
-            for planes in lines:
-                for q in planes:
-                    raw += bytes([q >> 8, q & 255])
-        packed = lzpack.pack(bytes(raw))
-        assert lzpack.unpack(packed) == bytes(raw)
-        size = max(size, len(raw))
+        cols, nblocks, pal, door_list, raw_size, packed = sideways_pack(w2, stage, base)
+        size = max(size, raw_size)
         st_pal = [st_colour(c) for c in pal.nes] + [0] * (16 - len(pal.nes))
         L.append("W2S%d_COLS = %d" % (n, cols))
-        L.append("W2S%d_BLOCKS = %d" % (n, len(gfx)))
+        L.append("W2S%d_BLOCKS = %d" % (n, nblocks))
         L.append("w2s%d_doors:                    | chamber doors: the door's place in the map (column * 16 + row), its number, the blocks of $51 and $52; -1 ends" % n)
         for e in door_list:
             L.append("        .word   %d" % e[0])
@@ -277,7 +283,7 @@ def world2_data(rom, L, base, report):
         add_pack(3 + n, "STAGE2%d.DAT" % n, packed)       # block -> metatile, map of blocks, blocks
         L.append("        .even")
         report.append("2-%d: %d columns, %d blocks, %d colours, near: %s" % (
-            n, cols, len(gfx), len(pal.nes),
+            n, cols, nblocks, len(pal.nes),
             " ".join("%02X->%02X" % kv for kv in sorted(pal.mapped.items())) or "none"))
     return size
 
@@ -848,7 +854,7 @@ def add_pack(num, name, data):
     Numbers: 0-2 World 1's stages, 3 its fortress, 4-6 World 2's stages, 7 the title, 8 World 2's rooms, 9
     World 2's fortress, 10-11 the worlds' own pictures, 12-14 World 3's stages, 15 its pictures, 16 its
     rooms, 17 its fortress, 18 the entry screen, 19 the fortress's code (an overlay, made by the Makefile:
-    data None)."""
+    data None), 20 the sky stage."""
     PACKS[num] = (name, None if data is None else bytes(data))
 
 
@@ -1349,6 +1355,15 @@ def main():
 
     W2L = []                                    # (far data, with the pause and entry screens')
     stage_buf = max(stage_buf, world2_data(args.rom, W2L, base, report))
+    cols, nblocks, pal, _, raw_size, packed = sideways_pack(Sky(args.rom), 0, base)
+    stage_buf = max(stage_buf, raw_size)
+    W2L.append("SKY_COLS = %d" % cols)
+    W2L.append("sky_pal:")
+    st_pal = [st_colour(c) for c in pal.nes] + [0] * (16 - len(pal.nes))
+    W2L.append("        .word " + ",".join("0x%03X" % c for c in st_pal))
+    add_pack(20, "SKY.DAT", packed)
+    report.append("sky: %d columns, %d blocks, %d bytes packed to %d" %
+                  (cols, nblocks, raw_size, len(packed)))
 
     # the chambers behind the doors $20-$27 ($8208 in bank 6 gives the pair of room screens, the second is
     # the room; the screen list is at $7BF6) in the chambers' colours ($7DA7, palette 31)

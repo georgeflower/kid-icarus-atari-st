@@ -11,7 +11,7 @@
 | and says which (leave_super).
 | d0.w = a pack's number (0-2 World 1's stages, 3 its fortress, 4-6 World 2's stages, 7 the title, 8 World
 | 2's rooms, 9 World 2's fortress, 10-11 and 15 the worlds' pictures, 12-14 World 3's stages, 16 its
-| rooms, 17 its fortress, 18 the entry screen, 19 the fortress's code) -> a0 = its bytes, a2 = their end.
+| rooms, 17 its fortress, 18 the entry screen, 19 the fortress's code, 20 the sky stage) -> a0 = its bytes, a2 = their end.
 | Uses d0, d1.
 | d0.w = an overlay's pack (19 the fortress's code): unless it is there already, read and unpacked into
 | ovl_area (link_ovl.ld). Only the play build has overlays; elsewhere their code is in the program.
