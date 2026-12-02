@@ -300,7 +300,7 @@ corr_numbers:
         lea     V_SCORE(%a5),%a0
         moveq   #8,%d5
 1:      bsr     get3
-        lea     pw_line(%pc),%a2
+        lea     V_CLINE(%a5),%a2
         lea     tally_chunks(%pc),%a1
         moveq   #6,%d4
         moveq   #0x12,%d6                       | blank until the first digit
@@ -345,7 +345,7 @@ corr_numbers:
         dbra    %d2,8b
         move.w  %d5,%d0
         moveq   #17,%d1
-        lea     pw_line(%pc),%a2
+        lea     V_CLINE(%a5),%a2
         bra     pw_text
 
 total_text:

@@ -304,7 +304,16 @@ V_RINGC         = V_WHUD+138            | .w  the camera V_RINGE was worked out 
 V_RINGE         = V_WHUD+140            | .w  the line where the NES's two screens of map end (sample_at)
 V_BIGP          = V_WHUD+142            | .b  the big flyer's picture this frame (World 3, w3enemy.s)
 V_OVL           = V_WHUD+144            | .w  the overlay in ovl_area (19 the fortress's), -1: none (ovl_load)
-V_SIZE          = V_WHUD+146
+V_SKYKILL       = V_WHUD+146            | .b  sky-world enemies defeated ($C9)
+V_SKYSTATE      = V_WHUD+147            | .b  sky boss state ($81)
+V_SKYHP         = V_WHUD+148            | 2 bytes: boss slot flags/target ($07C5-$07C6)
+V_SKYEND        = V_WHUD+150            | .b  sky-world completion flag ($AB)
+V_SKYSC         = V_WHUD+152            | .w  sky's cumulative screen index across its loop
+V_SKYBOSS       = V_WHUD+154            | 8 bytes: boss object ($07C4-$07CB)
+V_SKYTOP        = V_SKYBOSS+8           | .b  sky steering bounds (shares V_CLINE with the text scratch)
+V_SKYBOT        = V_SKYBOSS+9           | .b
+V_CLINE         = V_SKYBOSS+8           | 8-byte scratch line shared by corridor and password text
+V_SIZE          = V_CLINE+8
 .ifdef DISKDATA
 PACKSIZE        = (PACK_RES+255) & -256         | the pack buffer: what has to stay (disk.s)
 .else
@@ -312,7 +321,11 @@ PACKSIZE        = 0
 .endif
 SAVESIZE        = 2*SLOTS*SLOT                  | two areas: only two buffers have sprites at a time
 .ifdef TEST
-TESTSIZE        = TEST_FRAMES*104               | as REC in test.s
+.ifdef TEST_SKY_ENEMIES
+TESTSIZE        = TEST_FRAMES*160
+.else
+TESTSIZE        = TEST_FRAMES*112               | as REC in test.s
+.endif
 .else
 .ifdef CORRTEST
 TESTSIZE        = 4096
@@ -540,7 +553,7 @@ sndtest_name:
 .ifdef CHAMBERTEST
         move.w  #CHAMBERTEST,V_DOOR(%a5)        | check build: into a chamber at once, its log to C:\CHAM.BIN
         move.l  V_TESTP(%a5),-(%sp)
-        bsr     chamber
+        bsr     chamber_far
         lea     chamtest_name(%pc),%a1
         bra.s   write_log
 chamtest_name:
@@ -629,6 +642,9 @@ frame:
         cmp.w   #3,V_STAGE(%a5)                 | the fortress has its own frame (fortress.s)
         beq     fort_frame_far
         bsr     wait_frame
+.ifdef TEST_SKY_ENEMIES
+        bsr     test_frame_counter
+.endif
 .ifdef PROF4
         moveq   #0,%d1
         bsr     prof_mark
@@ -661,11 +677,14 @@ frame:
         bsr     item_frame                      | $8434, $AA07: the stage's item
         bsr     screen_reset                    | $8110, $ABC9: a new screen: the type counters start again
         bsr     weapons_frame_far                   | $E195, $C453: the sacred treasures' list and switch
+.else
+        bsr     sky_enemies_far
+        bsr     screen_reset
 .endif
         tst.w   V_DOOR(%a5)                     | a chamber door: the room, then back here
         beq.s   6f
 .ifndef TEST
-        bsr     chamber
+        bsr     chamber_far
 .endif
         clr.w   V_DOOR(%a5)
 .ifndef TEST
@@ -1103,7 +1122,7 @@ start_menu:
         tst.w   %d0
         beq.s   9f
         move.l  V_SPAL(%a5),%a0                 | Esc there: the menu again
-        bsr     set_colours
+        bsr     set_colours_far
         bra.s   1b
 9:      rts
 | a new game in 1-1: the record of an empty slot, and what is not in a record
@@ -1127,6 +1146,12 @@ game_clear:
 pics_load:
         moveq   #0,%d0
         move.w  V_STAGE(%a5),%d1
+.ifdef START_SKY
+        moveq   #21,%d0
+        cmp.w   V_PICN(%a5),%d0
+        beq.s   9f
+        move.w  %d0,V_PICN(%a5)
+.else
         cmp.w   #3,%d1
         bcs.s   3f
         bhi.s   2f
@@ -1145,6 +1170,7 @@ pics_load:
         bne.s   4f
         moveq   #15,%d0
 4:
+.endif
         bsr     pack_get_far
         far     wpics,%a1
         bsr     lz_unpack
@@ -1232,7 +1258,7 @@ new_stage:
 1:
 .endif
         clr.w   V_FLY(%a5)
-        bsr     open_doors                      | the chamber doors open again
+        bsr     open_doors_far                  | the chamber doors open again
         bsr.s   stage_objects
         bra     stage_view
 | no objects, Pit standing (on leaving a chamber Pit's place, health and the camera are kept)
@@ -1827,18 +1853,22 @@ draw_sprites:
         bne.s   1b
         bsr     draw_flames                     | slots 15-17
         bsr     draw_crystals                   | slots 38, 39
-        bsr     draw_walkers                    | slots 4-11
-        bsr     draw_jumper                     | slots 12-14, 34-36
-        bsr     draw_shot                       | slot 37
         cmp.w   #3,V_STAGE(%a5)
-        bne.s   5f
+        bne.w   5f
         bsr     draw_fmore_far                  | the fortress: the map, the hammer
         cmp.w   #0x16,V_FLAY(%a5)
         beq     draw_shop_far                   | its shop: the keeper and the items (slots 4-7)
         bra     draw_fort_far                       | its enemies: slots 26-33
-5:      bsr     draw_flock                      | slots 18-25
+.ifdef START_SKY
+        bsr     draw_sky_far
+.else
+        bsr     draw_flock                      | slots 18-25
+        bsr     draw_walkers                    | slots 4-11
+        bsr     draw_jumper                     | slots 12-14, 34-36
+        bsr     draw_shot                       | slot 37
         bsr     draw_group2                     | slots 26-33
         bra     draw_item                       | slot 40
+.endif
 
 | The fire arrows' flames (slots 15, 16): pose by the turn ($D893); with the fire arrows working and the first
 | flame not flying, a flame beside Pit (slot 17, $D797: by the frame, above him while up is held, else at
@@ -2391,6 +2421,8 @@ stage_sound:
 .endif
 draw_boss_far:                                  | (stubs in the middle of the code: the first code does not
         bra     draw_boss                       | reach the last with a 16-bit branch)
+chamber_far:
+        bra     chamber
 draw_fmore_far:
         bra     draw_fmore
 draw_swords_far:
@@ -2401,14 +2433,20 @@ nes_row_far:                                    | (and the other way, for the la
         bra     nes_row
 stage_done_far:
         bra     stage_done
+stage_no_far:
+        bra     stage_no
 frame_end_far:
         bra     frame_end
 draw_sprite_far:
         bra     draw_sprite
 fort_frame_far:
         bra     fort_frame
+open_doors_far:
+        bra     open_doors
 wait_frame_far:
         bra     wait_frame
+set_colours_far:
+        bra     set_colours
 read_pad_far:
         bra     read_pad
 random_far:
@@ -2431,6 +2469,10 @@ touch_pit_far:
         bra     touch_pit
 draw_group_far:
         bra     draw_group
+sky_enemies_far:
+        bra     sky_enemies
+draw_sky_far:
+        bra     draw_sky
 wait_vbl_far:
         bra     wait_vbl
 stage_objects_far:
@@ -2495,6 +2537,7 @@ all_black_far:
         .include "disk.s"                       | (the packs: files on the disk, or in the program)
         .include "world2.s"                     | (in the middle too: it calls both ways)
         .include "w2enemy.s"                    | (World 2's enemies)
+        .include "skyenemy.s"                   | (the sky world's enemies)
         .include "item.s"                      | (the stage's item, the harp's hammers)
 .ifdef TEST
         .include "test.s"

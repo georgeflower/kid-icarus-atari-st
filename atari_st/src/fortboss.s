@@ -1201,11 +1201,11 @@ b2_struck:
         rts
 3:      clr.b   V_BOSSHP+1(%a5)
         move.b  #0x80,%d0                       | $E319, $E328
-        bsr     points
+        jsr     points
         lea     V_SCORE(%a5),%a0
-        bsr     add3
+        jsr     add3
         lea     V_SKILL(%a5),%a0
-        bsr     add3
+        jsr     add3
         lea     V_H2(%a5),%a2
         move.b  #0x80,6(%a2)
         move.b  #0x82,E_FL(%a2)                 | $B01B
@@ -1291,12 +1291,12 @@ draw_boss2:
         moveq   #0,%d3
         move.b  V_B2HY(%a5),%d3
         addq.w  #1,%d3
-        bsr     nes_row_far
+        jsr     nes_row_far
         moveq   #0,%d0
         move.b  V_B2HX(%a5),%d0
         moveq   #16,%d6
         moveq   #26,%d1
-        bsr     draw_sprite_far
+        jsr     draw_sprite_far
 1:      lea     V_B2P(%a5),%a2
         moveq   #0,%d7
 2:      moveq   #21,%d1

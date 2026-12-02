@@ -17,7 +17,7 @@ chamber:
         lea     V_SKILL(%a5),%a0
         bsr     add3
         moveq   #47,%d7                         | $3A = 1: 48 frames, Pit still
-1:      bsr     wait_vbl
+1:      bsr     wait_vbl_far
         dbra    %d7,1b
         bsr     all_black
         move.w  V_W2(%a5),V_RW2(%a5)            | (a sideways stage: the room has the upright stages'
@@ -26,7 +26,7 @@ chamber:
         move.w  V_ST(%a5),-(%sp)                | (Pit's state and fall speed stay: $81C2 sets only y, x, x
         move.w  V_YS(%a5),-(%sp)                | speed)
         move.w  #-1,V_ITEMPIC(%a5)              | (the stage's item is not in the room; the harp's timer runs on)
-        bsr     stage_objects                   | no enemies, arrows or saved sprites
+        bsr     stage_objects_far               | no enemies, arrows or saved sprites
         move.w  (%sp)+,V_YS(%a5)
         move.w  (%sp)+,V_ST(%a5)
 .ifdef CHAMST
@@ -103,7 +103,7 @@ chamber:
         move.w  #0xC8,V_PX(%a5)
         move.b  #0xFF,XS(%a5)
         moveq   #8,%d7                          | $3A = 5, 6: 9 frames
-2:      bsr     wait_vbl
+2:      bsr     wait_vbl_far
         dbra    %d7,2b
 .ifdef CHAMBERTEST
         move.w  #CHAMRNG,V_RNG(%a5)             | check build: the room as in build/w1_roomNN.pkl
@@ -132,7 +132,7 @@ CHAMHEARTS = 50
         bsr     set_colours
         bsr     r_show
         moveq   #47,%d7
-3:      bsr     wait_vbl
+3:      bsr     wait_vbl_far
         dbra    %d7,3b
         move.w  #8,V_RSTATE(%a5)
 .ifdef CHAMBERTEST
@@ -140,8 +140,8 @@ CHAMHEARTS = 50
 .endif
 
 r_frame:
-        bsr     wait_frame
-        bsr     random
+        bsr     wait_frame_far
+        bsr     random_far
         bsr     text_step                       | $95D4
         move.w  V_RSTATE(%a5),%d0
         cmp.w   #10,%d0
@@ -155,7 +155,7 @@ r_frame:
         cmp.w   #9,%d0
         beq.s   r_god
         bcc.s   r_end
-        bsr     read_pad                        | $3A = 8: the room ($80C9)
+        bsr     read_pad_far                    | $3A = 8: the room ($80C9)
 .ifdef CHAMBERTEST
         bsr     cham_pad
         bsr     cham_rng
@@ -186,7 +186,7 @@ r_end:  bsr     pots_end                        | $3A = 10 ($8120): only the god
         and.w   V_RTIME(%a5),%d0
         beq.s   r_leave
         bra.s   r_draw
-r_shop: bsr     read_pad
+r_shop: bsr     read_pad_far
 .ifdef CHAMBERTEST
         bsr     cham_pad
         bsr     cham_rng
@@ -216,11 +216,11 @@ r_draw: tst.w   V_PITDEAD(%a5)                  | Pit's health ran out
 | (main.s) without showing the stage.
 r_dead: bsr     r_show
         moveq   #77,%d7
-1:      bsr     wait_vbl
+1:      bsr     wait_vbl_far
         dbra    %d7,1b
         snd     4,0x80
         moveq   #95,%d7
-2:      bsr     wait_vbl
+2:      bsr     wait_vbl_far
         dbra    %d7,2b
         clr.l   V_BOFF(%a5)
         clr.l   V_BOFF+4(%a5)
@@ -249,11 +249,11 @@ r_leave:
         bsr     w2_shut
         bra.s   2f
 1:      bsr     shut_door
-2:      bsr     stage_objects
+2:      bsr     stage_objects_far
         bsr     item_reset                      | ($8163, $9AF7: the item is looked for again, the harp's timer ends)
-        bsr     stage_view
+        bsr     stage_view_far
         move.l  V_SPAL(%a5),%a0
-        bra     set_colours
+        bra     set_colours_far
 
 | the sprites into the buffer not shown, which is then shown from the next VBL
 r_show:
@@ -264,7 +264,7 @@ r_show:
         bsr     draw_lair
         bsr     draw_shop
         move.l  V_WIN(%a5),%a0
-        bra     set_base
+        bra     set_base_far
 
 | the special rooms by door: $23 training, $24 the god, $25/$26 the shops
 room_frame:
@@ -294,14 +294,14 @@ room_leave:
         rts
 
 all_black:
-        bsr     wait_vbl
+        bsr     wait_vbl_far
         lea     0xffff8240.w,%a0
         moveq   #7,%d0
 1:      clr.l   (%a0)+
         dbra    %d0,1b
         rts
 set_colours:                                    | a0: 16 colours
-        bsr     wait_vbl
+        bsr     wait_vbl_far
         lea     0xffff8240.w,%a1
         moveq   #15,%d0
 1:      move.w  (%a0)+,(%a1)+
@@ -353,7 +353,7 @@ room_draw:                                      | d0: lines more up (the window'
 | the door, $51, $52), a0 = the list
 doors_list:
         lea     stage_doors(%pc),%a1
-        bsr     stage_no
+        bsr     stage_no_far
         lsl.w   #2,%d0
         move.l  0(%a1,%d0.w),%d0
         lea     0(%a1,%d0.l),%a0
@@ -660,7 +660,7 @@ draw_pots:
         moveq   #0,%d3
         move.b  (%a2),%d3
         subq.w  #7,%d3
-        bsr     nes_row
+        bsr     nes_row_far
         moveq   #0,%d0
         move.b  3(%a2),%d0
         subq.w  #4,%d0
@@ -668,7 +668,7 @@ draw_pots:
         moveq   #4,%d1
         add.w   %d7,%d1
         movem.l %d7/%a2,-(%sp)
-        bsr     draw_sprite
+        bsr     draw_sprite_far
         movem.l (%sp)+,%d7/%a2
 2:      addq.w  #8,%a2
         addq.w  #1,%d7
@@ -835,14 +835,14 @@ draw_lair:
         moveq   #0,%d3
         move.b  E_Y(%a4),%d3
         subq.w  #7,%d3
-        bsr     nes_row
+        bsr     nes_row_far
         moveq   #0,%d0
         move.b  2(%a2),%d0
         moveq   #16,%d6
         moveq   #26,%d1
         add.w   %d7,%d1
         movem.l %d7/%a2/%a4,-(%sp)
-        bsr     draw_sprite
+        bsr     draw_sprite_far
         movem.l (%sp)+,%d7/%a2/%a4
 2:      addq.w  #4,%a2
         lea     16(%a4),%a4

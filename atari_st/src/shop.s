@@ -229,7 +229,7 @@ draw_cell:
         subq.w  #1,%d1
         bcs.s   1f
         moveq   #14*8,%d3
-1:      bsr     nes_row
+1:      bsr     nes_row_far
         mulu    #LINE,%d3
         move.l  V_WIN(%a5),%a0
         add.l   %d3,%a0
@@ -767,7 +767,7 @@ draw_shop:
         lea     stage_table(%pc),%a0
         add.l   #shop_gfx-stage_table,%a0
         add.l   %d0,%a0
-        bsr     nes_row
+        bsr     nes_row_far
         moveq   #0,%d0
         move.b  E_X(%a4),%d0
         subq.w  #4,%d0
@@ -775,7 +775,7 @@ draw_shop:
         moveq   #4,%d1
         add.w   %d7,%d1
         movem.l %d7/%a2/%a4,-(%sp)
-        bsr     draw_sprite
+        bsr     draw_sprite_far
         movem.l (%sp)+,%d7/%a2/%a4
 2:      addq.w  #1,%a2
         lea     16(%a4),%a4
@@ -847,7 +847,7 @@ train_frame:
 train_9:                                        | $87BE
         bsr     room_pit
         beq.s   8f
-        bsr     arrows
+        bsr     arrows_far
         moveq   #0x1F,%d0                       | $8864: every 32 frames, 60 times
         and.w   V_FC(%a5),%d0
         bne.s   1f
@@ -953,7 +953,7 @@ train_20:
         clr.w   V_HELD(%a5)
         clr.w   V_NEW(%a5)
 1:      bsr     room_pit
-        bsr     arrows
+        bsr     arrows_far
         tst.w   V_RTIME(%a5)
         bne.s   3f
         moveq   #4,%d0                          | "WELL DONE! TAKE YOUR PICK."
@@ -1026,7 +1026,7 @@ train_21:
         cmp.w   #3,%d7
         bne.s   2b
         bsr     god_pose
-        bra     arrows
+        bra     arrows_far
 
 | $8937: the god (pose 3) at (88, 120)
 god_pose:
@@ -1083,7 +1083,7 @@ gift_9:                                         | $8AD2
         move.w  #10,V_RSTATE(%a5)               | ($87C9)
         clr.w   V_RTIME(%a5)
         rts
-1:      bsr     arrows
+1:      bsr     arrows_far
         tst.w   V_GIFT(%a5)
         beq.s   9f
         lea     V_LAIR+16(%a5),%a2              | $8AEC

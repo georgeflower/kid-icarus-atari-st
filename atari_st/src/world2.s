@@ -48,9 +48,25 @@ w2_start:
         move.l  12(%a4),%d0
         add.l   %a3,%d0
         move.l  %d0,V_WTYPES(%a5)
+.ifdef START_SKY
+        move.l  16(%a4),%d0
+        add.l   %a3,%d0
+        move.l  %d0,V_STYPE2(%a5)
+        lea     stage_table(%pc),%a0
+        add.l   #sky_etab-stage_table,%a0
+        move.l  %a0,V_ETAB(%a5)
+        clr.b   V_SKYKILL(%a5)
+        clr.b   V_SKYSTATE(%a5)
+        clr.w   V_SKYHP(%a5)
+        clr.b   V_SKYEND(%a5)
+        clr.w   V_SKYSC(%a5)
+        clr.l   V_SKYBOSS(%a5)
+        clr.l   V_SKYBOSS+4(%a5)
+.else
         lea     stage_table(%pc),%a0            | World 2's enemies: hearts' worth and damage by type
         add.l   #w2_etab-stage_table,%a0
         move.l  %a0,V_ETAB(%a5)
+.endif
         move.w  V_STAGE(%a5),%d0
 .ifdef START_SKY
         moveq   #20,%d0
@@ -559,6 +575,7 @@ w2_camera:
 .ifdef START_SKY
 | $B613 with no enemies: the camera returns to screen 0, but the NES still displays screen 12.
 sky_loop:
+        add.w   #12,V_SKYSC(%a5)
         clr.w   V_CX(%a5)
         sub.w   #0x0C00,V_DX(%a5)
         lea     V_WCOL(%a5),%a0

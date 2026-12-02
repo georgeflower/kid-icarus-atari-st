@@ -220,15 +220,15 @@ pw_key:
 
 | six characters of the password from a4 at NES row d0, column d1
 pw_group:
-        lea     pw_line(%pc),%a2
-        lea     pw_chars(%pc),%a3
+        lea     V_CLINE(%a5),%a2
+        far     pw_chars,%a3
         moveq   #5,%d2
 1:      moveq   #0,%d3
         move.b  (%a4)+,%d3
         move.b  0(%a3,%d3.w),(%a2)+
         dbra    %d2,1b
         st      (%a2)
-        lea     pw_line(%pc),%a2
+        lea     V_CLINE(%a5),%a2
         move.l  %a4,-(%sp)                      | (the text routine uses a4: the second group on was read
         bsr.s   pw_text                         | from the screen, and shown as zeros)
         move.l  (%sp)+,%a4
@@ -256,7 +256,6 @@ sacred_text:
 
         .data
 pw_buf:         .space  PW_A+24
-pw_line:        .space  8
         .text
 
 | The menu (area 1): START on NES row 12 and CONTINUE on row 14 from column 13, the cursor (sprite tile 9)
@@ -404,7 +403,7 @@ pw_entry:
         dbra    %d0,1b
         moveq   #18,%d0                         | the screen's data (pack 18, ENTRY.DAT) unpacked into
         bsr     pack_get_far                    | stage_buf, which the stage fills again: the name table
-        lea     stage_table(%pc),%a1            | first (the copy typed into), then the tiles and the cursor
+        far     stage_table,%a1                 | first (the copy typed into), then the tiles and the cursor
         add.l   #stage_buf-stage_table,%a1
         bsr     lz_unpack
 e_again:
@@ -412,7 +411,7 @@ e_again:
         bsr     e_draw
         move.l  V_WIN(%a5),%a0
         bsr     set_base
-        lea     stage_table(%pc),%a0
+        far     stage_table,%a0
         add.l   #entry_pal-stage_table,%a0
         bsr     set_colours
         move.w  #0x40,V_PWV(%a5)                | (as after a key: the cursors shown at once)
@@ -456,7 +455,7 @@ e_draw:
 | the cell at window row d1, column d2 from the copy of the name table; d3 = 1: with a cursor behind it
 | (sprite tile $0A, palette 1, shown where the tile has colour 0). Keeps d1-d3.
 e_cell:
-        lea     stage_table(%pc),%a0
+        far     stage_table,%a0
         add.l   #stage_buf-stage_table,%a0
         move.w  %d1,%d0
         lsl.w   #5,%d0
@@ -466,10 +465,10 @@ e_cell:
 | tile d4 of entry_tiles at window row d1, column d2 (d3 as e_cell). Keeps d1-d3.
 e_tile:
         lsl.w   #5,%d4
-        lea     stage_table(%pc),%a0
+        far     stage_table,%a0
         add.l   #stage_buf-stage_table+o_entry_tiles,%a0
         add.w   %d4,%a0
-        lea     stage_table(%pc),%a2
+        far     stage_table,%a2
         add.l   #stage_buf-stage_table+o_entry_cursor,%a2
         move.w  %d1,%d0
         mulu    #8*LINE,%d0
@@ -669,11 +668,11 @@ e_type:
         lea     V_PWCH(%a5),%a0
         move.b  V_PWC+1(%a5),0(%a0,%d0.w)
         bsr     e_placecell
-        lea     stage_table(%pc),%a0
+        far     stage_table,%a0
         add.l   #stage_buf-stage_table+o_entry_chars,%a0
         move.w  V_PWC(%a5),%d0
         move.b  0(%a0,%d0.w),%d4
-        lea     stage_table(%pc),%a0
+        far     stage_table,%a0
         add.l   #stage_buf-stage_table,%a0
         move.w  %d1,%d0
         lsl.w   #5,%d0
@@ -887,7 +886,7 @@ e_wrong:
         moveq   #8,%d2
         moveq   #0,%d3
         moveq   #0,%d7
-2:      lea     stage_table(%pc),%a0
+2:      far     stage_table,%a0
         add.l   #stage_buf-stage_table+o_entry_error,%a0
         moveq   #0,%d4
         move.b  0(%a0,%d7.w),%d4

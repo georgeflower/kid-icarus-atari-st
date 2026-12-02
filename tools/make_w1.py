@@ -854,7 +854,7 @@ def add_pack(num, name, data):
     Numbers: 0-2 World 1's stages, 3 its fortress, 4-6 World 2's stages, 7 the title, 8 World 2's rooms, 9
     World 2's fortress, 10-11 the worlds' own pictures, 12-14 World 3's stages, 15 its pictures, 16 its
     rooms, 17 its fortress, 18 the entry screen, 19 the fortress's code (an overlay, made by the Makefile:
-    data None), 20 the sky stage."""
+    data None), 20 the sky stage, 21 the sky enemies' pictures."""
     PACKS[num] = (name, None if data is None else bytes(data))
 
 
@@ -1355,7 +1355,8 @@ def main():
 
     W2L = []                                    # (far data, with the pause and entry screens')
     stage_buf = max(stage_buf, world2_data(args.rom, W2L, base, report))
-    cols, nblocks, pal, _, raw_size, packed = sideways_pack(Sky(args.rom), 0, base)
+    sky = Sky(args.rom)
+    cols, nblocks, pal, _, raw_size, packed = sideways_pack(sky, 0, base)
     stage_buf = max(stage_buf, raw_size)
     W2L.append("SKY_COLS = %d" % cols)
     W2L.append("sky_pal:")
@@ -1364,7 +1365,15 @@ def main():
     W2L.append("sky_table:")
     W2L.append("        .long sky_pal-w2_table, w2s1_doors-w2_table")
     W2L.append("        .word SKY_COLS, %d" % nblocks)
-    W2L.append("        .long w2s1_wtypes-w2_table")
+    W2L.append("        .long sky_wtypes-w2_table, sky_gtypes-w2_table")
+    nscr = len(sky.screens(0))
+    for label, pointer in (("sky_wtypes", 0xBF07), ("sky_gtypes", 0xBEF2)):
+        table = sky.w(pointer)
+        W2L.append("%s:                           | sky enemies' types by screen" % label)
+        W2L.append("        .byte " + ",".join("%d" % sky.b(table + i) for i in range(nscr + 2)))
+    W2L.append("sky_etab:                       | hearts, damage, hit points by type / 8")
+    for address in (0xBF4F, 0xBF5F, 0xBF3F):
+        W2L.append("        .byte " + ",".join("%d" % sky.b(address + i) for i in range(16)))
     add_pack(20, "SKY.DAT", packed)
     report.append("sky: %d columns, %d blocks, %d bytes packed to %d" %
                   (cols, nblocks, raw_size, len(packed)))
@@ -1593,6 +1602,29 @@ def main():
         wsize = max(wsize, len(raw))
         add_pack((10, 11, 15)[n], "PICS%d.DAT" % (n + 1), lzpack.pack(bytes(raw)))
         report.append("World %d's pictures: %d bytes packed to %d" % (n + 1, len(raw), len(PACKS[(10, 11, 15)[n]][1])))
+    skysp = sky.palette(0)[16:32]
+    sky_pose_ids = (0x00, 0x02, 0x04, 0x06, 0x08, 0x0A, 0x0C, 0x0E,
+                    0x10, 0x12, 0x14, 0x16, 0x30, 0x31, 0x32, 0x40, 0x41,
+                    0x42, 0x43, 0x46, 0x63, 0x90, 0x91, 0x92, 0x93)
+    sky_pose_pics = []
+    for index, pose in enumerate(sky_pose_ids):
+        sprites = w2_run_poses(args.rom, [pose], bank=3)[pose]
+        parts = [(t, attr & 0xC0, dx + 4, dy + 17) for dy, t, attr, dx in sprites]
+        colour = 4 * (sprites[0][2] & 3)
+        sky_pose_pics.append(compose(sky, parts, 24, skysp[colour:colour + 4], base))
+        W2L.append("SKY_PIC_%02X = %d" % (pose, index))
+    sky_pose_pics.append(compose(sky, [(0xA9, 0, 4, 8)], 24, skysp[4:8], base))
+    W2L.append("SKY_PIC_SHOT = %d" % (len(sky_pose_pics) - 1))
+    sky_raw = bytearray()
+    for pic in sky_pose_pics:
+        for line in pic:
+            for value in line:
+                sky_raw += bytes((value >> 8, value & 255))
+    W2L.append("sky_enemy_gfx = stage_buf+%d" % stage_buf)
+    wsize = max(wsize, len(sky_raw))
+    sky_packed = lzpack.pack(bytes(sky_raw))
+    add_pack(21, "SKYPICS.DAT", sky_packed)
+    report.append("sky enemies' pictures: %d bytes packed to %d" % (len(sky_raw), len(sky_packed)))
     L.append("wpics = stage_buf+%d              | the world's own pictures (pics_load)" % stage_buf)
     sound_data(args.rom, PL)
     if entry_size > stage_buf:

@@ -42,7 +42,22 @@ test_random:
         move.b  0(%a0,%d0.w),V_EF(%a5)
 9:      rts
 
-REC     = 104                           | bytes logged a frame
+test_frame_counter:
+        lea     V_TV(%a5),%a4
+        move.w  T_FRAME(%a4),%d0
+        cmp.w   #TEST_FRAMES,%d0
+        bcc.s   9f
+        lsl.w   #1,%d0
+        lea     stage_table(%pc),%a0
+        add.l   #test_fc-stage_table,%a0
+        move.w  0(%a0,%d0.w),V_FC(%a5)
+9:      rts
+
+.ifdef TEST_SKY_ENEMIES
+REC     = 160
+.else
+REC     = 112                           | bytes logged a frame
+.endif
 
 | the NES's enemies, counter, health, hurt counter and hearts at the start (from tools/pit_test.py)
 test_init:
@@ -149,6 +164,19 @@ test_init:
         dbra    %d0,7b
         move.b  (%a0)+,V_EF(%a5)                | the sound code's random bits ($EF, $F0)
         move.b  (%a0)+,V_EF+1(%a5)
+        move.b  (%a0)+,V_SKYKILL(%a5)
+.ifdef START_SKY
+        move.b  (%a0)+,V_SKYSTATE(%a5)
+        move.b  (%a0)+,V_SKYHP(%a5)
+        move.b  (%a0)+,V_SKYHP+1(%a5)
+        move.b  (%a0)+,V_SKYEND(%a5)
+        move.b  (%a0)+,V_SKYTOP(%a5)
+        move.b  (%a0)+,V_SKYBOT(%a5)
+        lea     V_EN+4(%a5),%a1
+        lea     V_SKYBOSS(%a5),%a2
+        move.l  (%a1)+,(%a2)+
+        move.l  (%a1),(%a2)
+.endif
         cmp.w   #3,V_STAGE(%a5)                 | the fortress: $0760-$07DF are its eight slots
         bne.s   6f
         lea     V_LAIR(%a5),%a1
@@ -257,10 +285,17 @@ test_log:
         cmp.w   #3,V_STAGE(%a5)                 | (the fortress: its slots 0-3)
         bne.s   31f
         lea     V_LAIR(%a5),%a1
-31:     moveq   #3,%d1
+31:
+.ifdef TEST_SKY_ENEMIES
+        moveq   #63,%d1
+3:      move.b  (%a1)+,(%a0)+
+        dbra    %d1,3b
+.else
+        moveq   #3,%d1
 3:      move.l  (%a1),(%a0)+
         lea     16(%a1),%a1
         dbra    %d1,3b
+.endif
         lea     V_SCORE(%a5),%a1                | score and skill
         moveq   #5,%d1
 4:      move.b  (%a1)+,(%a0)+
@@ -284,6 +319,11 @@ test_log:
         move.b  V_ITEMS+2(%a5),(%a0)+
         move.b  V_HAMT+1(%a5),(%a0)+
         clr.w   (%a0)+
+        move.l  V_SHOT(%a5),(%a0)+
+        move.b  V_SKYSTATE(%a5),(%a0)+
+        move.b  V_SKYHP(%a5),(%a0)+
+        move.b  V_SKYHP+1(%a5),(%a0)+
+        move.b  V_SKYEND(%a5),(%a0)+
         addq.w  #1,T_FRAME(%a4)
 .ifndef NOSND
         movem.l %d1-%d7/%a0-%a4/%a6,-(%sp)      | and the engine's frame (the game runs it from the VBL);

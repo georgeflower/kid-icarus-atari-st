@@ -34,7 +34,12 @@ sample:
 | top samples at y - 7: line 249)
 sample_under:
         tst.w   V_W2(%a5)
-        bne.s   sample_at
+        beq.s   1f
+        cmp.b   #16,%d2
+        bcc.s   sample_at
+        add.b   #16,%d2
+        bra.s   sample_at
+1:
         moveq   #0,%d0
         move.b  %d2,%d0
         sub.b   #16,%d0

@@ -146,14 +146,14 @@ f_wizard:
         and.b   E_FL(%a2),%d0
         beq.s   4f
         subq.b  #1,%d0
-        bne     dying_noscroll                  | 2: $DD9D
-        bsr     hit_all                         | $876F: $D9C8, $DA1F
+        bne     dying_noscroll_far              | 2: $DD9D
+        bsr     hit_all_far                     | $876F: $D9C8, $DA1F
         bne.s   2f
         move.b  #0xF8,(%a0)
         bra     f_harm                          | $878D
-2:      bsr     touch_pit                       | $DA41
+2:      bsr     touch_pit_far                  | $DA41
         bsr     f_wai                           | $8669
-        bsr     move_obj                        | $DBF8
+        bsr     move_obj_far                   | $DBF8
         moveq   #0,%d0                          | $87B0: +1 not going left, +2 on frames with bit 4 clear
         tst.b   E_VX(%a2)
         bmi.s   3f
@@ -230,7 +230,7 @@ f_egg:
 5:      tst.b   INV(%a5)
         bne.s   6f
         movem.l %a2-%a3,-(%sp)
-        bsr     touch_pit                       | $DA41
+        bsr     touch_pit_far                  | $DA41
         movem.l (%sp)+,%a2-%a3
         tst.b   INV(%a5)
         beq.s   6f
@@ -244,10 +244,10 @@ f_egg:
         rts
 6:      move.b  E_VY(%a2),%d0                   | $DC12, $DC01
         lea     E_Y(%a2),%a0
-        bsr     step_pos
+        bsr     step_pos_far
         move.b  E_VX(%a2),%d0
         lea     E_X(%a2),%a0
-        bsr     step_pos
+        bsr     step_pos_far
         move.b  #0xFC,(%a3)                     | $8861 ($FC: the eggplant, its y in the slot's second half)
         move.b  #0x80+10,1(%a3)
         move.b  E_X(%a2),%d0
@@ -361,11 +361,11 @@ f_flyer:                                        | $83CC
         cmp.b   #8,%d0
         bcc.s   4f
         move.b  #0xD0,%d3
-        bsr     steer_right
+        jsr     steer_right
         bra.s   5f
 4:      move.b  #0x30,%d3
-        bsr     steer_left
-5:      bsr     move_obj                        | $DBF8
+        jsr     steer_left
+5:      bsr     move_obj_far                   | $DBF8
         moveq   #4,%d0                          | $840D: pose 4 for type $48, 5 for $50
         btst    #4,V_FKIND+1(%a5)
         bne     fo_pose
@@ -429,7 +429,7 @@ f_walker:
         bra     f_harm
 1:      bsr     touch_pit_far                       | $DA41
         bsr     f_wai                           | $8669
-        bsr     move_obj                        | $DBF8
+        bsr     move_obj_far                   | $DBF8
         moveq   #0,%d0                          | $86D3: 0-3 for $38, 6-9 for $40
         btst    #4,V_FKIND+1(%a5)
         bne.s   2f
