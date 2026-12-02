@@ -640,9 +640,12 @@ frame:
 .endif
         bsr     random                          | $EB59
         bsr     pit_update
+.ifndef START_SKY
         bsr     doors
+.endif
         bsr     camera
         bsr     arrows
+.ifndef START_SKY
         tst.w   V_W2(%a5)                       | (the sideways stages' enemies: not yet)
         beq.s   59f
         bsr     w2_enemies                      | ($9B17 on: w2enemy.s)
@@ -658,6 +661,7 @@ frame:
         bsr     item_frame                      | $8434, $AA07: the stage's item
         bsr     screen_reset                    | $8110, $ABC9: a new screen: the type counters start again
         bsr     weapons_frame_far                   | $E195, $C453: the sacred treasures' list and switch
+.endif
         tst.w   V_DOOR(%a5)                     | a chamber door: the room, then back here
         beq.s   6f
 .ifndef TEST
@@ -1001,6 +1005,10 @@ read_pad:
         beq.s   10f
         bset    #6,%d0                          | fire: B
 10:     btst    #0,%d2
+.ifdef START_SKY
+        beq.s   14f
+        bset    #3,%d0                          | flight: up steers, even while firing
+.else
         bne.s   11f
         clr.w   V_AIM(%a5)                      | up let go
         clr.w   V_UPPREV(%a5)
@@ -1017,6 +1025,7 @@ read_pad:
         bset    #3,%d0                          | aiming up
         bra.s   14f
 13:     bset    #7,%d0                          | jump
+.endif
 14:     move.w  V_HELD(%a5),%d1
         move.w  %d0,V_HELD(%a5)
         not.w   %d1
@@ -2339,6 +2348,10 @@ snd_stop:
 | fortress ($3A $10 and up): the boss's room has its tune, the room it starts in the fortress's, and the
 | other rooms leave what plays.
 stage_music:
+.ifdef START_SKY
+        snd     5,0x08
+        rts
+.endif
         cmp.w   #3,V_STAGE(%a5)
         beq.s   3f
         move.w  V_DOOR(%a5),%d0

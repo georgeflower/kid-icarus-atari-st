@@ -38,6 +38,10 @@ w2_start:
         subq.w  #4,%d0
         lsl.w   #4,%d0
         lea     0(%a3,%d0.w),%a4                | its entry: palette, doors; columns, blocks
+.ifdef START_SKY
+        lea     stage_table(%pc),%a4
+        add.l   #sky_table-stage_table,%a4
+.endif
         move.l  4(%a4),%d0
         add.l   %a3,%d0
         move.l  %d0,V_WDOORS(%a5)
@@ -48,6 +52,9 @@ w2_start:
         add.l   #w2_etab-stage_table,%a0
         move.l  %a0,V_ETAB(%a5)
         move.w  V_STAGE(%a5),%d0
+.ifdef START_SKY
+        moveq   #20,%d0
+.endif
         bsr     pack_get
         lea     stage_table(%pc),%a1
         add.l   #stage_buf-stage_table,%a1
@@ -95,6 +102,13 @@ w2_start:
         move.w  #0x70,V_PX(%a5)
 .endif
         bsr     stage_objects
+.ifdef START_SKY
+        move.w  #0x24,V_PX(%a5)
+        move.w  #0xB0,V_PY(%a5)
+        move.w  #0xFF,V_FLY(%a5)
+        move.w  #0x27,V_HEALTH(%a5)
+        move.b  #0x0A,V_WON(%a5)
+.endif
         bsr.s   w2_diff
         bra     w2_view
 | V_WDIFF from the map (the stage's start; a door shut)
@@ -490,6 +504,25 @@ w2_sample:
 | $AB3E: while Pit is at x 128 or more the camera goes right a pixel and he goes back one, until the
 | stage's last screen. It never goes left.
 w2_camera:
+.ifdef START_SKY
+        cmp.w   #0x0B00,V_CX(%a5)               | check build: stop before the unimplemented loop
+        bcc.s   1f
+        btst    #0,V_FC+1(%a5)
+        bne.s   1f
+        addq.w  #1,V_CX(%a5)
+        move.w  #1,V_SCROLLED(%a5)
+1:      cmp.b   #0xF5,V_PX+1(%a5)
+        bcs.s   2f
+        move.b  #0xF5,V_PX+1(%a5)
+        bra.s   9f
+2:      cmp.b   #0x10,V_PX+1(%a5)
+        bcc.s   3f
+        move.b  #0x10,V_PX+1(%a5)
+        bra.s   9f
+3:      cmp.b   #0x30,V_PY+1(%a5)
+        bcc.s   9f
+        move.b  #0x30,V_PY+1(%a5)
+.else
         move.w  V_CX(%a5),%d0
         cmp.w   V_CXMAX(%a5),%d0
         bcc.s   9f
@@ -498,4 +531,5 @@ w2_camera:
         subq.b  #1,V_PX+1(%a5)
         addq.w  #1,V_CX(%a5)
         move.w  #1,V_SCROLLED(%a5)
+.endif
 9:      bra     crystals

@@ -349,7 +349,7 @@ f_flyer:                                        | $83CC
         beq     l_puff                          | $88A7
         subq.b  #1,%d0
         bne     dying_noscroll_far                  | 3: $DD9D
-        bsr     hit_arrows                      | $83E8: $D9C8
+        bsr     hit_arrows_far                  | $83E8: $D9C8
         bne.s   3f
         move.b  #0xF8,(%a0)                     | $83FC: the arrow goes
         bra     f_harm                          | $DCE1, $8541

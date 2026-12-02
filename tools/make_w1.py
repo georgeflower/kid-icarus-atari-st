@@ -1361,6 +1361,10 @@ def main():
     W2L.append("sky_pal:")
     st_pal = [st_colour(c) for c in pal.nes] + [0] * (16 - len(pal.nes))
     W2L.append("        .word " + ",".join("0x%03X" % c for c in st_pal))
+    W2L.append("sky_table:")
+    W2L.append("        .long sky_pal-w2_table, w2s1_doors-w2_table")
+    W2L.append("        .word SKY_COLS, %d" % nblocks)
+    W2L.append("        .long w2s1_wtypes-w2_table")
     add_pack(20, "SKY.DAT", packed)
     report.append("sky: %d columns, %d blocks, %d bytes packed to %d" %
                   (cols, nblocks, raw_size, len(packed)))

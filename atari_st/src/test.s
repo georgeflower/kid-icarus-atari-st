@@ -47,11 +47,17 @@ REC     = 104                           | bytes logged a frame
 | the NES's enemies, counter, health, hurt counter and hearts at the start (from tools/pit_test.py)
 test_init:
 .ifndef NOSND
+.ifdef START_SKY
+        clr.l   V_SREQ(%a5)
+        clr.w   V_SREQ+4(%a5)
+        move.b  #0x08,V_SREQ+5(%a5)
+.else
         move.b  #0x01,V_SREQ+5(%a5)             | music plays, as in the game (the stage's, the fortress's),
         cmp.w   #3,V_STAGE(%a5)                 | so that the frames' times are the game's
         bne.s   0f
         move.b  #0x40,V_SREQ+5(%a5)
 0:      bsr     snd_frame
+.endif
 .endif
         lea     stage_table(%pc),%a0             | (far)
         add.l   #test_start-stage_table,%a0

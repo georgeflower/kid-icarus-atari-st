@@ -50,7 +50,16 @@ def run_nes(rom, steps, frames, start=None, state=None):
     if state:                                   # how far up its stage the state's camera is, in lines
         n1 = nes_state(rom, state)
         STAGE = n1.ram[0x130]
-        if n1.ram[0xA0] in (3, 5, 7):           # a fortress (1-4, 2-4, 3-4: stage 3 on the ST): its room
+        if SKY_MOTION:
+            if n1.ram[0xA0] != 8:
+                raise SystemExit("--sky-motion needs a sky-world state")
+            n1.finish_nmi()
+            if (n1.ram[0x14], n1.ram[0x1B], n1.ram[0xFE], n1.ram[0x720], n1.ram[0x723],
+                    n1.ram[0x1C], n1.ram[0x1D], n1.ram[0x1F]) != (0, 1, 1, 0xB0, 0x24, 0, 0, 0):
+                raise SystemExit("--sky-motion needs the sky entry state, before Pit starts moving")
+            STAGE = 4
+            W2CAM.append(cam_x(n1))
+        elif n1.ram[0xA0] in (3, 5, 7):         # a fortress (1-4, 2-4, 3-4: stage 3 on the ST): its room
             STAGE, ROOM = 3, n1.ram[0x46]
             FNUM = (n1.ram[0xA0] - 3) // 2
             BOSS = n1.wram[0x112F + (ROOM & 0x3F)] >= 0xF0
@@ -67,6 +76,9 @@ def run_nes(rom, steps, frames, start=None, state=None):
         nes.ram[0x723], nes.ram[0x720] = start
     for a, v in POKES:
         nes.ram[a] = v
+    if SKY_MOTION and (any(nes.ram[a] for a in (0x1C, 0x1D, 0x1F))
+                       or any(nes.ram[a] & 0x80 for a in (0x739, 0x73D))):
+        raise SystemExit("--sky-motion needs zero initial speeds, no shot timer and no flying arrows")
     if STAGE >= 4:                              # World 2: the slots start empty (but for what --poke put
         poked = set(a for a, v in POKES)        # there; the item's too: 751=80 has it run)
         hooks_extra = {}
@@ -76,6 +88,10 @@ def run_nes(rom, steps, frames, start=None, state=None):
         for a in range(0x740, 0x7F8, 4):
             if a not in poked:
                 nes.ram[a] = 0xF8
+        if SKY_MOTION:
+            def skip_objects(m):
+                m.cpu.pc = (m.cpu.stPopWord() + 1) & 0xFFFF
+            hooks_extra = dict.fromkeys((0xA79B, 0xA1FD, 0xA637), skip_objects)
     else:
         hooks_extra = {}
     if STAGE == 3 and NO_ENEMIES:               # the fortress's enemies left out on both
@@ -171,6 +187,7 @@ POKES = []                                      # (address, value) put into the 
 LAGS = 0
 STAGE = 0
 NO_ENEMIES = False                              # --no-enemies: the fortress's left out
+SKY_MOTION = False                              # sky check build: flight and arrows without enemies
 RNG = []                                        # the NES's $26 each frame, for the test build
 EFS = []                                        # and its $EF (the sound code's random bits)
 
@@ -205,7 +222,8 @@ def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
     L.append("        .word 0")
     open(os.path.join(build, "test_input.s"), "w").write("\n".join(L) + "\n")
     subprocess.run(["make", "-s", "-C", os.path.join(ROOT, "atari_st"), "test"]
-                   + (["START_STAGE=%d" % STAGE] if STAGE else []) + (["START_W3=1"] if W3 else []), check=True)
+                   + (["START_STAGE=%d" % STAGE] if STAGE else []) + (["START_W3=1"] if W3 else [])
+                   + (["START_SKY=1"] if SKY_MOTION else []), check=True)
     hd = tempfile.mkdtemp()
     import shutil
     shutil.copy(os.path.join(build, "TEST.PRG"), os.path.join(hd, "TEST.PRG"))
@@ -239,9 +257,14 @@ def main():
     ap.add_argument("--poke", help="ADDR=VAL,... (hex) into the NES's RAM at the start, e.g. 150=1 for a "
                     "feather; the ST gets Pit's items ($014E-$0151) from it")
     ap.add_argument("--no-enemies", action="store_true", help="the fortress: its enemies cleared on both")
+    ap.add_argument("--sky-motion", action="store_true",
+                    help="compare the experimental sky flight build with enemies disabled")
     args = ap.parse_args()
-    global NO_ENEMIES
+    global NO_ENEMIES, SKY_MOTION
     NO_ENEMIES = args.no_enemies
+    SKY_MOTION = args.sky_motion
+    if SKY_MOTION and not args.state:
+        ap.error("--sky-motion requires a sky-world --state")
     if args.poke:
         POKES.extend((int(a, 16), int(v, 16)) for a, v in (p.split("=") for p in args.poke.split(",")))
     steps = parse(args.script)
@@ -250,9 +273,17 @@ def main():
     start = tuple(int(v) for v in args.start.split(",")) if args.start else None
     if args.state and not start:
         n = nes_state(args.rom, args.state)
+        if SKY_MOTION:
+            n.finish_nmi()
         start = (n.ram[0x723], n.ram[0x720])
     fc0, nes = run_nes(args.rom, steps, frames, start, args.state)
+    if SKY_MOTION:
+        frames = len(nes)
+        if not frames:
+            raise SystemExit("no completed NES frames to compare")
     st = run_st(args.rom, steps, frames, args.tos, fc0, start, args.avi)
+    if SKY_MOTION and len(st) != len(nes):
+        raise SystemExit("frame log length mismatch: NES %d, ST %d" % (len(nes), len(st)))
     cam_nes0 = nes[0][2]
     cam_st0 = st[0][2]
     bad = 0

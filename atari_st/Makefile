@@ -8,6 +8,16 @@ BUILD_DIR := build
 SRC_DIR := src
 TOOLS_DIR := tools
 PYTHON ?= python3
+ifneq ($(START_SKY),)
+ifneq ($(START_DOOR),)
+$(error START_SKY cannot be combined with START_DOOR)
+endif
+ifneq ($(START_STAGE),)
+ifneq ($(START_STAGE),4)
+$(error START_SKY needs START_STAGE=4)
+endif
+endif
+endif
 # Debian/Ubuntu: m68k-linux-gnu-*, Arch (AUR m68k-elf-binutils): m68k-elf-*. TOOLCHAIN_PREFIX=... picks another.
 TOOLCHAIN_PREFIX ?= $(or $(if $(shell command -v m68k-linux-gnu-as 2>/dev/null),m68k-linux-gnu-),$(if $(shell command -v m68k-elf-as 2>/dev/null),m68k-elf-),m68k-linux-gnu-)
 AS := $(TOOLCHAIN_PREFIX)as
@@ -15,7 +25,7 @@ LD := $(TOOLCHAIN_PREFIX)ld
 OBJCOPY := $(TOOLCHAIN_PREFIX)objcopy
 NM := $(TOOLCHAIN_PREFIX)nm
 
-ASFLAGS := -m68000 -I $(BUILD_DIR)/generated -I $(SRC_DIR) $(if $(NOBEAM),--defsym NOBEAM=1) $(if $(NOSND),--defsym NOSND=1) $(if $(PROF),--defsym PROF$(PROF)=1) $(if $(START_STAGE),--defsym START_STAGE=$(START_STAGE)) $(if $(START_EXIT),--defsym START_EXIT=1) $(if $(START_ROOM),--defsym TEST_ROOM=$(START_ROOM)) $(if $(START_FNUM),--defsym TEST_FNUM=$(START_FNUM)) $(if $(START_W3),--defsym TEST_W3=1) $(if $(PAUSESHOT),--defsym PAUSESHOT=1) $(if $(BOSSHP),--defsym BOSSHP=$(BOSSHP)) $(if $(START_DOOR),--defsym START_DOOR=$(START_DOOR) $(if $(START_STAGE),,--defsym START_STAGE=0)) $(if $(START_HEALTH),--defsym START_HEALTH=$(START_HEALTH))
+ASFLAGS := -m68000 -I $(BUILD_DIR)/generated -I $(SRC_DIR) $(if $(NOBEAM),--defsym NOBEAM=1) $(if $(NOSND),--defsym NOSND=1) $(if $(PROF),--defsym PROF$(PROF)=1) $(if $(START_STAGE),--defsym START_STAGE=$(START_STAGE),$(if $(START_SKY),--defsym START_STAGE=4)) $(if $(START_SKY),--defsym START_SKY=1) $(if $(START_EXIT),--defsym START_EXIT=1) $(if $(START_ROOM),--defsym TEST_ROOM=$(START_ROOM)) $(if $(START_FNUM),--defsym TEST_FNUM=$(START_FNUM)) $(if $(START_W3),--defsym TEST_W3=1) $(if $(PAUSESHOT),--defsym PAUSESHOT=1) $(if $(BOSSHP),--defsym BOSSHP=$(BOSSHP)) $(if $(START_DOOR),--defsym START_DOOR=$(START_DOOR) $(if $(START_STAGE),,--defsym START_STAGE=0)) $(if $(START_HEALTH),--defsym START_HEALTH=$(START_HEALTH))
 LDFLAGS := -T link.ld -nostdlib -e _start
 
 # `make` makes one thing: the disk image. Everything on the way to it stays in build/obj.
