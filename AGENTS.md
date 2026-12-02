@@ -1128,6 +1128,10 @@ damage, a table), read it from the disassembly rather than guessing.
   `fortobj.s`, `fortmore.s` and `fortboss.s` (8.2 KB), loaded by `fort_start`; the sky world's code is to
   share the hole (`.text.ovls`). Main code calls into them only in a fortress; `new_stage` clears the
   hammer in hand and the eggplant outside one (their code is in the overlay).
+  **Keeping under the limit**: new code for one part of the game goes into that part's overlay, not
+  `.text`. After adding code, look at `.text`'s size (`objdump -h build/obj/icarus.elf`) and boot the play
+  disk on EmuTOS 512k; a program much over 108 KB does not start (the sky world in `.text` made it 113 KB
+  and the game stopped starting). The steps to move the sky's code into its overlay are in PLAN.md.
 - Branches across the code: the first code no longer reaches the last with a 16-bit branch either
   (`check_reach.py` says so): such calls go through a stub in the middle (`draw_boss_far`,
   `draw_shop_far`, `nes_row_far`, `draw_sprite_far`, with `snd_stop`, `stage_music` and `stage_sound` in

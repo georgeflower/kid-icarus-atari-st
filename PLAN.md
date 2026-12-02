@@ -204,6 +204,42 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - The picture moves every second frame while scrolling (2 pixels at 30 a second). If that shows on the
   real machine: 16 buffers of 1 pixel do not fit; sync scrolling would be the way.
 
+### Next: the play build under the memory limit again
+
+Measured after the sky world came in: `make` builds `ICARUS.ST`, but it no longer starts on EmuTOS 512k
+(2,400 frames in Hatari and only the desktop). The program grew from 107,946 to 113,280 bytes because the
+sky world's code went into the program (`.text`) and not into the overlay hole meant for it; with the
+buffers, save slots, pack buffer and stack that is over the limit of about 392 KB. The last build known
+to start had a 107,946-byte program. The fix, in order:
+
+1. Put the sky's own code in the sky overlay: in `main.s`, wrap `.include "skyenemy.s"` (about 3.8 KB:
+   `sky_enemies` to `item_reset`) in `.section .text.ovls,"ax"` with a first label `ovls_start:` and
+   `.even` at its end, then `.text` again, as is done for the fortress files. `link.ld` and
+   `link_ovl.ld` already place `.text.ovls`; `check_reach.py` checks it from `ovls_start`.
+2. Move the other sky-only code there too (it is in `world2.s`, `pit.s` and `main.s`: `sky_loop`, the
+   sky's screen setup, `draw_sky`, the flight's extras), so the program comes back to 108 KB or less.
+   Keep in `.text` only what the rest of the game also calls; main code may call into the overlay only
+   while the sky world runs (the stubs `sky_enemies_far` and the `draw_sky` branch in `main.s`).
+3. Makefile: a rule for `$(DATA_DIR)/OVLS.DAT` as for `OVLF.DAT` (`objcopy -O binary -j .ovls`, then
+   `lzpack.py`), and add it to `OVL_FILES` and `DISK_FILES`. `make_w1.py`: `add_pack(21, "OVLS.DAT",
+   None)`, a name only (pack 20 is `SKY.DAT`).
+4. Load it: `moveq #21,%d0` and `bsr ovl_load` where the sky world starts, before its stage pack is read
+   (`ovl_load` reads into the scroll buffers' memory, as the packs do). The fortress's `ovl_load` of 19
+   then reads its own code back when a fortress starts, since `V_OVL` says which is in.
+5. Check: `objdump -h build/obj/icarus.elf` shows `.text` back near 108 KB and `.ovls` no larger than
+   the hole (the link's `ASSERT` stops it otherwise); boot the play disk in Hatari with EmuTOS 512k and
+   see the title; boot a `START_STAGE=3` build and a `START_SKY=1` play build, so both overlays load;
+   then the whole test suite and the sky tests (`sky_test.py`, `sky_flight.txt` and `sky_loop.txt` with
+   `--sky-motion`), which run with `link.ld` and must not change.
+6. If the program is still over: move the pause screen's pack (1.9 KB, in the program) to a file as the
+   entry screen's was, or put World 2's enemies (`w2enemy.s`, about 4.8 KB) into a third overlay loaded
+   when a World 2 stage starts.
+
+Also found in the same check: with enemies (`--sky-enemies`), `sky_flight.txt` matches the NES for 528
+frames, then the sky's second enemy slot differs (its target and x speed) from frame 529, and at frame
+677 the ST does not ask for Pit's hurt sound (`$0381` = `$80`). The commit's 380-frame comparison stays
+inside the part that matches. To look at once the build fits again.
+
 ## 4. Later
 
 - Integrate the sky world as a playable stage and port the area-9 ending scene.
