@@ -934,10 +934,14 @@ p3_little:
         bsr     p3_move                         | ($B950: every frame)
 p3_cent:
         move.l  %a2,-(%sp)
-        bsr     b_cent                          | $97F7
+        bsr.s   b_cent_long
         move.l  (%sp)+,%a2
-        bra     touch_pit_far                   | $DA41
+        far     touch_pit_far,%a0
+        jmp     (%a0)                           | $DA41
 9:      rts
+b_cent_long:
+        far     b_cent,%a0
+        jmp     (%a0)
 p3_l0:  move.b  FC(%a5),%d0                     | $BA4B: in frames 32 (slot $50) or 0 (slot $60) of 64
         moveq   #0x1F,%d1
         and.b   %d0,%d1
@@ -1015,11 +1019,17 @@ p3_struck:
         rts                                     | (Z clear)
 3:      clr.b   V_BOSSHP+1(%a5)
         move.b  #0x80,%d0                       | $E319, $E328
-        bsr     points
+        lea     ovlf_start(%pc),%a1
+        add.l   #points-ovlf_start,%a1
+        jsr     (%a1)
         lea     V_SCORE(%a5),%a0
-        bsr     add3
+        lea     ovlf_start(%pc),%a1
+        add.l   #add3-ovlf_start,%a1
+        jsr     (%a1)
         lea     V_SKILL(%a5),%a0
-        bsr     add3
+        lea     ovlf_start(%pc),%a1
+        add.l   #add3-ovlf_start,%a1
+        jsr     (%a1)
         lea     P3(%a5),%a2
         move.b  #0x80,P3_T(%a2)
         addq.b  #1,E_FL(%a2)
@@ -1177,7 +1187,9 @@ b2_hits:
 1:      lea     V_H2(%a5),%a2
         bsr     b_cent                          | $97F7
         lea     V_H2(%a5),%a2
-        bra     touch_pit_far                   | $DA41
+        lea     ovlf_start(%pc),%a1
+        add.l   #touch_pit-ovlf_start,%a1
+        jmp     (%a1)                           | $DA41
 
 | $B1A4: 5 for the hammer or a centurion's arrow, strength + 1 for Pit's own; at none left 8000 points,
 | the body away, and the burst from where his head was (slot $A0 = the first piece's place)
@@ -1243,7 +1255,9 @@ b2_body:
         movem.l %d7/%a3-%a4,-(%sp)
         bsr     b_cent                          | $97F7
         lea     B2D4(%a5),%a2
-        bsr     touch_pit_far                   | $DA41
+        lea     ovlf_start(%pc),%a1
+        add.l   #touch_pit-ovlf_start,%a1
+        jsr     (%a1)                           | $DA41
         movem.l (%sp)+,%d7/%a3-%a4
         move.b  B2D4+E_X(%a5),%d0
         move.b  %d0,7(%a3)

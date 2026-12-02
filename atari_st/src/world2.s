@@ -32,14 +32,14 @@ w2_off: clr.w   V_W2(%a5)
 
 | ---- a stage begins ($9A08) ------------------------------------------------------------------------
 w2_start:
-        lea     stage_table(%pc),%a3
+        far     stage_table,%a3
         add.l   #w2_table-stage_table,%a3
         move.w  V_STAGE(%a5),%d0
         subq.w  #4,%d0
         lsl.w   #4,%d0
         lea     0(%a3,%d0.w),%a4                | its entry: palette, doors; columns, blocks
 .ifdef START_SKY
-        lea     stage_table(%pc),%a4
+        far     stage_table,%a4
         add.l   #sky_table-stage_table,%a4
 .endif
         move.l  4(%a4),%d0
@@ -52,7 +52,7 @@ w2_start:
         move.l  16(%a4),%d0
         add.l   %a3,%d0
         move.l  %d0,V_STYPE2(%a5)
-        lea     stage_table(%pc),%a0
+        far     stage_table,%a0
         add.l   #sky_etab-stage_table,%a0
         move.l  %a0,V_ETAB(%a5)
         clr.b   V_SKYKILL(%a5)
@@ -62,8 +62,9 @@ w2_start:
         clr.w   V_SKYSC(%a5)
         clr.l   V_SKYBOSS(%a5)
         clr.l   V_SKYBOSS+4(%a5)
+        clr.b   V_SKYREADY(%a5)
 .else
-        lea     stage_table(%pc),%a0            | World 2's enemies: hearts' worth and damage by type
+        far     stage_table,%a0                 | World 2's enemies: hearts' worth and damage by type
         add.l   #w2_etab-stage_table,%a0
         move.l  %a0,V_ETAB(%a5)
 .endif
@@ -72,7 +73,7 @@ w2_start:
         moveq   #20,%d0
 .endif
         bsr     pack_get
-        lea     stage_table(%pc),%a1
+        far     stage_table,%a1
         add.l   #stage_buf-stage_table,%a1
         move.l  %a1,V_WMT(%a5)                  | block -> metatile, the map, the blocks
         lea     64(%a1),%a6
@@ -542,6 +543,8 @@ w2_sample:
 | stage's last screen. It never goes left.
 w2_camera:
 .ifdef START_SKY
+        tst.b   V_SKYSTATE(%a5)
+        bne.s   1f
         btst    #0,V_FC+1(%a5)
         bne.s   1f
         addq.w  #1,V_CX(%a5)

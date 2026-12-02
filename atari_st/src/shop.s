@@ -422,7 +422,7 @@ shop_9:
         bmi     shop_thanks
         bsr     room_pit                        | $80B2: Pit, and the door ends it
         beq     room_leave
-        bsr     arrows                          | $90F0
+        bsr     arrows_far                      | $90F0
         bsr     haggle                          | $8C5E
         bsr     keeper
         bsr     items
@@ -457,7 +457,7 @@ shop_thanks:
         bra     shop_stock
 2:      bsr     room_pit                        | $8C1B
         beq     room_leave
-        bsr     arrows
+        bsr     arrows_far
         bra     keeper
 
 | $9067: the black market: one sale, then only the keeper
@@ -467,7 +467,7 @@ bm_9:
         bne.s   2f
         bsr     room_pit
         beq     room_leave
-        bsr     arrows
+        bsr     arrows_far
         bsr     keeper
         bsr     items
         bsr     items_left
@@ -503,7 +503,7 @@ bm_after:
         bsr     skill_sub
 2:      bsr     room_pit                        | $905C
         beq     room_leave
-        bsr     arrows
+        bsr     arrows_far
         bra     keeper
 
 | $8C5E: haggling (the second pad's A and B: the H key), once a visit

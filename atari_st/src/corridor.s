@@ -9,7 +9,7 @@
 | animation.
 
 corridor:
-        bsr     wait_vbl                        | the picture: black, then the corridor in 1-1's colours
+        bsr     wait_vbl_far                    | the picture: black, then the corridor in 1-1's colours
         move.l  V_WIN(%a5),%a0
         move.w  #200*LINE/4-1,%d0
 1:      clr.l   (%a0)+
@@ -50,7 +50,7 @@ corr_rooms:
 2:      move.w  (%a0)+,(%a1)+
         dbra    %d0,2b
         moveq   #7,%d7                          | (8 frames of black, as the NES)
-3:      bsr     wait_vbl
+3:      bsr     wait_vbl_far
         dbra    %d7,3b
         bsr.s   corr_which
         bmi.s   22f
@@ -100,14 +100,14 @@ corr_rooms:
 .ifdef CORRTEST
         move.w  #FCSET,V_FC(%a5)                | the NES's frame counter there (it stops during the 8 black frames)
 .endif
-        bsr     wait_vbl                        | the setting-up frame: Pit placed, not moved
+        bsr     wait_vbl_far                    | the setting-up frame: Pit placed, not moved
         bsr     draw_pit
         addq.w  #1,V_FC(%a5)
 .ifdef CORRTEST
         bsr     corr_log
 .endif
 c_frame:
-        bsr     wait_vbl
+        bsr     wait_vbl_far
         move.w  V_K(%a5),%d0
         bsr     restore_sprites
         bsr     text_step                       | the chambers' text ($95D4), before the corridor's code

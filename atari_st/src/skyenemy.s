@@ -18,7 +18,7 @@ sky_enemies:
         cmp.w   #14,%d0
         bcs.s   1f
         cmp.b   #0xFC,V_CX+1(%a5)
-        bcc.s   2f
+        bcs.s   2f
         bra     sky_boss
 1:      bsr     sky_first
         bsr     sky_second
@@ -704,25 +704,25 @@ sky_shot_gone:
 | The boss enters at screen 14, column $FC. Its health is the flags byte of slot $07C4; the NES decrements
 | that byte by Pit's strength damage and advances $81 through the death/burst/treasure states.
 sky_boss:
+        tst.b   V_SKYREADY(%a5)
+        bne.s   sky_boss_ready
+        bsr     sky_boss_load
+sky_boss_ready:
         tst.b   V_SKYSTATE(%a5)
-        bne.s   1f
-        move.b  #0x70,V_SKYBOSS(%a5)
-        move.b  #0x96,V_SKYBOSS+1(%a5)
-        clr.b   V_SKYBOSS+2(%a5)
-        move.b  #0xC0,V_SKYBOSS+3(%a5)
-        clr.b   V_SKYBOSS+4(%a5)
-        clr.b   V_SKYBOSS+5(%a5)
-        move.b  #1,V_SKYSTATE(%a5)
-        move.b  #0x96,V_SKYHP(%a5)
-        clr.b   V_SKYHP+1(%a5)
-1:      cmp.b   #1,V_SKYSTATE(%a5)
-        bne.w   4f
+        bne.s   sky_boss_active
+        bsr     sky_boss_init
+sky_boss_active:
+        cmp.b   #1,V_SKYSTATE(%a5)
+        bne.w   sky_boss_states
         cmp.b   #0xB8,V_PX+1(%a5)
-        bcs.s   2f
+        bcs.s   1f
         subq.b  #2,V_PX+1(%a5)
-2:      lea     V_SKYBOSS(%a5),%a2
+1:      bsr     sky_medusa_rays
+        bsr     sky_medusa_projectiles
+        bsr     sky_medusa_flash
+        lea     V_SKYBOSS(%a5),%a2
         sky_call hit_all
-        bne.s   3f
+        bne.w   sky_boss_done
         move.b  #0xF8,(%a0)
         moveq   #0,%d0
         move.b  V_STR+1(%a5),%d0
@@ -730,45 +730,335 @@ sky_boss:
         far     sky_boss_damage,%a1
         move.b  0(%a1,%d0.w),%d0
         sub.b   %d0,E_FL(%a2)
+        scs     %d1
         move.b  E_FL(%a2),V_SKYHP(%a5)
         clr.b   V_SKYHP+1(%a5)
         move.b  #16,V_SKYBOSS+4(%a5)
-        snd     4,0x01
-        tst.b   E_FL(%a2)
-        bpl.w   9f
-        clr.b   V_SKYSTATE(%a5)
-        bra.w   9f
-3:      sky_call touch_pit
-        move.b  FC(%a5),%d0
-        and.b   #0x7F,%d0
-        bne.s   9f
-        move.b  V_PX+1(%a5),%d0
-        cmp.b   E_X(%a2),%d0
-        bcc.s   1f
-        move.b  #0x02,E_TG(%a2)
-        bra.s   2f
-1:      move.b  #0x0D,E_TG(%a2)
-2:      sky_call move_obj
-        bra.s   9f
-4:      cmp.b   #0,V_SKYSTATE(%a5)
-        bne.s   5f
+        snd     4,0x04
+        tst.b   %d1
+        beq.s   sky_boss_done
         move.b  #2,V_SKYSTATE(%a5)
         clr.w   V_FC(%a5)
-        move.b  #0x80,V_SKYBOSS+4(%a5)
-        bra.s   9f
-5:      cmp.b   #2,V_SKYSTATE(%a5)
-        bne.s   6f
-        subq.b  #1,V_SKYBOSS+4(%a5)
-        bne.s   9f
+        bra.s   sky_boss_done
+
+sky_boss_states:
+        cmp.b   #2,V_SKYSTATE(%a5)
+        bne.s   2f
+        tst.b   V_FC(%a5)
+        beq.s   sky_boss_done
         move.b  #3,V_SKYSTATE(%a5)
-        bra.s   9f
-6:      cmp.b   #3,V_SKYSTATE(%a5)
-        bne.s   9f
+        move.b  #0xFF,V_SKYBOSS+4(%a5)
+        bra.s   sky_boss_done
+2:      cmp.b   #3,V_SKYSTATE(%a5)
+        bne.s   3f
+        bsr     sky_medusa_flash
+        cmp.b   #1,V_SKYBOSS+4(%a5)
+        bne.s   sky_boss_done
         move.b  #4,V_SKYSTATE(%a5)
+        move.b  #0xFF,V_SKYBOSS+4(%a5)
+        snd     4,0x20
+        bra.s   sky_boss_done
+3:      cmp.b   #4,V_SKYSTATE(%a5)
+        bne.s   sky_boss_done
+        cmp.b   #0xF4,V_PX+1(%a5)
+        bcs.s   sky_boss_done
         move.b  #0x80,V_SKYEND(%a5)
-        move.b  #0x80,V_SKYHP(%a5)
-        snd     4,0x10
-9:      move.b  E_FL(%a2),V_SKYHP(%a5)
+sky_boss_done:
+        lea     V_SKYBOSS(%a5),%a2
+        move.b  E_FL(%a2),V_SKYHP(%a5)
+        bsr     sky_boss_sync
+        rts
+
+| $AEF2: rotate Medusa's rays, then update their y/x coordinates from the ROM's sine table.
+sky_medusa_rays:
+        subq.b  #1,V_SKYOBJ+2(%a5)
+        addq.b  #1,V_SKYOBJ+1(%a5)
+        bne.w   1f
+.ifdef TEST_SKY_ENEMIES
+        bsr     test_sky_random
+.else
+        bsr     random
+.endif
+        moveq   #0x10,%d1
+        lsr.b   #1,%d0
+        bcc.s   2f
+        moveq   #8,%d1
+        lsr.b   #1,%d0
+        bcc.s   3f
+        moveq   #0,%d1
+        bra.s   3f
+2:      lsr.b   #1,%d0
+        bcc.s   3f
+        moveq   #0,%d1
+3:      move.b  %d1,V_SKYOBJ+3(%a5)
+1:      cmp.b   #0xE0,V_SKYOBJ+1(%a5)
+bcc.w   sky_medusa_rays_end
+        btst    #6,V_SKYOBJ(%a5)
+beq.s   sky_medusa_rays_end
+        move.b  V_SKYOBJ+2(%a5),V_SKYOBJ+7(%a5)
+        cmp.b   #0xC0,V_SKYOBJ+2(%a5)
+        bcc.s   4f
+        moveq   #0,%d0
+        move.b  V_SKYOBJ+1(%a5),%d0
+        add.b   V_SKYOBJ+3(%a5),%d0
+        and.w   #0x00FF,%d0
+        far     sky_boss_sine,%a0
+        move.b  0(%a0,%d0.w),V_SKYOBJ+4(%a5)
+        bra.s   5f
+4:      move.b  #0xF8,V_SKYOBJ+4(%a5)
+5:      lea     V_SKYOBJ+8(%a5),%a2
+        moveq   #2,%d2
+        moveq   #12,%d3
+6:      move.b  V_SKYOBJ+2(%a5),%d0
+        add.b   %d2,%d0
+        move.b  %d0,3(%a2)
+        cmp.b   #0xC0,%d0
+        bcc.s   7f
+        moveq   #0,%d0
+        move.b  V_SKYOBJ+1(%a5),%d0
+        sub.b   %d2,%d0
+        add.b   V_SKYOBJ+3(%a5),%d0
+        and.w   #0x00FF,%d0
+        far     sky_boss_sine,%a0
+        move.b  0(%a0,%d0.w),(%a2)
+        bra.s   8f
+7:      move.b  #0xF8,(%a2)
+8:      addq.w  #4,%a2
+        addq.b  #2,%d2
+        subq.w  #1,%d3
+        bne.s   6b
+9:      bsr     sky_medusa_ray_collision
+        rts
+sky_medusa_rays_end:
+        rts
+
+sky_medusa_ray_collision:
+        movem.l %d6/%a2,-(%sp)
+        lea     V_SKYOBJ+4(%a5),%a2
+        bsr.s   1f
+        lea     V_SKYOBJ+8(%a5),%a2
+        moveq   #11,%d6
+2:      bsr.s   1f
+        lea     4(%a2),%a2
+        dbra    %d6,2b
+        movem.l (%sp)+,%d6/%a2
+        rts
+1:      bsr     sky_medusa_collision
+        tst.b   %d0
+        bne.s   3f
+        moveq   #3,%d1
+        bsr     sky_medusa_hit_pit
+3:      rts
+
+| $AFF9/$B08A: four 8.8 projectiles aimed at Pit. Each NES slot is nine bytes.
+sky_medusa_projectiles:
+        moveq   #0,%d0
+        move.b  FC(%a5),%d0
+        and.b   #0x1F,%d0
+        bne.s   1f
+        moveq   #0,%d0
+        move.b  FC(%a5),%d0
+        lsr.b   #5,%d0
+        and.w   #3,%d0
+        mulu    #9,%d0
+        lea     V_SKYOBJ+64(%a5),%a2
+        adda.w  %d0,%a2
+        bsr     sky_medusa_spawn
+1:      lea     V_SKYOBJ+64(%a5),%a2
+        moveq   #3,%d7
+2:      move.b  1(%a2),%d0
+        beq.s   5f
+        bmi.s   5f
+        move.b  2(%a2),%d0
+        add.b   6(%a2),%d0
+        scs     %d2
+        move.b  %d0,2(%a2)
+        and.b   #1,%d2
+        move.b  (%a2),%d0
+        add.b   5(%a2),%d0
+        add.b   %d2,%d0
+        move.b  %d0,(%a2)
+        move.b  4(%a2),%d0
+        add.b   8(%a2),%d0
+        scs     %d2
+        move.b  %d0,4(%a2)
+        and.b   #1,%d2
+        move.b  3(%a2),%d0
+        add.b   7(%a2),%d0
+        add.b   %d2,%d0
+        move.b  %d0,3(%a2)
+        cmp.b   #0xF0,(%a2)
+        bcc.s   4f
+        cmp.b   #0xC0,3(%a2)
+        bcc.s   4f
+        bra.s   5f
+4:      clr.b   1(%a2)
+5:      lea     9(%a2),%a2
+        dbra    %d7,2b
+        lea     V_SKYOBJ+64(%a5),%a2
+        moveq   #3,%d7
+6:      move.b  1(%a2),%d0
+        and.b   #0x40,%d0
+        beq.s   8f
+        bsr     sky_medusa_collision
+        tst.b   %d0
+        bne.s   8f
+        move.b  V_AW+1(%a5),%d0
+        bne.s   7f
+        tst.b   V_XS+1(%a5)
+        bmi.s   7f
+        move.b  #0x80,1(%a2)
+        bra.s   8f
+7:      moveq   #5,%d1
+        bsr     sky_medusa_hit_pit
+8:      lea     9(%a2),%a2
+        dbra    %d7,6b
+        rts
+
+| $D9BE: projectile overlap with Pit; then $B111 either reflects it or hurts Pit.
+sky_medusa_collision:
+        moveq   #1,%d0
+        move.b  V_PY+1(%a5),%d1
+        sub.b   (%a2),%d1
+        bcc.s   1f
+        not.b   %d1
+1:      cmp.b   #12,%d1
+        bcc.s   9f
+        move.b  V_PX+1(%a5),%d1
+        sub.b   3(%a2),%d1
+        bcc.s   2f
+        not.b   %d1
+2:      cmp.b   #8,%d1
+        bcc.s   9f
+        moveq   #0,%d0
+9:      rts
+
+sky_medusa_hit_pit:
+        tst.w   V_PITDEAD(%a5)
+        bne.s   9f
+        tst.b   V_INV+1(%a5)
+        bne.s   9f
+        cmp.b   #12,V_PX+1(%a5)
+        bcs.s   1f
+        sub.b   #8,V_PX+1(%a5)
+1:      move.b  #0x7F,V_INV+1(%a5)
+        snd     2,0x40
+move.w  %d1,-(%sp)
+        bsr     skill_hurt
+move.w  (%sp)+,%d1
+        moveq   #0,%d0
+        move.b  V_HEALTH+1(%a5),%d0
+sub.b   %d1,%d0
+        bcc.s   2f
+        moveq   #0,%d0
+2:      move.b  %d0,V_HEALTH+1(%a5)
+        bsr     health_out
+9:      rts
+
+sky_medusa_spawn:
+        move.b  #0xC0,3(%a2)
+        moveq   #0,%d0
+        move.b  V_PX+1(%a5),%d0
+        move.w  #0xC0,%d1
+        sub.b   %d0,%d1
+        beq.s   9f
+        bcs.s   9f
+        move.b  #0x40,1(%a2)
+        move.b  #0x70,(%a2)
+        moveq   #0,%d2
+        move.b  V_PY+1(%a5),%d2
+        moveq   #0x70,%d3
+        sub.b   %d2,%d3
+        bcc.s   1f
+        neg.b   %d3
+        moveq   #8,%d4
+        bra.s   2f
+1:      moveq   #0,%d4
+2:      moveq   #0,%d0
+        move.b  %d3,%d0
+        lsl.l   #8,%d0
+        divu.w  %d1,%d0
+        lsr.w   #6,%d0
+        and.w   #7,%d0
+        add.w   %d4,%d0
+        lsl.w   #2,%d0
+        far     sky_boss_vel,%a0
+        move.b  0(%a0,%d0.w),6(%a2)
+        move.b  1(%a0,%d0.w),5(%a2)
+        move.b  2(%a0,%d0.w),8(%a2)
+        move.b  3(%a0,%d0.w),7(%a2)
+9:      rts
+
+| $AE36: the shared flash timer used by the hit and burst animations.
+sky_medusa_flash:
+        tst.b   V_SKYBOSS+4(%a5)
+        beq.s   9f
+        subq.b  #1,V_SKYBOSS+4(%a5)
+9:      rts
+
+sky_boss_load:
+        lea     V_G2(%a5),%a0
+        lea     V_SKYOBJ(%a5),%a1
+        moveq   #63,%d0
+1:      move.b  (%a0)+,(%a1)+
+        dbra    %d0,1b
+        lea     V_FLK(%a5),%a0
+        moveq   #31,%d0
+1:      move.b  (%a0)+,(%a1)+
+        dbra    %d0,1b
+        lea     V_EN(%a5),%a0
+        moveq   #31,%d0
+1:      move.b  (%a0)+,(%a1)+
+        dbra    %d0,1b
+        move.b  #1,V_SKYREADY(%a5)
+        rts
+
+sky_boss_sync:
+        lea     V_SKYOBJ(%a5),%a0
+        lea     V_G2(%a5),%a1
+        moveq   #63,%d0
+1:      move.b  (%a0)+,(%a1)+
+        dbra    %d0,1b
+        lea     V_FLK(%a5),%a1
+        moveq   #31,%d0
+1:      move.b  (%a0)+,(%a1)+
+        dbra    %d0,1b
+        lea     V_EN(%a5),%a1
+        moveq   #31,%d0
+1:      move.b  (%a0)+,(%a1)+
+        dbra    %d0,1b
+        rts
+
+sky_boss_init:
+        move.b  #0x40,V_SKYOBJ(%a5)
+        clr.b   V_SKYOBJ+1(%a5)
+        move.b  #0xC0,V_SKYOBJ+2(%a5)
+        bsr     random
+        moveq   #0x10,%d1
+        lsr.b   #1,%d0
+        bcc.s   1f
+        moveq   #8,%d1
+        lsr.b   #1,%d0
+        bcc.s   2f
+        moveq   #0,%d1
+        bra.s   2f
+1:      lsr.b   #1,%d0
+        bcc.s   2f
+        moveq   #0,%d1
+2:      move.b  %d1,V_SKYOBJ+3(%a5)
+        lea     V_SKYOBJ+64(%a5),%a0
+        moveq   #35,%d0
+1:      clr.b   (%a0)+
+        dbra    %d0,1b
+        move.b  #0x70,V_SKYBOSS(%a5)
+        move.b  #0x96,V_SKYBOSS+1(%a5)
+        clr.b   V_SKYBOSS+2(%a5)
+        move.b  #0xC0,V_SKYBOSS+3(%a5)
+        clr.b   V_SKYBOSS+4(%a5)
+        move.b  #1,V_SKYSTATE(%a5)
+        move.b  #0x96,V_SKYHP(%a5)
+        clr.b   V_SKYHP+1(%a5)
+        clr.b   V_FC+1(%a5)
         rts
 
 | Render the generated 16x24 sky poses. The NES positions the component sprites relative to the object's

@@ -119,6 +119,9 @@ def run_nes(rom, steps, frames, start=None, state=None):
                                                     nes.ram[0x81], nes.ram[0x7C5], nes.ram[0x7C6], nes.ram[0xAB],
                                                     nes.ram[0x76], nes.ram[0x77]])
     out = []
+    ray_random = [0]
+    if SKY_ENEMIES:
+        RAY_RNG.clear()
     prev_rng = nes.ram[0x26]                    # a frame's logic uses $26 as the frame before left it
     prev_ef = nes.ram[0xEF]
     cam0 = None
@@ -131,12 +134,19 @@ def run_nes(rom, steps, frames, start=None, state=None):
         for k in range(6):
             if m.ram[0x380 + k]:
                 req[k] = m.ram[0x380 + k]
+
+    def medusa_random_hook(m):
+        ray_random[0] = m.ram[0x26]
+
     nes.hooks = dict(hooks_extra)
     nes.hooks[0xC85E] = sound_hook
+    if SKY_ENEMIES:
+        nes.hooks[0xAC97] = medusa_random_hook
     for n, b in steps:
         nes.pad = nesrun.parse_buttons(b)
         for _ in range(n):
             frame_fc = (nes.ram[0x15] << 8) | nes.ram[0x14]
+            ray_random[0] = 0
             nes.frame()
             if nes.ram[0x14] == last_fc:        # a lag frame: the NES did not finish its logic in time
                 LAGS += 1
@@ -175,9 +185,13 @@ def run_nes(rom, steps, frames, start=None, state=None):
             item = tuple(nes.ram[0x750:0x754]) + (nes.ram[0x14F], nes.ram[0x3E])    # the stage's item, the
             out.append((nes.ram[0x723], nes.ram[0x720], fd, arr, en, extra, flk, g2, sc, fl, tuple(req), item,
                         nes.ram[0xC9], tuple(nes.ram[0x7F0:0x7F4]), nes.ram[0x81], nes.ram[0x7C5],
-                        nes.ram[0x7C6], nes.ram[0xAB]))
+                        nes.ram[0x7C6], nes.ram[0xAB], tuple(nes.ram[0x7C4:0x7CC])))
+            if SKY_ENEMIES:
+                out[-1] += tuple(nes.ram[a] for a in (0x1E, 0x1C, 0x1F, 0x728, 0xA6))
             req[:] = [0] * 6
             RNG.append(prev_rng)
+            if SKY_ENEMIES:
+                RAY_RNG.append(ray_random[0])
             EFS.append(prev_ef)                 # ($EF too: the engine changes it after the frame's logic)
             prev_rng = nes.ram[0x26]
             prev_ef = nes.ram[0xEF]
@@ -203,6 +217,7 @@ NO_ENEMIES = False                              # --no-enemies: the fortress's l
 SKY_MOTION = False                              # sky check build: flight and arrows without enemies
 SKY_ENEMIES = False                             # compare the sky enemies as well as flight
 RNG = []                                        # the NES's $26 each frame, for the test build
+RAY_RNG = []                                    # the value returned by Medusa's $AC93 call, when it occurs
 EFS = []                                        # and its $EF (the sound code's random bits)
 FCS = []                                        # the NES's 16-bit frame counter for each completed frame
 
@@ -217,6 +232,9 @@ def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
          "test_fc:", "        .word " + ",".join("%d" % v for v in (FCS[:frames] or [fc0])), "        .even",
          "test_input:", "        .word 1,0"]
     if SKY_ENEMIES:
+        L.insert(0, "test_ray_rng:")
+        L.insert(1, "        .byte " + ",".join("%d" % v for v in (RAY_RNG[:frames] or [0])))
+        L.insert(2, "        .even")
         L.insert(0, "TEST_SKY_ENEMIES = 1")
     if start:
         L = ["TEST_PX0 = %d" % start[0], "TEST_PY0 = %d" % start[1]] + L
@@ -262,7 +280,7 @@ def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
     d = open(log, "rb").read()
     record_format = ">4H8B16B2BH16B16B6B16B6B8B4B4B"
     if SKY_ENEMIES:
-        record_format = ">4H8B16B2BH16B64B6B16B6B8B4B4B"
+        record_format = ">4H8B16B2BH16B64B6B16B6B8B4B4B8B5H"
     record_size = struct.calcsize(record_format)
     return [struct.unpack(record_format, d[i:i + record_size])
             for i in range(0, len(d), record_size)]
@@ -320,7 +338,7 @@ def main():
     snd_bad = []
     for i, (a, b) in enumerate(zip(nes, st)):
         nx, ny, nfd, narr, nen, nextra, nflk, ng2, nsc, nfl, nreq, nitem, nskykill, nskyshot, \
-            nskystate, nskyhp1, nskyhp2, nskyend = a
+            nskystate, nskyhp1, nskyhp2, nskyend, nskyboss, *nsky_pit = a
         shift = 48 if SKY_ENEMIES else 0
         sitem = b[91 + shift:97 + shift]
         def item(v):         # the item when it is there (flags' low bits), else only its flags; hammers, timer
@@ -343,6 +361,8 @@ def main():
         sskykill = b[97 + shift]
         sskyshot = b[99 + shift:103 + shift]
         sskystate, sskyhp1, sskyhp2, sskyend = b[103 + shift:107 + shift]
+        sskyboss = b[107 + shift:115 + shift]
+        ssky_pit = b[115 + shift:125 + shift]
         if nreq != sreq:
             snd_bad.append((i, nreq, sreq))
         # camera: NES FD/$1A count down as the ST's world line does
@@ -364,7 +384,9 @@ def main():
                 and tuple(nextra) == tuple(sextra) and tuple(nsc) == ssc and item(nitem) == item(sitem)
                 and (not SKY_ENEMIES or (nskykill == sskykill and nskyshot == sskyshot
                                          and (nskystate, nskyhp1, nskyhp2, nskyend)
-                                         == (sskystate, sskyhp1, sskyhp2, sskyend))))
+                                         == (sskystate, sskyhp1, sskyhp2, sskyend)
+                                         and tuple(nskyboss) == tuple(sskyboss)
+                                         and tuple(nsky_pit) == tuple(ssky_pit))))
         if os.environ.get("SHOWF") and int(os.environ["SHOWF"]) - 4 <= i <= int(os.environ["SHOWF"]):
             print("frame %4d  NES %s %s %s  ST %s %s %s" % (i, nx, ny, tuple(nextra), sx, sy, tuple(sextra)))
         if not same:
@@ -388,6 +410,12 @@ def main():
                     print("frame %4d  sky boss state/health/end: NES %s  ST %s" %
                           (i, (nskystate, nskyhp1, nskyhp2, nskyend),
                            (sskystate, sskyhp1, sskyhp2, sskyend)))
+                if SKY_ENEMIES and tuple(nskyboss) != tuple(sskyboss):
+                    print("frame %4d  sky boss slot: NES %s  ST %s" %
+                          (i, nskyboss, tuple(sskyboss)))
+                if SKY_ENEMIES and tuple(nsky_pit) != tuple(ssky_pit):
+                    print("frame %4d  sky Pit state/speed/arrow-wait/invulnerability/health: NES %s  ST %s" %
+                          (i, tuple(nsky_pit), tuple(ssky_pit)))
                 print("frame %4d  NES x %3d y %3d cam -%d %s %s %s %s %s fl %s\n            ST  x %3d y %3d cam -%d %s %s %s %s %s fl %s"
                       % (i, nx, ny, dn or 0, arrows(narr), enemies(nen), nextra, enemies(nflk), str(enemies(ng2)) + " score/skill %s" % (nsc,), arrows(nfl),
                          sx, sy, ds, arrows(sarr), enemies(sen), sextra, enemies(sflk), str(enemies(sg2)) + " score/skill %s" % (ssc,), arrows(sfl)))

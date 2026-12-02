@@ -309,11 +309,13 @@ V_SKYSTATE      = V_WHUD+147            | .b  sky boss state ($81)
 V_SKYHP         = V_WHUD+148            | 2 bytes: boss slot flags/target ($07C5-$07C6)
 V_SKYEND        = V_WHUD+150            | .b  sky-world completion flag ($AB)
 V_SKYSC         = V_WHUD+152            | .w  sky's cumulative screen index across its loop
-V_SKYBOSS       = V_WHUD+154            | 8 bytes: boss object ($07C4-$07CB)
-V_SKYTOP        = V_SKYBOSS+8           | .b  sky steering bounds (shares V_CLINE with the text scratch)
-V_SKYBOT        = V_SKYBOSS+9           | .b
-V_CLINE         = V_SKYBOSS+8           | 8-byte scratch line shared by corridor and password text
-V_SIZE          = V_CLINE+8
+V_SKYTOP        = V_WHUD+162            | .b  sky steering bounds (shares V_CLINE with the text scratch)
+V_SKYBOT        = V_WHUD+163            | .b
+V_CLINE         = V_WHUD+162            | 8-byte scratch line shared by corridor and password text
+V_SKYOBJ        = V_CLINE+8             | 128 bytes: contiguous mirror of NES $0760-$07DF during the boss
+V_SKYBOSS       = V_SKYOBJ+0x64         | 8 bytes: boss object ($07C4-$07CB)
+V_SKYREADY      = V_SKYOBJ+128          | .b  the boss RAM mirror has been loaded
+V_SIZE          = V_SKYREADY+2          | keep the following workspace word-aligned
 .ifdef DISKDATA
 PACKSIZE        = (PACK_RES+255) & -256         | the pack buffer: what has to stay (disk.s)
 .else
@@ -322,7 +324,7 @@ PACKSIZE        = 0
 SAVESIZE        = 2*SLOTS*SLOT                  | two areas: only two buffers have sprites at a time
 .ifdef TEST
 .ifdef TEST_SKY_ENEMIES
-TESTSIZE        = TEST_FRAMES*160
+TESTSIZE        = TEST_FRAMES*178
 .else
 TESTSIZE        = TEST_FRAMES*112               | as REC in test.s
 .endif
@@ -359,8 +361,9 @@ CHECKLOG        = 1
         move.b  #\bits,V_SREQ+\reg(%a5)
         .endm
         .macro  far sym, reg
-        lea     _start(%pc),\reg
-        add.l   #\sym,\reg
+.Lfar\@:
+        lea     .Lfar\@(%pc),\reg
+        add.l   #\sym-.Lfar\@,\reg
         .endm
 
         .section .text.boot,"ax"

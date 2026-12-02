@@ -1374,6 +1374,14 @@ def main():
     W2L.append("sky_etab:                       | hearts, damage, hit points by type / 8")
     for address in (0xBF4F, 0xBF5F, 0xBF3F):
         W2L.append("        .byte " + ",".join("%d" % sky.b(address + i) for i in range(16)))
+    W2L.append("sky_boss_vel:")
+    for offset in range(0, 56, 16):
+        W2L.append("        .byte " + ",".join(
+            "%d" % sky.b(0xB204 + i) for i in range(offset, min(offset + 16, 56))))
+    W2L.append("sky_boss_sine:")
+    for offset in range(0, 256, 16):
+        W2L.append("        .byte " + ",".join(
+            "%d" % sky.b(0xB240 + i) for i in range(offset, offset + 16)))
     add_pack(20, "SKY.DAT", packed)
     report.append("sky: %d columns, %d blocks, %d bytes packed to %d" %
                   (cols, nblocks, raw_size, len(packed)))

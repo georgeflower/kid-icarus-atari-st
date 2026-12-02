@@ -79,7 +79,7 @@ chamber:
         moveq   #3,%d1
         move.w  %d1,V_K(%a5)
         move.w  V_DISP(%a5),%d0
-        bsr     window
+        bsr     window_far
         move.l  %a0,V_WIN(%a5)
         moveq   #0,%d0
         bsr     room_draw
@@ -98,7 +98,7 @@ chamber:
         move.w  %d0,V_FHUD+4(%a5)
         bsr     room_copies
         move.l  V_WIN(%a5),%a0                  | buffer 3 shown
-        bsr     set_base
+        bsr     set_base_far
         move.w  #0x99,V_PY(%a5)                 | $81C2: Pit at (153, 200) facing left
         move.w  #0xC8,V_PX(%a5)
         move.b  #0xFF,XS(%a5)
@@ -259,7 +259,7 @@ r_leave:
 r_show:
         bsr     room_turn                       | (fortress.s)
         bsr     room_text                       | the words (background: after the sprites are put back)
-        bsr     draw_sprites
+        bsr     draw_sprites_far
         bsr     draw_pots
         bsr     draw_lair
         bsr     draw_shop

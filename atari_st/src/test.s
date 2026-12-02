@@ -5,6 +5,7 @@ T_LEFT  = 4
 T_BUT   = 6
 T_FRAME = 8
 T_PREV  = 10
+T_RNGFC = 12
 
 test_pad:
         lea     V_TV(%a5),%a4
@@ -33,14 +34,45 @@ test_pad:
 test_random:
         lea     V_TV(%a5),%a4
         move.w  T_FRAME(%a4),%d0
+        cmp.w   T_RNGFC(%a4),%d0
+        beq.s   1f
+        move.w  %d0,T_RNGFC(%a4)
         cmp.w   #TEST_FRAMES,%d0
-        bcc.s   9f
+        bcc.s   2f
         lea     stage_table(%pc),%a0             | (far)
         add.l   #test_rng-stage_table,%a0
         move.b  0(%a0,%d0.w),V_RNG+1(%a5)
-        add.l   #test_ef-test_rng,%a0           | and its $EF
+        bra.s   2f
+1:      move.b  V_RNG+1(%a5),%d0
+        move.b  %d0,%d1
+        lsr.b   #2,%d0
+        lsl.b   #7,%d1
+        or.b    %d1,%d0
+        add.b   #0x23,%d0
+        move.b  %d0,V_RNG+1(%a5)
+2:      move.w  T_FRAME(%a4),%d0
+        cmp.w   #TEST_FRAMES,%d0
+        bcc.s   3f
+        lea     stage_table(%pc),%a0             | (far)
+        add.l   #test_ef-stage_table,%a0
         move.b  0(%a0,%d0.w),V_EF(%a5)
-9:      rts
+3:      moveq   #0,%d0
+        move.b  V_RNG+1(%a5),%d0
+        rts
+
+.ifdef TEST_SKY_ENEMIES
+test_sky_random:
+        lea     V_TV(%a5),%a4
+        move.w  T_FRAME(%a4),%d0
+        cmp.w   #TEST_FRAMES,%d0
+        bcc.s   1f
+        lea     stage_table(%pc),%a0
+        add.l   #test_ray_rng-stage_table,%a0
+        move.b  0(%a0,%d0.w),V_RNG+1(%a5)
+1:      moveq   #0,%d0
+        move.b  V_RNG+1(%a5),%d0
+        rts
+.endif
 
 test_frame_counter:
         lea     V_TV(%a5),%a4
@@ -54,7 +86,7 @@ test_frame_counter:
 9:      rts
 
 .ifdef TEST_SKY_ENEMIES
-REC     = 160
+REC     = 178
 .else
 REC     = 112                           | bytes logged a frame
 .endif
@@ -172,10 +204,20 @@ test_init:
         move.b  (%a0)+,V_SKYEND(%a5)
         move.b  (%a0)+,V_SKYTOP(%a5)
         move.b  (%a0)+,V_SKYBOT(%a5)
-        lea     V_EN+4(%a5),%a1
-        lea     V_SKYBOSS(%a5),%a2
-        move.l  (%a1)+,(%a2)+
-        move.l  (%a1),(%a2)
+        lea     V_G2(%a5),%a0
+        lea     V_SKYOBJ(%a5),%a1
+        moveq   #63,%d0
+1:      move.b  (%a0)+,(%a1)+
+        dbra    %d0,1b
+        lea     V_FLK(%a5),%a0
+        moveq   #31,%d0
+1:      move.b  (%a0)+,(%a1)+
+        dbra    %d0,1b
+        lea     V_EN(%a5),%a0
+        moveq   #31,%d0
+1:      move.b  (%a0)+,(%a1)+
+        dbra    %d0,1b
+        move.b  #1,V_SKYREADY(%a5)
 .endif
         cmp.w   #3,V_STAGE(%a5)                 | the fortress: $0760-$07DF are its eight slots
         bne.s   6f
@@ -203,6 +245,7 @@ test_init:
         clr.w   T_LEFT(%a4)
         clr.w   T_FRAME(%a4)
         clr.w   T_PREV(%a4)
+        move.w  #-1,T_RNGFC(%a4)
         rts
 
 | Z clear when the script has ended
@@ -324,6 +367,15 @@ test_log:
         move.b  V_SKYHP(%a5),(%a0)+
         move.b  V_SKYHP+1(%a5),(%a0)+
         move.b  V_SKYEND(%a5),(%a0)+
+.ifdef TEST_SKY_ENEMIES
+        move.l  V_SKYBOSS(%a5),(%a0)+
+        move.l  V_SKYBOSS+4(%a5),(%a0)+
+        move.w  V_ST(%a5),(%a0)+
+        move.w  V_XS(%a5),(%a0)+
+        move.w  V_AW(%a5),(%a0)+
+        move.w  V_INV(%a5),(%a0)+
+        move.w  V_HEALTH(%a5),(%a0)+
+.endif
         addq.w  #1,T_FRAME(%a4)
 .ifndef NOSND
         movem.l %d1-%d7/%a0-%a4/%a6,-(%sp)      | and the engine's frame (the game runs it from the VBL);
