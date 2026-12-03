@@ -236,13 +236,16 @@ lost VBLs with safe sprite drawing enabled, not zero: the old drawing reused one
 drawing pass; the helper preserves its caller's loop registers. A wrong numeric branch in the resident
 sprite dispatcher also used to bypass `draw_sky`.
 
-The full gameplay script ran to its end, but is not an acceptance result. Nineteen required states
-were missing; `pit_test.py` silently makes a new 1-1 state at any missing checkpoint path, even a
-fortress's. The ten false fortress checkpoints it made were checked and removed. An untouched checkout
-also gives the same `pit_walk` differences (289 of 421 frames, eight sound differences), and
-`fort_walk` produces no ST log there either. A separately regenerated shop state passes all 700 frames
-and sound requests. The wider suite needs separate test-harness/state investigation; do not treat a
-successful link, a comparison against the wrong area, or the shell script's exit status as a pass.
+The full suite, run again with every state made afresh and checked for its area and stage: World 2,
+World 3, the fortresses, the rooms, `hopper` and `platform` match with no difference; `sound_tests.sh`
+passes all. The other World 1 stage tests (`pit_walk`, `pit_climb`, `pit_kill`, `jumper`, `flock`,
+`feather`, `bow`, the weapons...) differ: from Pit's first walk to the left the ST is a pixel to the
+right of the NES. This is not the overlays: `pit_walk` gives the same 289 of 421 at the plan's commit,
+before the sky world, and at the commit that brought the sound in, when it matched. So it is in this
+machine's test setup (the NES runner, py65 1.2.0, the states), not in the game's code; to find.
+`pit_test.py` silently makes a new 1-1 state at any missing checkpoint path, even a fortress's: make
+the state first and check its area. `all_tests.sh` and `sound_tests.sh` have CRLF line ends in a
+Windows checkout: run them through `tr -d '\r'` under WSL.
 
 ## 4. Later
 
