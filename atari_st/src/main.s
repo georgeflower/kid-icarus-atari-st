@@ -716,8 +716,8 @@ stage_done:
         move.w  V_STAGE(%a5),%d0                | 1-3 leads into the fortress, 1-4; that into 2-1 (stages
         cmp.w   #6,%d0                          | 4-6); 2-3 into World 2's fortress (stage 3 again, V_FNUM
         bne.s   31f                             | 1), that into 3-1 (stages 0-2 with V_W3); 3-3 into World
-        move.w  #1,V_FNUM(%a5)                  | 3's fortress (V_FNUM 2), that into 1-1 (the sky world is
-        moveq   #3,%d0                          | not there yet)
+        move.w  #1,V_FNUM(%a5)                  | 3's fortress (V_FNUM 2), that into the sky world (stage
+        moveq   #3,%d0                          | 7 with V_SKYMODE)
         bra.s   3f
 31:     cmp.w   #3,%d0
         bne.s   33f
@@ -735,8 +735,8 @@ stage_done:
         move.b  #1,V_SKYMODE(%a5)
         moveq   #7,%d0                          | 4-1: the sky world
         bra.s   3f
-33:     cmp.w   #2,%d0                          | (3-3 into World 3's fortress: stage 3, V_FNUM 2;
-        bne.s   32f                             | after it 1-1 until the sky world is there)
+33:     cmp.w   #2,%d0                          | (3-3 into World 3's fortress: stage 3, V_FNUM 2)
+        bne.s   32f
         tst.w   V_W3(%a5)
         beq.s   32f
         clr.w   V_W3(%a5)

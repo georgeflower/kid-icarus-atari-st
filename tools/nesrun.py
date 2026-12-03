@@ -341,6 +341,14 @@ class Nes:
         from PIL import Image
         img = Image.new("RGB", (256, 240))
         px = img.load()
+        for y, line in enumerate(self.render_idx()):
+            for X in range(256):
+                px[X, y] = NES_RGB[self.pal[line[X]] & 0x3F]
+        img.save(path)
+
+    def render_idx(self):
+        """The frame as 240 lines of 256 palette entries (0-31; 0 where nothing is drawn)."""
+        out = []
         bgbase = 0x1000 if self.ppuctrl & 0x10 else 0
         nt = (self.ppuctrl & 3)
         sx = self.scroll[0] + (nt & 1) * 256
@@ -353,7 +361,7 @@ class Nes:
         for y in range(240):
             gy = (y + sy) % 480
             ly = gy % 240
-            line = [self.pal[0]] * 256
+            line = [0] * 256
             opaque = [False] * 256
             if show_bg:
                 x0 = sx % 8
@@ -373,7 +381,7 @@ class Nes:
                         if 0 <= X < 256:
                             ci = ((lo >> (7 - b)) & 1) | (((hi >> (7 - b)) & 1) << 1)
                             if ci:
-                                line[X] = self.pal[pi * 4 + ci]
+                                line[X] = pi * 4 + ci
                                 opaque[X] = True
             if show_sp:
                 drawn = [False] * 256
@@ -400,10 +408,9 @@ class Nes:
                         if ci:
                             drawn[X] = True
                             if not (at & 0x20 and opaque[X]):
-                                line[X] = self.pal[0x10 + (at & 3) * 4 + ci]
-            for X in range(256):
-                px[X, y] = NES_RGB[line[X] & 0x3F]
-        img.save(path)
+                                line[X] = 0x10 + (at & 3) * 4 + ci
+            out.append(line)
+        return out
 
 
 def _instr_len():

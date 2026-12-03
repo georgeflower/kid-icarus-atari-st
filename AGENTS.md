@@ -941,6 +941,16 @@ damage, a table), read it from the disassembly rather than guessing.
   their sound requests. A numeric forward label sent types `$30`/`$40` into the rock's AI at frame 529;
   named targets fix that and the later missing hurt sound. Sky sprites are drawn only in `draw_sky`,
   with two distinct save slots per 24-line picture (each slot holds at most 17 lines).
+- **The ending (area 9, bank 4 `$805A`)**: its phase is `$81` (jump table `$81F5`: 1 `$8365` the walk,
+  3 `$83CA` the flash, 7 `$830E` the story, 8 `$833D` the credits, 9 nothing). `$4B` (`$8189`: hearts and
+  other tests) picks one of its variants. From the area-9 password state (`build/a9/a9_start.pkl`, area 9
+  poked into the CONTINUE slot) the walk and flash run to about frame 1537, the story to 2049, then the
+  credits scroll a line every second frame to their end (about frame 5922; one palette, no sprites, the
+  CHR unchanged), and START (`$812A`) clears `$0200-$07FF` but the containers and health, the treasures,
+  card, bottles, hammers and feathers, takes the record (`$EAC1`: score and skill cleared) and starts
+  area 2. **It is silent**: the engine runs each frame but nothing is asked of it (the request bytes are
+  0 and the APU gets only `$4017`), so the ST's ending needs only `snd_stop`. `nesrun.py`'s `render_idx`
+  gives a frame as palette entries (0 the backdrop, `pi*4+ci` background, `$10+` sprites).
 - **The password screen showed zeros from the seventh character on** (found with World 2's first
   password): `pw_group` read the next group through `a4`, which the text routine uses since the font went
   far. The password itself was right (the check build writes `pw_buf`); the picture is now too.
