@@ -56,10 +56,13 @@ damage, a table), read it from the disassembly rather than guessing.
   of the switched bank's row of JMPs**, so `JSR $7F21` calls the current bank's twelfth entry.
 - **Banks 2-5 are code** and each starts with the same row of 22 JMPs (the same interface). Seen mapped
   in: bank 2 in Worlds 1 and 2, bank 3 in World 3 and the sky world, bank 5 in the fortresses, bank 4 on
-  the "SACRED WORDS" (password) screen after a game over. Banks 0, 1 and 6 have no such row (bank 1 has
-  CONTINUE; graphics and the rest: to map).
+  the "SACRED WORDS" (password) screen after a game over; bank 4 also holds the sound engine and the
+  ending. Banks 0, 1 and 6 have no such row: bank 0 is almost all graphics (the CHR RAM's source, with
+  parts of bank 1); bank 1 has the title (`$A05A`), CONTINUE (`$A109`) and "ENTER SACRED WORDS"
+  (`$A171`); bank 6 the WRAM copies of the stages' tables, the chambers (`$8075`), the score corridor
+  (`$9183`) and the chambers' text (`$95D4`).
 - **`$A0` is the area**: 0 title, 1 menu, 2 World 1, 3 its fortress, 4 World 2, 5 fortress, 6 World 3,
-  7 fortress, 8 the sky world, 9 [to find]. `$C06D` sets an area up (`$A0` picks the CHR source in
+  7 fortress, 8 the sky world, 9 the ending. `$C06D` sets an area up (`$A0` picks the CHR source in
   `$C152` and the bank) and jumps through `$7F00`. `$0130` is the stage in the world (0-2): World 1's
   loop (bank 2, `$8068`) adds one at a stage's end and moves to the next area after three.
 - Getting anywhere: `tools/scripts/area_N.txt` pokes the CONTINUE slot on the menu and picks CONTINUE, which
@@ -519,8 +522,9 @@ damage, a table), read it from the disassembly rather than guessing.
   test `$48`). On the ST in `fortboss.s` (pictures: the boss as three 16-wide columns of 24 lines, drawn
   before Pit); `make START_STAGE=3 START_ROOM=0x37 BOSSHP=1` is a check build with three centurions.
   After the fortress the ST goes on to 2-1 (stage numbers on the ST: 0-2 World 1, 3 its fortress, 4-6
-  World 2; 2-3 leads into World 2's fortress, which is stage 3 again with `V_FNUM` = 1; after it back
-  to 1-1).
+  World 2; 2-3 leads into World 2's fortress, which is stage 3 again with `V_FNUM` = 1; that into 3-1,
+  stages 0-2 with `V_W3`; 3-3 into World 3's fortress, `V_FNUM` = 2; that into the sky world, stage 7
+  with `V_SKYMODE`; after Medusa the ending, then 1-1 again).
 - **World 2's fortress** (area 5, stage 2-4): bank 5's code again, with its own WRAM copy (bank 6 `$B3ED`):
   50 rooms, 21 layouts, the same kinds of rooms and enemies as the first, its own tables of hit points,
   hearts and harm, its own tiles (its CHR differs in sprite tiles `$C0-$FF` and background tiles
@@ -904,7 +908,7 @@ damage, a table), read it from the disassembly rather than guessing.
   **`$EF` in the tests**: the sound engine changes it in the NMI after the frame's logic, so
   `pit_test.py` gives the test build the value of the frame before (`test_ef`), as it does with `$26`,
   and the NES's `$EF`/`$F0` at the start.
-- **The sky world** (area 8; an experimental check build on the ST): bank 3's second half, its own row of 22
+- **The sky world** (area 8; on the ST after World 3's fortress, its code in the overlay `OVLS.DAT`): bank 3's second half, its own row of 22
   JMPs at `$9C30` (`$9C8A` set-up, `$9D0B` NMI). `tools/scripts/to_sky.txt` makes `build/s8_start.pkl`
   (it is ready about 110 frames later). `$9E2E`: `world_kind` 3, `weapons_on` `$0A`, Pit's state `$8A`
   (flying), the three treasures (`$0153-$0155`) 2, health `$27`. A frame (`$9DC9`): `feather_timer` 255,
@@ -922,11 +926,11 @@ damage, a table), read it from the disassembly rather than guessing.
   revisions. The earlier ROM's bank 3 pointers are five bytes higher. `make_w1.py` packs it as `SKY.DAT`
   (pack 20) in the sideways renderer's format: 240 columns, 39 block/palette pairs and 8,928 unpacked bytes.
   `sky_test.py` also checks every packed map entry and block pixel for the sky and World 2 on both ROMs.
-  `make START_SKY=1` loads it for a check build, not the playable stage.
+  `make START_SKY=1` starts in it.
   **The camera** (`$B535`/`$B559`): one pixel on even frames, without moving Pit back; x is held between
   `$10` and `$F5`, y at or below `$30`. `$B613` advances `$FE` and `$1B`; when `$1B` reaches `$0D` it
   returns to 1 if `$C9` is under `$32`. Enemy ends at `$A16A` and `$A867` raise `$C9` through `$9E56`.
-  The NES still shows buffered screen 12 at the wrap, followed by screen 1. In the check build `sky_loop`
+  The NES still shows buffered screen 12 at the wrap, followed by screen 1. On the ST `sky_loop`
   resets the camera and buffer columns, copies screen 12 into screen 0 and keeps screen 1 after screen 12.
   The scroll's difference bits for screen 12 move with it; a buffer one column behind uses column -1.
   This costs about 3,000 cycles at the wrap, and little between wraps. It loops while `$C9` is under `$32`;
@@ -936,13 +940,13 @@ damage, a table), read it from the disassembly rather than guessing.
   The ordinary flight poses and their ST colours are the same as World 1's: they can use `pit_frames`.
   **Flight**: `$CE67` uses down and up for the y speed; with neither, it rises or falls by frame bit 4.
   Pit and his arrows ignore map collision (`$CE1F`, `$CEBA`, `$D6C0`). The shot timer counts down only
-  on odd frames (`$CF8F`), so one press can start two arrows. The check build has no enemies or boss.
-  `tools/pit_test.py` with `--sky-motion` and `build/s8_start.pkl` skips
-  the NES enemies and compares the flight; `sky_flight.txt` matches for 968 completed frames, including
+  on odd frames (`$CF8F`), so one press can start two arrows.
+  `tools/pit_test.py` with `--sky-motion` and `build/s8_start.pkl` leaves out
+  the enemies on both machines and compares the flight; `sky_flight.txt` matches for 968 completed frames, including
   the edges and shots. The extra steering and timer tests cost about 100 cycles at most per frame, and
-  sky flight skips the ordinary map samples; the test lost no frames. The check disk starts on EmuTOS
+  sky flight skips the ordinary map samples; the test lost no frames. The play disk starts on EmuTOS
   512k, with consecutive frames recorded without fast-forward.
-  The check build now runs the sky enemies and Medusa. In a controlled defeat run, Medusa's state and
+  The ST runs the sky enemies and Medusa. In a controlled defeat run, Medusa's state and
   sound requests match through the completion flag; the NES enters area 9 at frame 514. Area 9 runs the
   ending scene from bank 4 `$805A`; on the ST `V_SKYEND` leads the frame loop into it (below).
   `sky_flight.txt` with `--sky-enemies`, from the first `$9DC9` frame, now matches all 969 frames and

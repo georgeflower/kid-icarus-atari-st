@@ -6,13 +6,14 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 ## 1. Disassembly
 
 - Done: `tools/nesrun.py` for MMC1 with CHR RAM, `tools/disasm.py` for 16 KB banks (byte-exact ca65
-  check), a way into every area through the CONTINUE slot, and the first notes (areas, stages, WRAM).
-  With the start of each area traced, about 28% of the PRG is code so far.
-- Next: trace each area further (stage ends, doors, shops, bosses, dying, the password screen) so the log
-  covers the code that matters; map banks 0, 1 and 6.
-- Find and write down: the level format (vertical, sideways, fortress rooms), how the CHR RAM is filled,
-  Pit's movement and collision, arrows, enemies and their spawning, hearts and health, the shops and
-  chambers, passwords, and the sound driver.
+  check), a way into every area through the CONTINUE slot, and the notes (areas, stages, WRAM).
+- Done: every area traced (the logs in `build/cdl`: the stages, chambers, corridor, fortresses and bosses,
+  dying, the password screens, the sound engine, the sky world, the ending); together they mark 50,451
+  of the PRG's 131,072 bytes as code (38.5%; the rest is graphics, levels, tables and music). What the
+  port needed is written down in AGENTS.md: the level formats, the CHR RAM, Pit, the arrows, every
+  enemy, the chambers, passwords and the sound engine; banks 0, 1 and 6 are mapped there too.
+- Left: names in `disassembly/notes` cover only part of that code (44 calls from the fixed bank into the
+  switched banks are not resolved); the port does not need more, a full commented disassembly would.
 
 ## 2. World 1 by hand
 
@@ -149,7 +150,7 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Done: the three stages from the ROM, shown and scrolled sideways in 2-pixel steps (eight buffers, each
   2 pixels on from the last, moved on a block column at a time in the background), Pit's movement and the
   camera matching the NES frame by frame (`w2_walk.txt`), the exit door. After the fortress the game goes
-  on to 2-1, after 2-3 back to 1-1.
+  on to 2-1 (2-3 now leads into World 2's fortress).
 - Done: the chamber doors and World 2's own rooms (what is in them is World 1's code: pots, shops,
   training, the god), the door shut afterwards, the score corridor in World 2's look, the stage's music,
   STAGE 2-n on the pause screen, passwords for World 2.
@@ -180,7 +181,7 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Done: World 2's fortress (2-4), after 2-3: its 50 rooms, tiles, colours and tables from the ROM as
   a second data file, the same code as the first fortress, and its boss (the head that bounces about
   with its body trailing behind). It matches the NES frame by frame, the boss to his end and treasure
-  (`fort2_walk`, `fort2_boss`, `fort2_end`). After it the game goes back to 1-1.
+  (`fort2_walk`, `fort2_boss`, `fort2_end`). After it comes 3-1.
 - Done, memory: each world's own sprite pictures are a file (`PICS1.DAT`, `PICS2.DAT`, about 7 KB
   each unpacked), read when the world changes into one place behind the stage. The program is 5 KB
   smaller (102 KB); about 385 KB of about 392 on EmuTOS 512k. World 3's pictures will cost nothing
@@ -188,7 +189,7 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Started: World 3. Its stages are World 1's kind (bank 3 is World 1's code with other tables and
   enemies), so the ST runs them with World 1's code and World 3's tables (`V_W3`). 3-1 to 3-3 are in,
   with Pit, the camera, the doors and the items; `w3_walk` matches the NES. 2-4 now leads into 3-1, and
-  3-3 back to 1-1.
+  3-3 into World 3's fortress.
 - Done in World 3: its enemies (the horned one with its orbiters, the thief, the big flyer and its shot;
   World 1's flyer, hopper and pop-up's shot as World 3 has them) and its pictures (`PICS3.DAT`); seven
   tests match the NES.
