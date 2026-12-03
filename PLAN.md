@@ -190,8 +190,7 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Done in World 3: its chambers and its score corridor in its own look (`ROOMS3.DAT`).
 - Done: World 3's fortress (3-4) after 3-3: its 64 rooms as a third data file (`FORT3.DAT`, rooms with
   the same map share one pack), and its boss, Pandora, who flies about unseen half the time with two
-  little ones; `fort3_walk`, `fort3_boss` and `fort3_end` match the NES. After it the game goes back to
-  1-1 until the sky world is in. The entry screen's data is a file now (`ENTRY.DAT`), to make room.
+  little ones; `fort3_walk`, `fort3_boss` and `fort3_end` match the NES.   After it comes the sky world. The entry screen's data is a file now (`ENTRY.DAT`), to make room.
   Memory: about 390 KB of about 392 on EmuTOS 512k.
 - Done: overlays, so the sky world fits on EmuTOS 512k: the fortress's enemies, bosses and other things
   are read from a file (`OVLF.DAT`) into a hole in the program when a fortress starts; the sky world's
@@ -201,7 +200,7 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   build; a controlled Medusa defeat comparison matches 512 frames of state and sound. The sky loop is
   verified to end at 50 defeats. After Medusa the ending (area 9) plays: the story, the credits, then a
   key starts 1-1 again (`ending.s`, packs 24 and 25). The play build stays 107,538 bytes and boots on
-  EmuTOS 512k. Still to do: World 3's fortress leading into the sky world.
+  EmuTOS 512k. World 3's fortress leads into it: Pandora's end opens `OVLS.DAT` and `SKY.DAT`.
 - The picture moves every second frame while scrolling (2 pixels at 30 a second). If that shows on the
   real machine: 16 buffers of 1 pixel do not fit; sync scrolling would be the way.
 
@@ -251,9 +250,15 @@ The password entry takes areas 2-8; a sky world password kept no record (it clea
 and now keeps it, as the NES clears only 1-1's. `all_tests.sh` and `sound_tests.sh` have CRLF line ends in a
 Windows checkout: run them through `tr -d '\r'` under WSL.
 
+The way from World 3's fortress into the sky world crashed at Pandora's end: 13 calls in the fortress
+overlay were absolute `jsr`s, which the PRG (no relocations) sends to the link address. They are now
+`fcall` (a PC-relative call to any distance that keeps every register); `check_reach.py` stops the
+build on any absolute `jsr`, `jmp`, `lea` or `pea` of a label. `fort_fly`, `fort_boss2`,
+`fort_boss_end`, `fort2_boss`, `fort2_end`, `fort3_boss`, `fort3_end` and `sky_flight` match; the play
+program is 107,642 bytes and boots on EmuTOS 512k.
+
 ## 4. Later
 
-- Lead World 3's fortress into the sky world (the ending after it is done).
 - Sound for the other worlds: their songs are in the engine already (`$0385` = `$02`, `$04`, `$08`,
   `$10`); the sky world's arrow sound and whatever else their code asks for.
 

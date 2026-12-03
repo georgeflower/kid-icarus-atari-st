@@ -367,6 +367,18 @@ CHECKLOG        = 1
         add.l   #\sym-.Lfar\@,\reg
         .endm
 
+| A call to any distance that keeps every register (the CCR is lost): the PRG has no relocations, so an
+| absolute `jsr sym` goes to the link address. Used where no stub is in a 16-bit reach (the overlays in
+| the larger test build).
+        .macro  fcall sym
+        pea     .Lfr\@(%pc)
+        pea     .Lfb\@(%pc)
+.Lfb\@:
+        add.l   #\sym-.Lfb\@,(%sp)
+        rts
+.Lfr\@:
+        .endm
+
         .section .text.boot,"ax"
         .globl  _start
 _start:

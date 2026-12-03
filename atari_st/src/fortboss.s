@@ -752,7 +752,7 @@ db_ball:
 | centurions and their arrows
 draw_boss3:
         move.w  V_BPIC(%a5),%d4
-        bmi.s   3f
+        bmi     3f
         moveq   #0,%d3
         move.b  V_BPY(%a5),%d3
         moveq   #0,%d2
@@ -762,19 +762,19 @@ draw_boss3:
         bne.s   1f
         add.l   V_FTR(%a5),%a0                  | the treasure (16 lines from y - 8, x - 4)
         subq.w  #8,%d3
-        jsr     nes_row_far
+        fcall   nes_row_far
         move.w  %d2,%d0
         subq.w  #4,%d0
         moveq   #16,%d6
         moveq   #26,%d1
-        jsr     draw_sprite_far
+        fcall   draw_sprite_far
         bra.s   3f
 1:      move.w  %d4,%d0
         mulu    #640,%d0
         add.l   #FORT3_BOSS,%d0
         add.l   %d0,%a0
         subq.w  #7,%d3
-        jsr     nes_row_far
+        fcall   nes_row_far
         subq.w  #8,%d2
         moveq   #26,%d5
 2:      cmp.w   #256,%d2                        | (a picture off the side: not drawn)
@@ -783,7 +783,7 @@ draw_boss3:
         moveq   #32,%d6
         move.w  %d5,%d1
         movem.l %d2-%d3/%d5/%a0,-(%sp)
-        jsr     draw_sprite_far
+        fcall   draw_sprite_far
         movem.l (%sp)+,%d2-%d3/%d5/%a0
 21:     lea     320(%a0),%a0
         add.w   #16,%d2
@@ -803,7 +803,7 @@ draw_boss3:
         moveq   #0,%d3
         move.b  E_Y(%a2),%d3
         addq.w  #1,%d3
-        jsr     nes_row_far
+        fcall   nes_row_far
         move.l  V_FPIC(%a5),%a0
         add.l   #FORT3_BOSS+1280,%a0
         moveq   #0,%d0
@@ -811,7 +811,7 @@ draw_boss3:
         moveq   #16,%d6
         move.w  %d7,%d1
         movem.l %d7/%a2,-(%sp)
-        jsr     draw_sprite_far
+        fcall   draw_sprite_far
         movem.l (%sp)+,%d7/%a2
 41:     lea     V_LAIR(%a5),%a2
         addq.w  #1,%d7
@@ -1213,11 +1213,11 @@ b2_struck:
         rts
 3:      clr.b   V_BOSSHP+1(%a5)
         move.b  #0x80,%d0                       | $E319, $E328
-        jsr     points
+        fcall   points
         lea     V_SCORE(%a5),%a0
-        jsr     add3
+        fcall   add3
         lea     V_SKILL(%a5),%a0
-        jsr     add3
+        fcall   add3
         lea     V_H2(%a5),%a2
         move.b  #0x80,6(%a2)
         move.b  #0x82,E_FL(%a2)                 | $B01B
@@ -1305,12 +1305,12 @@ draw_boss2:
         moveq   #0,%d3
         move.b  V_B2HY(%a5),%d3
         addq.w  #1,%d3
-        jsr     nes_row_far
+        fcall   nes_row_far
         moveq   #0,%d0
         move.b  V_B2HX(%a5),%d0
         moveq   #16,%d6
         moveq   #26,%d1
-        jsr     draw_sprite_far
+        fcall   draw_sprite_far
 1:      lea     V_B2P(%a5),%a2
         moveq   #0,%d7
 2:      moveq   #21,%d1

@@ -32,6 +32,7 @@ def symbol_addresses(nm: str, elf: Path) -> dict[str, int]:
 LISTING = re.compile(r"^\s*\d+\s+([0-9a-fA-F]{4,8})\s+(?:[0-9A-F]{2,4}\s+)*\t\s*(\S.*)$")
 SECTION = re.compile(r"^\s*\d+\s+\.(?:section\s+(\S+?)[,\s]|section\s+(\S+)$|(text|data|bss)\b)")
 BRANCH = re.compile(r"^(bsr|bra|b[a-z]{2})(?:\.([bswl]))?\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:\|.*)?$")
+ABSOLUTE = re.compile(r"^(jsr|jmp|lea|pea)(?:\.[wl])?\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:,|\||$)")
 PC_OPERAND = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)(?:[+-]\d+)?\(%pc[,)]")
 
 
@@ -60,6 +61,12 @@ def check_displacements(listing: Path, symbols: dict[str, int]) -> tuple[list[st
             continue
         offset, source = int(match.group(1), 16), match.group(2).strip()
         instruction = re.sub(r"^\w+:\s*", "", source)           # a label may share the line
+        absolute = ABSOLUTE.match(instruction)
+        if absolute and absolute.group(2) in symbols:
+            # the PRG has no relocations: an absolute address is the link address, not where the program runs
+            failures.append(f"{source.split('|')[0].strip()} at .{section}+{offset:#x}: absolute address of "
+                            f"{absolute.group(2)} (use bsr/bra or (%pc))")
+            continue
         branch = BRANCH.match(instruction)
         if branch and branch.group(3) in symbols:
             limit = 127 if branch.group(2) in ("b", "s") else 32767

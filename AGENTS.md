@@ -874,7 +874,7 @@ damage, a table), read it from the disassembly rather than guessing.
   (`make_w1.py` from `build/f3_start.pkl`), the map in room `$15`, the boss in room `$07`. On the ST
   `V_FNUM` 2, pack 17 (`FORT3.DAT`; rooms with the same map share one pack in all three fortresses),
   status STAGE3-4, password area 7 both ways, the world's pictures `PICS3.DAT`. 3-3 leads there, and it
-  back to 1-1 for now. `make START_STAGE=3 START_FNUM=2` starts in it; `fort3_walk` (`fort2_walk.txt`
+    into the sky world. `make START_STAGE=3 START_FNUM=2` starts in it; `fort3_walk` (`fort2_walk.txt`
   from `build/f3_start.pkl`) matches.
   **Pandora** (`$7003` = `jmp $B801`: `world_kind` 2, then `$B8A9`; on the ST `f_boss3` in
   `fortboss.s`): slot `$07A0` (y, flags, -, x, x speed, y speed, timer, way, flash). States: 0 (`$B8BD`)
@@ -1170,6 +1170,11 @@ damage, a table), read it from the disassembly rather than guessing.
   `draw_shop_far`, `nes_row_far`, `draw_sprite_far`, with `snd_stop`, `stage_music` and `stage_sound` in
   `main.s` before `lz.s`). A check build assembled by a tool (`room_test.py`, `sound_test.py`) is not
   checked: after adding code, run `check_reach.py` on its ELF if it hangs.
+- **No absolute addresses of labels**: the PRG has no relocations, so `jsr label`, `jmp label`, `lea
+  label` or `pea label` goes to the link address and crashes (13 such calls in the fortress overlay
+  broke Pandora's end). Use `bsr`/`bra`, `(%pc)`, `far`, or `fcall label` (a PC-relative call to any
+  distance that keeps every register; `main.s`), which the overlays use where no stub reaches in the
+  test build. `check_reach.py` stops the build on any of them.
 - Far data: `w1.s` is `.rodata`, after all the code, and a PC-relative operand reaches 32 KB; tables used by
   code far from the start go through `stage_table` (`lea stage_table(%pc),%a0` then `add.l #x-stage_table,%a0`),
   as the font, Pit's frames, the arrows, flames and crystals, the pause, entry, title and fortress data do. The link fails with "relocation truncated" when one

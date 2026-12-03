@@ -361,10 +361,10 @@ f_flyer:                                        | $83CC
         cmp.b   #8,%d0
         bcc.s   4f
         move.b  #0xD0,%d3
-        jsr     steer_right
+        fcall   steer_right
         bra.s   5f
 4:      move.b  #0x30,%d3
-        jsr     steer_left
+        fcall   steer_left
 5:      bsr     move_obj_far                   | $DBF8
         moveq   #4,%d0                          | $840D: pose 4 for type $48, 5 for $50
         btst    #4,V_FKIND+1(%a5)
