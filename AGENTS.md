@@ -258,7 +258,8 @@ damage, a table), read it from the disassembly rather than guessing.
   stays for 64. `$EF`/`$F0` are the sound code's random bits (bank 4 `$A25F`, once a frame: rotated right
   as one, bit 1 of each xored in); the ST keeps its own. These items sit below `$0157`: the password does
   not keep them.
-  `FCADJ=1 tools/room_test.py 20 274 room20 520 1` (FCADJ: the frame counter as the NES's, which the
+  `FCADJ=1 tools/room_test.py 20 274 room20 520 1`, on a state made with `make_room_state.py ... 20
+  --idle 270` (274 room frames; the other rooms' states have 4) (FCADJ: the frame counter as the NES's, which the
   steps' sound goes by): all 497 frames match (breaking a pot with a heart in it, taking
   it). `FCADJ=1 CHAMST=0x80 tools/room_test.py 22 4 room22 700`: the enemies' chamber matches for 700 frames
   but the first few (the test's start).
@@ -340,7 +341,11 @@ damage, a table), read it from the disassembly rather than guessing.
   list ending at its first 0 and lost ones (`$90`+) skipped (`$E534`): state 1 takes the pictures of `$E647`,
   anything else the next three (in a fortress chamber, `$3A` >= `$10`, always the first); card, hammer,
   feather, torch, pencil and bottle from `$E5EA` when their byte is not 0 (`$E43F`); with `$0151 & $C0` the
-  barrel (`$E61A`) over the bottle. The sacred treasures (`$E5A0`, `$02A4`) are not done (none in World 1).
+  barrel (`$E61A`) over the bottle. The sacred treasures (`$E5A0`, table `$E67A`: 6 entries of 8 bytes) are
+  at y 135, x `$7C`/`$90`/`$A4`: a ball for each of `$0153-$0155` that is set, and in the sky world the
+  shield, arrow and wings (entries 3-5, from the sky's CHR); on the ST pictures 23-26 of the pause pack,
+  drawn from `V_SNAP+21..23` (`p_sprites`). `make PAUSESHOT=1` (with `START_SKY=1` for the sky's) matches
+  the NES's screen.
   On the ST in `pause.s`: `make_w1.py` keeps rows 2-26 of the NES's own screen (run into it from 1-1), its
   colours and the pictures built from those tables; `make PAUSESHOT=1` is a check build that opens it at
   frame 30 with things had (matches the NES with the same pokes).
@@ -672,9 +677,9 @@ damage, a table), read it from the disassembly rather than guessing.
   corridor in World 2's look (`corridor.s`: the screen `$B802` drawn as a room's, no doorways; seen on the
   NES by poking `$29` beside Pit). Music: song `$02` of `$0385`. The pause screen's STAGE and the
   passwords go by the ST's stage number (four a world, the fourth its fortress; area 4 for World 2).
-  `make START_STAGE=4 START_EXIT=1` starts on 2-1's last screen. Not done: the rooms' sprites in World
-  2's colours (they are World 1's pictures); after 2-3 the ST goes back to 1-1 (the second fortress is
-  next).
+  `make START_STAGE=4 START_EXIT=1` starts on 2-1's last screen.   The rooms' enemies (pictures 21-26)
+    are made from World 2's own sprite tiles and colours; the pots and the shops' pictures are still
+    World 1's.
   **States further on in a stage**: `tools/make_w2_state.py ROM N CAMX OUT.pkl` holds Pit high and
   flashing, empties the enemies' slots each frame and walks him on until the camera is at CAMX, lets
   him down and saves the state when he stands still (the test build takes Pit's place and the camera,
@@ -1024,7 +1029,7 @@ damage, a table), read it from the disassembly rather than guessing.
   writes there) and read only when the world changes (`V_PICN`). Their labels are equates into it
   (`spr16_gfx`, `jumper_gfx`, `flock_gfx`, `plat_gfx`; `w2_plat_gfx`, `w2_spr8`). Both worlds' 16 x 16
   pictures have one numbering, so no code asks which world it is in: 10-20 the pop-up, the big end's
-  puffs and hearts; 21-26 the rooms' enemies (World 1's in both); 27-29 hammer, harp, drink; 0-9 and 30
+  puffs and hearts; 21-26 the rooms' enemies (`ROOM_ENEMIES`, each world's own tiles and colours; World 3 takes World 1's); 27-29 hammer, harp, drink; 0-9 and 30
   on each world's own (World 1: flyer, crawler, hopper; World 2: thief 0-3, `$28` 4-7, `$40` 8-9, `$50`
   30, `$20` 31, `$48`'s head 32-33 and body 34-37). `make_w1.py` (`WSETS`) builds both.
 - The code is about 44 KB, the tables after it: a `lea table(%pc)` from the first code reaches only the

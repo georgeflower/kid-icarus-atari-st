@@ -386,10 +386,11 @@ def pause_screen(rom, L):
     pal = list(n.pal)
     chrram = bytes(n.chrram)
 
-    def tile(base, t, flip=0):
+    def tile(base, t, flip=0, src=None):
+        src = src or chrram
         rows = []
         for y in range(8):
-            lo, hi = chrram[base + t * 16 + y], chrram[base + t * 16 + 8 + y]
+            lo, hi = src[base + t * 16 + y], src[base + t * 16 + 8 + y]
             rows.append([(lo >> (7 - x) & 1) | (hi >> (7 - x) & 1) << 1 for x in range(8)])
         if flip & 0x80:
             rows = rows[::-1]
@@ -439,11 +440,11 @@ def pause_screen(rom, L):
     if len(tiles) > 255:
         raise SystemExit("pause screen: too many tiles")
 
-    def spr(parts):
+    def spr(parts, src=None):
         """(tile, attributes, dx, dy): the palette from the attributes, as the NES draws them"""
         img = [[None] * 16 for _ in range(16)]
         for t, a, dx, dy in parts:
-            for yy, row in enumerate(tile(0, t, a)):
+            for yy, row in enumerate(tile(0, t, a, src)):
                 for xx, v in enumerate(row):
                     if v:
                         img[dy + yy][dx + xx] = sp.index(pal[16 + (a & 3) * 4 + v])
@@ -466,6 +467,14 @@ def pause_screen(rom, L):
     pics += [spr([(0x80 + i, 1, 0, 0)]) for i in range(8)]                         # 11 pencil, 12 card; 13-20 cells
     pics += [oam(fixed(0xE62A, 4))]                                                # 21 a strength arrow ($E62A)
     pics += [spr([(0x0A, 1, 0, 0)])]                                               # 22 the torch's mark ($E29E)
+    # $E5A0: the sacred treasures ($0153-$0155) from $E63E/$E67A: state 1 the ball ($38/$39), 2 the treasure
+    # itself, which only the sky world has: its CHR (the pause screen does not load any), same colours
+    tre = fixed(0xE67A, 48)
+    skychr = __import__("sky").Sky(rom).chr
+    pics += [oam(tre[0:8])]                                                        # 23 the ball
+    pics += [spr([(t, a, x - tre[24 + 8 * i + 3], y - tre[24 + 8 * i])
+                  for y, t, a, x in (tre[24 + 8 * i + j:28 + 8 * i + j] for j in (0, 4))], skychr)
+             for i in range(3)]                                                    # 24-26 the treasures
     words(L, "pause_gfx", pics, "the pause screen's pictures, 16 x 16 (list in tools/make_w1.py)")
     return [p for p in pics]
 
@@ -1154,6 +1163,15 @@ def main():
             lines.append([mask] + planes)
         frames.append(lines)
     arrows = [sprite8(w1, t, a, sprite_pal, base) for t, a in ARROWS]
+    # the rooms' enemies in sprite palette 2: the enemies' chamber's ($22, poses $40, $41: the same, mirrored):
+    # 21, 22; the training room's ($8903: poses $10-$13): 23-26
+    ROOM_ENEMIES = ([(0x16, 0, 0, 0), (0x17, 0, 8, 0), (0x90, 0, 0, 8), (0x91, 0, 8, 8)],
+                    [(0x17, 0x40, 0, 0), (0x16, 0x40, 8, 0), (0x91, 0x40, 0, 8), (0x90, 0x40, 8, 8)],
+                    [(0xBD, 0x00, 0, 0), (0xBD, 0x40, 8, 0), (0xBD, 0x80, 0, 8), (0xBD, 0xC0, 8, 8)],
+                    [(0xBE, 0x00, 0, 0), (0xBE, 0x40, 8, 0), (0xBF, 0x00, 0, 8), (0xBF, 0x40, 8, 8)],
+                    [(0x2A, 0x00, 0, 0), (0x2A, 0x00, 8, 0), (0x2A, 0x80, 0, 8), (0x2A, 0x80, 8, 8)],
+                    [(0xBF, 0x80, 0, 0), (0xBF, 0xC0, 8, 0), (0xBE, 0x80, 0, 8), (0xBE, 0xC0, 8, 8)])
+
     def world_pics(w1, nes_pal):
         """World 1's kinds of pictures (spr16_gfx 0-29, the jumper's rows, the flock) in a world's tiles and
         sprite colours (World 1's, World 3's)."""
@@ -1178,16 +1196,8 @@ def main():
                       [(0x94, 0, 4, 0), (0xAE, 0, 4, 8)],
                       [(0x92, 0, 1, 0), (0x94, 0, 7, 0), (0x93, 0, 1, 8), (0xAE, 0, 7, 8)]):
             spr16.append(compose(w1, parts, 16, p1, base))
-        rp2 = [w1.b(w1.A(0x7DA7) + 24 + i) for i in range(4)]        # the enemies' chamber ($22): poses $40, $41 (the
-        spr16.append(compose(w1, [(0x16, 0, 0, 0), (0x17, 0, 8, 0), (0x90, 0, 0, 8), (0x91, 0, 8, 8)],      # same,
-                             16, rp2, base))                                                                 # mirrored),
-        spr16.append(compose(w1, [(0x17, 0x40, 0, 0), (0x16, 0x40, 8, 0), (0x91, 0x40, 0, 8), (0x90, 0x40, 8, 8)],
-                             16, rp2, base))                                                                 # 21, 22
-        for parts in ([(0xBD, 0x00, 0, 0), (0xBD, 0x40, 8, 0), (0xBD, 0x80, 0, 8), (0xBD, 0xC0, 8, 8)],   # the training
-                      [(0xBE, 0x00, 0, 0), (0xBE, 0x40, 8, 0), (0xBF, 0x00, 0, 8), (0xBF, 0x40, 8, 8)],   # room's enemies
-                      [(0x2A, 0x00, 0, 0), (0x2A, 0x00, 8, 0), (0x2A, 0x80, 0, 8), (0x2A, 0x80, 8, 8)],   # ($8903: poses
-                      [(0xBF, 0x80, 0, 0), (0xBF, 0xC0, 8, 0), (0xBE, 0x80, 0, 8), (0xBE, 0xC0, 8, 8)]):  # $10-$13): 23-26
-            spr16.append(compose(w1, parts, 16, rp2, base))
+        rp2 = [w1.b(w1.A(0x7DA7) + 24 + i) for i in range(4)]
+        spr16 += [compose(w1, parts, 16, rp2, base) for parts in ROOM_ENEMIES]
         # 27: an enemy as a hammer under the harp ($DF9D: tiles $AA, $AB at x, from y); 28: the harp (pose $19 of
         # $C667); 29: the drink (pose $36 of $C4CD)
         ITEM_PICS = (([(0xAA, 0, 4, 0), (0xAB, 0, 4, 8)], 1),
@@ -1303,10 +1313,12 @@ def main():
         w2s16.append(compose(w2o, parts, 16, w2sp[4 * q:4 * q + 4], base))
     # Each world's own pictures (pics_load in main.s): a pack per world, unpacked behind the stage in stage_buf
     # (wpics). Both worlds' 16 x 16 pictures have one numbering (spr16_gfx = wpics): 10-20 the pop-up, the big
-    # end's puffs and hearts, 21-26 the rooms' enemies (World 1's), 27-29 hammer, harp, drink; 0-9 and 30 on
+    # end's puffs and hearts, 21-26 the rooms' enemies (in each world's rooms' colours: World 2's sprite
+    # palettes are its rooms'), 27-29 hammer, harp, drink; 0-9 and 30 on
     # are each world's own: World 1's flyer, crawler and hopper (0-9); World 2's thief (0-3), type $28 (4-7),
     # $40 (8-9), $50 (30), $20 (31), $48's head (32-33) and body (34-37).
-    w2new = (w2s16[19:23] + w2s16[13:17] + w2s16[17:19] + w2s16[0:11] + spr16[21:27] + w2s16[29:32]
+    w2room = [compose(w2o, parts, 16, w2sp[8:12], base) for parts in ROOM_ENEMIES]
+    w2new = (w2s16[19:23] + w2s16[13:17] + w2s16[17:19] + w2s16[0:11] + w2room + w2s16[29:32]
              + w2s16[11:13] + w2s16[23:29])
     assert len(spr16) == 30 and len(w2s16) == 32 and len(w2new) == 38
     flat = lambda pics: [v for lines in pics for ln in lines for v in ln]

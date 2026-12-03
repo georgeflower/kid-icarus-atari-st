@@ -311,6 +311,23 @@ p_tile:
 
 | $E41F: the items' sprites. Screen line = OAM y + 1, the window starts at NES line 16.
 p_sprites:
+        lea     V_SNAP+21(%a5),%a2              | $E5A0: the treasures ($0153-$0155) at x 124 + 20 i, y 135:
+        moveq   #124,%d0                        | 1 the ball (23); 2, which only the sky world sets ($9E2E),
+        moveq   #2,%d7                          | the treasure itself (24 + i). The ST's record keeps 1.
+        moveq   #24,%d2
+1:      move.w  %d2,%d1
+        tst.b   V_SKYMODE(%a5)
+        bne.s   2f
+        moveq   #23,%d1
+        tst.b   (%a2)
+        beq.s   3f
+2:      move.w  #135,%d3
+        moveq   #16,%d6
+        bsr     p_pic
+3:      addq.w  #1,%a2
+        add.w   #20,%d0
+        addq.w  #1,%d2
+        dbra    %d7,1b
         move.w  V_HEALTH(%a5),%d4               | the health cells at y 79, x 104 + 8 i
         move.w  V_BARS(%a5),%d7
         move.w  #104,%d0

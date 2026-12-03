@@ -822,6 +822,8 @@ restart_stage:
         move.l  #0x02020200,V_WEAP(%a5)
         move.l  #0x01030200,V_WKIND(%a5)
         move.w  #2,V_STR(%a5)
+        move.b  #1,V_SNAP+21(%a5)               | two of the treasures (outside the sky: the ball)
+        move.b  #1,V_SNAP+23(%a5)
         move.w  #2,V_BARS(%a5)
         move.w  #19,V_HEALTH(%a5)
         move.w  #123,V_HEARTS(%a5)

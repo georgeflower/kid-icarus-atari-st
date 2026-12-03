@@ -259,8 +259,14 @@ program is 107,642 bytes and boots on EmuTOS 512k.
 
 ## 4. Later
 
-- Sound for the other worlds: their songs are in the engine already (`$0385` = `$02`, `$04`, `$08`,
-  `$10`); the sky world's arrow sound and whatever else their code asks for.
+- Done: sound for the other worlds. `stage_music` follows `$CBA8`/`$CBC8` and the stage songs
+  `$CBCB`; the sky world's arrow (`$0380` = `$02`) is in; every test compares the six request bytes
+  each frame, World 2, World 3, the fortresses and the sky included, and all match.
+- Done: the pause screen's sacred treasures (`$E67A`): the balls for `$0153-$0155`, and the sky
+  world's three; checked against the NES's screen with `PAUSESHOT`.
+- Done: World 2's rooms show their enemies in World 2's colours (pictures 21-26 made from its own
+  sprite tiles; `make START_STAGE=4 START_DOOR=0x22` shows them). The pots and shops are still World 1's.
+- Done: room20's test state is made 274 room frames in (`make_room_state.py ... 20 --idle 270`).
 
 ## 5. Other machines
 

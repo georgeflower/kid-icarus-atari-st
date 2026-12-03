@@ -32,6 +32,8 @@ def main():
     ap.add_argument("--out", help="where to save (default build/w1_roomNN.pkl)")
     ap.add_argument("--start", help="the stage's state to start from (default build/w1_1.pkl; World 3's: "
                     "build/w3_1.pkl)")
+    ap.add_argument("--idle", type=int, default=0,
+                    help="room frames with nothing held before saving, besides the first 4 (room20's test: 270)")
     ap.add_argument("--cdl")
     ap.add_argument("--play", type=int, default=0)
     ap.add_argument("--seed", type=int, default=1)
@@ -61,7 +63,7 @@ def main():
             break
     else:
         raise SystemExit("the room did not start")
-    for _ in range(4):
+    for _ in range(4 + args.idle):
         nes.frame()
     out = args.out or os.path.join(ROOT, "build", "w1_room%02x.pkl" % door)
     pickle.dump(nes, open(out, "wb"))
