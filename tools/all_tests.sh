@@ -3,7 +3,8 @@
 # (the states in build/ are made by tools/make_*_state.py; see AGENTS.md; w1_room24g.pkl with --skill 10000;
 # the fortress's: tools/make_fort_states.py; World 2's: w2_N.pkl with nesrun.py --input tools/scripts/to_2_N.txt
 # --save, w2_2ice.pkl, w2_2b.pkl and w2_3b.pkl with tools/make_w2_state.py ROM 2 2880 / 2 3040 / 3 950; f2_start.pkl
-# by make_w1.py, f2_r2e.pkl by make_fort_states.py)
+# by make_w1.py, f2_r2e.pkl by make_fort_states.py; s8_start.pkl with nesrun.py --input tools/scripts/to_sky.txt --save,
+# sky_loop.pkl with tools/make_sky_loop_state.py)
 ROM=$1; TOS=$2
 T="python3 tools/pit_test.py $ROM"
 run() { printf '%-10s ' "$1"; shift; "$@" --tos "$TOS" 2>&1 | grep -E "frames compared|lost|is missing" | tail -1; }
@@ -64,6 +65,11 @@ run fort2_end $T tools/scripts/fort2_boss_end.txt --state build/f2_r2e.pkl --pok
 run fort3_walk $T tools/scripts/fort2_walk.txt --state build/f3_start.pkl
 run fort3_boss $T tools/scripts/fort3_boss.txt --state build/f3_r07.pkl --poke A6=27,AA=4
 run fort3_end $T tools/scripts/fort3_boss_end.txt --state build/f3_r07.pkl --poke A6=27,AA=4,6B=1
+run sky_flight $T tools/scripts/sky_flight.txt --state build/s8_start.pkl --sky-motion
+run sky_enemies $T tools/scripts/sky_flight.txt --state build/s8_start.pkl --sky-enemies
+run sky_loop49 $T tools/scripts/sky_loop.txt --state build/sky_loop.pkl --sky-motion --poke C9=31
+run sky_loop50 $T tools/scripts/sky_loop.txt --state build/sky_loop.pkl --sky-motion --poke C9=32
+printf '%-10s ' sky_data; python3 tools/sky_test.py $ROM 2>&1 | tail -1
 printf '%-10s ' room20; FCADJ=1 python3 tools/room_test.py 20 274 room20 520 1 2>&1 | grep differ
 printf '%-10s ' room22; FCADJ=1 CHAMST=0x80 python3 tools/room_test.py 22 4 room22 700 2>&1 | grep differ
 printf '%-10s ' room25; FCADJ=1 CHAMST=0x80 HEARTS=500 python3 tools/room_test.py 25 5 room25 700 2>&1 | grep differ

@@ -262,6 +262,10 @@ build on any absolute `jsr`, `jmp`, `lea` or `pea` of a label. `fort_fly`, `fort
 `fort_boss_end`, `fort2_boss`, `fort2_end`, `fort3_boss`, `fort3_end` and `sky_flight` match; the play
 program is 107,642 bytes and boots on EmuTOS 512k.
 
+The sky world's checks are in `all_tests.sh`: `sky_flight` (flight alone, 968 frames), `sky_enemies`
+(the same with enemies, 968; 80 lost VBLs), `sky_loop49` and `sky_loop50` (the loop at 49 and 50
+defeats, 158 and 157) and `sky_data` (`sky_test.py`); all match.
+
 ## 4. Later
 
 - Done: sound for the other worlds. `stage_music` follows `$CBA8`/`$CBC8` and the stage songs
