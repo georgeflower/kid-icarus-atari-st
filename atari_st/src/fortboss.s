@@ -735,7 +735,7 @@ db_ball:
         moveq   #0,%d3
         move.b  (%a2),%d3
         addq.w  #1,%d3
-        bsr     nes_row_far
+        fcall   nes_row_far
         move.l  V_FPIC(%a5),%a0
         add.l   V_FBD(%a5),%a0                  | (FORT_FB, or World 2's boss's piece)
         add.w   %d4,%a0
@@ -743,7 +743,7 @@ db_ball:
         move.b  1(%a2),%d0
         moveq   #8,%d6
         movem.l %d7/%a2,-(%sp)
-        bsr     draw_sprite_far
+        fcall   draw_sprite_far
         movem.l (%sp)+,%d7/%a2
 9:      rts
 
