@@ -32,6 +32,11 @@ w2_off: clr.w   V_W2(%a5)
 
 | ---- a stage begins ($9A08) ------------------------------------------------------------------------
 w2_start:
+        tst.b   V_SKYMODE(%a5)
+        beq.s   0f
+        moveq   #22,%d0
+        bsr     ovl_load
+0:
         far     stage_table,%a3
         add.l   #w2_table-stage_table,%a3
         move.w  V_STAGE(%a5),%d0
@@ -51,20 +56,7 @@ w2_start:
         move.l  %d0,V_WTYPES(%a5)
         tst.b   V_SKYMODE(%a5)
         beq.s   1f
-        move.l  16(%a4),%d0
-        add.l   %a3,%d0
-        move.l  %d0,V_STYPE2(%a5)
-        far     stage_table,%a0
-        add.l   #sky_etab-stage_table,%a0
-        move.l  %a0,V_ETAB(%a5)
-        clr.b   V_SKYKILL(%a5)
-        clr.b   V_SKYSTATE(%a5)
-        clr.w   V_SKYHP(%a5)
-        clr.b   V_SKYEND(%a5)
-        clr.w   V_SKYSC(%a5)
-        clr.l   V_SKYBOSS(%a5)
-        clr.l   V_SKYBOSS+4(%a5)
-        clr.b   V_SKYREADY(%a5)
+        bsr     sky_setup
         bra.s   2f
 1:
         far     stage_table,%a0                 | World 2's enemies: hearts' worth and damage by type
@@ -557,7 +549,36 @@ w2_sample:
 | stage's last screen. It never goes left.
 w2_camera:
         tst.b   V_SKYMODE(%a5)
-        beq.s   w2_camera_normal
+        bne     sky_camera
+        move.w  V_CX(%a5),%d0
+        cmp.w   V_CXMAX(%a5),%d0
+        bcc.s   9f
+        cmp.b   #0x80,V_PX+1(%a5)
+        bcs.s   9f
+        subq.b  #1,V_PX+1(%a5)
+        addq.w  #1,V_CX(%a5)
+        move.w  #1,V_SCROLLED(%a5)
+9:      bra     crystals
+
+        .section .text.ovls,"ax"
+sky_setup:
+        move.l  16(%a4),%d0
+        add.l   %a3,%d0
+        move.l  %d0,V_STYPE2(%a5)
+        far     stage_table,%a0
+        add.l   #sky_etab-stage_table,%a0
+        move.l  %a0,V_ETAB(%a5)
+        clr.b   V_SKYKILL(%a5)
+        clr.b   V_SKYSTATE(%a5)
+        clr.w   V_SKYHP(%a5)
+        clr.b   V_SKYEND(%a5)
+        clr.w   V_SKYSC(%a5)
+        clr.l   V_SKYBOSS(%a5)
+        clr.l   V_SKYBOSS+4(%a5)
+        clr.b   V_SKYREADY(%a5)
+        rts
+
+sky_camera:
         tst.b   V_SKYSTATE(%a5)
         bne.s   1f
         btst    #0,V_FC+1(%a5)
@@ -578,17 +599,7 @@ w2_camera:
 3:      cmp.b   #0x30,V_PY+1(%a5)
         bcc.s   9f
         move.b  #0x30,V_PY+1(%a5)
-        bra.s   9f
-w2_camera_normal:
-        move.w  V_CX(%a5),%d0
-        cmp.w   V_CXMAX(%a5),%d0
-        bcc.s   9f
-        cmp.b   #0x80,V_PX+1(%a5)
-        bcs.s   9f
-        subq.b  #1,V_PX+1(%a5)
-        addq.w  #1,V_CX(%a5)
-        move.w  #1,V_SCROLLED(%a5)
-9:      bra     crystals
+9:      bra     crystals_far
 
 | $B613: return to screen 0 until 50 enemies have been defeated; the NES still displays screen 12.
 sky_loop:
@@ -613,3 +624,5 @@ sky_loop:
         dbra    %d0,3b
 9:
         rts
+        .even
+        .text

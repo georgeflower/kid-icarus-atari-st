@@ -937,6 +937,10 @@ damage, a table), read it from the disassembly rather than guessing.
   sound requests match through the completion flag; the NES enters area 9 at frame 514. Area 9 runs the
   ending scene from bank 4 `$805A`. The ST does not yet consume `V_SKYEND` or implement that scene; after
   the handoff the NES clears the score while the ST still has 100.
+  `sky_flight.txt` with `--sky-enemies`, from the first `$9DC9` frame, now matches all 969 frames and
+  their sound requests. A numeric forward label sent types `$30`/`$40` into the rock's AI at frame 529;
+  named targets fix that and the later missing hurt sound. Sky sprites are drawn only in `draw_sky`,
+  with two distinct save slots per 24-line picture (each slot holds at most 17 lines).
 - **The password screen showed zeros from the seventh character on** (found with World 2's first
   password): `pw_group` read the next group through `a4`, which the text routine uses since the font went
   far. The password itself was right (the check build writes `pw_buf`); the picture is now too.
@@ -978,8 +982,9 @@ damage, a table), read it from the disassembly rather than guessing.
   (`STAGE11.DAT` ... `FORT2.DAT`, `TITLE.DAT`, `PICS1.DAT`: `add_pack` in `make_w1.py` writes them to `build/data`;
   `pack_get`: 0-2 World 1's stages, 3 its fortress, 4-6 World 2's, 7 the title, 8 World 2's rooms, 9
   World 2's fortress, 10-11 the worlds' pictures, 12-14 World 3's stages, 15 its pictures, 16 its rooms,
-  17 its fortress, 18 the entry screen, 19 the fortress's code, 20 the sky stage). Embedded packs (test builds) start on even addresses (a fortress's tables are read
-  as words).
+  17 its fortress, 18 the entry screen, 19 the fortress's code, 20 the sky stage, 21 sky pictures,
+  22 sky code, 23 the pause screen). Embedded packs (test builds) start on even addresses (a fortress's
+  tables are read as words).
   **Where a pack is read to**: a stage's, the title's and the fortress's go into the scroll buffers'
   memory, which is free at that moment (the picture is made black first; all buffers are drawn again
   after the unpacking), so they need no memory of their own and every start of a stage reads its file.
@@ -1115,7 +1120,8 @@ damage, a table), read it from the disassembly rather than guessing.
   labels' places in the unpacked bytes). The entry screen's pack is a file (`ENTRY.DAT`, pack 18) since
   World 3's fortress: about 390 KB in all then. Keeping the fortress's tables in `stage_buf` instead of
   the pack buffer was tried: the largest fortress's blocks and pictures fill 14.9 KB of its 15.2, so
-  `stage_buf` grew more than the pack buffer shrank.
+  `stage_buf` grew more than the pack buffer shrank. The pause pack is now `PAUSE.DAT` (23), read into
+  scroll buffer 0 and unpacked into another buffer, never over its compressed input.
 - **Overlays** (decided with the author: the game must keep starting on EmuTOS 512k): code that only one
   part of the game runs is linked to run in a hole in the program, `ovl_area`, and read from a file of
   DATA when that part starts (`ovl_load` in `disk.s`, `V_OVL` says which is in). The play build links
@@ -1124,14 +1130,18 @@ damage, a table), read it from the disassembly rather than guessing.
   then the real one, `--no-check-sections`); `objcopy -j .text` makes the program and `-j .ovlf` the
   overlay, packed by `lzpack.py` into `DATA\OVLF.DAT` (pack 19, a name only in `make_w1.py`). The test,
   check and `EMBED` builds link with `link.ld`, which puts the overlays' sections in the program like any
-  code. `check_reach.py` checks the overlays' branches from their first labels (`ovlf_start`). In it now:
-  `fortobj.s`, `fortmore.s` and `fortboss.s` (8.2 KB), loaded by `fort_start`; the sky world's code is to
-  share the hole (`.text.ovls`). Main code calls into them only in a fortress; `new_stage` clears the
+  code, with the sky before the fortress to keep calls in reach. `check_reach.py` checks the overlays'
+  branches from their first labels (`ovlf_start`, `ovls_start`). `fortobj.s`, `fortmore.s` and
+  `fortboss.s` (8.2 KB) are loaded by `fort_start`; `skyenemy.s`, sky setup, camera and screen loop
+  share the hole (`.text.ovls`, `OVLS.DAT`, pack 22). Pack 21 is the sky's pictures, not its code.
+  `w2_start` loads 22 before any sky-overlay call or stage unpacking. Main code calls each overlay
+  only in its own world; `new_stage` clears the
   hammer in hand and the eggplant outside one (their code is in the overlay).
   **Keeping under the limit**: new code for one part of the game goes into that part's overlay, not
   `.text`. After adding code, look at `.text`'s size (`objdump -h build/obj/icarus.elf`) and boot the play
   disk on EmuTOS 512k; a program much over 108 KB does not start (the sky world in `.text` made it 113 KB
-  and the game stopped starting). The steps to move the sky's code into its overlay are in PLAN.md.
+  and the game stopped starting). The sky overlay and external pause pack restore the default program
+  to 107,444 bytes; title, fortress and sky starts have been checked on EmuTOS 512k.
 - Branches across the code: the first code no longer reaches the last with a 16-bit branch either
   (`check_reach.py` says so): such calls go through a stub in the middle (`draw_boss_far`,
   `draw_shop_far`, `nes_row_far`, `draw_sprite_far`, with `snd_stop`, `stage_music` and `stage_sound` in

@@ -854,7 +854,7 @@ def add_pack(num, name, data):
     Numbers: 0-2 World 1's stages, 3 its fortress, 4-6 World 2's stages, 7 the title, 8 World 2's rooms, 9
     World 2's fortress, 10-11 the worlds' own pictures, 12-14 World 3's stages, 15 its pictures, 16 its
     rooms, 17 its fortress, 18 the entry screen, 19 the fortress's code (an overlay, made by the Makefile:
-    data None), 20 the sky stage, 21 the sky enemies' pictures."""
+    data None), 20 the sky stage, 21 the sky enemies' pictures, 22 the sky's code, 23 the pause screen."""
     PACKS[num] = (name, None if data is None else bytes(data))
 
 
@@ -1189,11 +1189,12 @@ def main():
           "the fire arrows' flame ($D8B7): four poses, 8 x 8 on the left of 16")
     PL = []                                     # (far data: at the end, past what the code reaches pc-relative)
     pause_screen(args.rom, PL)
-    pack_tail(PL, "pause_map", "pause", "the pause screen's tiles, map and pictures")
+    pack_tail(PL, "pause_map", "pause", "the pause screen's tiles, map and pictures", (23, "PAUSE.DAT"))
     entry_screen(args.rom, PL)
     entry_size = pack_tail(PL, "entry_map", "entry", "the entry screen's map (first: stage_buf is its copy), tiles and cursor",
                            (17 + 1, "ENTRY.DAT"))
     add_pack(19, "OVLF.DAT", None)              # the fortress's overlay: the Makefile makes it from the link
+    add_pack(22, "OVLS.DAT", None)
     words(L, "crystal_gfx", [compose(w1, [(0x99, 0, 0, 0)], 8, nes_pal[16:20], base)],
           "a protective crystal ($D93D: tile $99, palette 0)")
     words(L, "hud_gfx", hud, "digits, heart, health box")

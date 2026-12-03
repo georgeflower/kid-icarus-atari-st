@@ -2,10 +2,10 @@
 | bank 3 at $A79B/$A1FD, then the shot at $A637; the boss starts at screen 14, column $FC.
 
         .macro  sky_call sym
-        bsr     \sym
+        bsr     \sym\()_far
         .endm
         .macro  sky_tail sym
-        bra     \sym
+        bra     \sym\()_far
         .endm
 
 sky_enemies:
@@ -214,7 +214,6 @@ sky48_fall:
         subq.b  #8,%d1
         move.b  %d1,2(%a3)
         move.b  #0xFE,(%a3)
-        bsr     sky_draw_object
         rts
 sky48_final:
         sky_call hit_all
@@ -233,7 +232,7 @@ sky48_final:
         subq.b  #8,%d1
         move.b  %d1,2(%a3)
         move.b  #0xFE,(%a3)
-        sky_tail sky_draw_object
+        rts
 
 sky48_aux1:
         move.w  V_SCROLLED(%a5),%d0             | $A1CF
@@ -322,7 +321,7 @@ sky48_aux_draw:
         subq.b  #8,%d1
         move.b  %d1,2(%a3)
         move.b  #0xFE,(%a3)
-        sky_tail sky_draw_object
+        rts
 
 | $A1FD: assign the screen's type to the four 16-byte slots, then run each slot.
 sky_second:
@@ -625,15 +624,15 @@ sky_g2_ai:
         move.b  E_FL(%a2),%d0
         and.b   #0xF8,%d0
         cmp.b   #0x50,%d0
-        beq.w   3f
+        beq.w   sky_g2_hop_ai
         cmp.b   #0x30,%d0
-        beq.s   2f
+        beq.w   sky_g2_fly_ai
         cmp.b   #0x40,%d0
-        beq.s   2f
+        beq.w   sky_g2_fly_ai
         cmp.b   #0x20,%d0
         beq.w   sky_rock_ai
         cmp.b   #0x38,%d0
-        beq.w   4f
+        beq.w   sky_g2_thief_ai
         move.b  #0x60,E_TG(%a2)
         move.b  PX(%a5),%d0
         cmp.b   E_X(%a2),%d0
@@ -679,7 +678,8 @@ sky_rock_stop:
         clr.b   E_VX(%a2)
         clr.b   E_VY(%a2)
         rts
-2:      move.b  E_TG(%a2),%d0
+sky_g2_fly_ai:
+        move.b  E_TG(%a2),%d0
         and.b   #0x0F,%d0
         cmp.b   #8,%d0
         bcc.s   1f
@@ -697,9 +697,11 @@ move.b  V_SKYTOP(%a5),%d4
 move.b  V_SKYBOT(%a5),%d5
         sky_call steer_left
         rts
-3:      sky_call w2h_hop
+sky_g2_hop_ai:
+        sky_call w2h_hop
         rts
-4:      moveq   #-8,%d3
+sky_g2_thief_ai:
+        moveq   #-8,%d3
 moveq   #0x30,%d4
 moveq   #-64,%d5
 sky_call steer_right
@@ -786,9 +788,9 @@ sky_boss_active:
         move.b  #0xFF,E_TG(%a2)
         move.b  #0xFF,V_SKYHP+1(%a5)
         moveq   #1,%d0
-        bsr     points
+        bsr     points_far
         lea     V_SCORE(%a5),%a0
-        bsr     add3
+        bsr     add3_far
         move.b  #2,V_SKYSTATE(%a5)
         clr.w   V_FC(%a5)
         bra.s   sky_boss_done
@@ -835,7 +837,7 @@ sky_medusa_rays:
 .ifdef TEST_SKY_ENEMIES
         bsr     test_sky_random
 .else
-        bsr     random
+        bsr     random_far
 .endif
         moveq   #0x10,%d1
         lsr.b   #1,%d0
@@ -1002,7 +1004,7 @@ sky_medusa_hit_pit:
 1:      move.b  #0x7F,V_INV+1(%a5)
         snd     2,0x40
 move.w  %d1,-(%sp)
-        bsr     skill_hurt
+        bsr     skill_hurt_far
 move.w  (%sp)+,%d1
         moveq   #0,%d0
         move.b  V_HEALTH+1(%a5),%d0
@@ -1010,7 +1012,7 @@ sub.b   %d1,%d0
         bcc.s   2f
         moveq   #0,%d0
 2:      move.b  %d0,V_HEALTH+1(%a5)
-        bsr     health_out
+        bsr     health_out_far
 9:      rts
 
 sky_medusa_spawn:
@@ -1091,7 +1093,7 @@ sky_boss_init:
         move.b  #0x40,V_SKYOBJ(%a5)
         clr.b   V_SKYOBJ+1(%a5)
         move.b  #0xC0,V_SKYOBJ+2(%a5)
-        bsr     random
+        bsr     random_far
         moveq   #0x10,%d1
         lsr.b   #1,%d0
         bcc.s   1f
@@ -1139,6 +1141,9 @@ draw_sky:
         move.b  FC(%a5),%d0
         and.w   #3,%d0
         add.w   #SKY_PIC_90,%d0
+        move.w  %d7,%d1
+        add.w   %d1,%d1
+        addq.w  #4,%d1
         bsr     sky_draw_object
 2:      addq.w  #1,%d7
         cmp.w   #4,%d7
@@ -1170,6 +1175,9 @@ draw_sky:
         move.w  %d7,%d1
         lsl.w   #2,%d1
         add.w   %d1,%a3
+        move.w  %d7,%d1
+        add.w   %d1,%d1
+        add.w   #26,%d1
         bsr     sky_draw_object
 4:      addq.w  #1,%d7
         cmp.w   #4,%d7
@@ -1182,19 +1190,22 @@ draw_sky:
         beq.s   9f
         addq.w  #1,%d0
 9:      lea     V_SKYBOSS+6(%a5),%a3
+        moveq   #12,%d1
         bsr     sky_draw_object
 8:      lea     V_SHOT(%a5),%a2
         cmp.b   #0x70,E_FL(%a2)
         bne.s   9f
         moveq   #SKY_PIC_SHOT,%d0
         lea     V_SHOTPIC(%a5),%a3
+        moveq   #34,%d1
         bsr     sky_draw_object
 9:      rts
 
-| a2 object, a3 picture record, d0.w generated pose index.
+| a2 object, d0.w generated pose index, d1.w first of two save slots.
 sky_draw_object:
         tst.b   E_FL(%a2)
         beq.s   9f
+        movem.l %d7/%a2-%a3,-(%sp)
         move.w  %d0,-(%sp)
         far     sky_enemy_gfx,%a0
         move.w  (%sp)+,%d0
@@ -1206,10 +1217,18 @@ sky_draw_object:
         moveq   #0,%d0
         move.b  E_X(%a2),%d0
         subq.w  #8,%d0
-        moveq   #24,%d6
-        move.w  #0xA0,%d1
+        moveq   #16,%d6                         | a save slot holds at most 17 lines
+        moveq   #1,%d7
+1:      movem.l %d0-%d1/%d3/%d7/%a0,-(%sp)
         sky_call nes_row
         sky_call draw_sprite
+        movem.l (%sp)+,%d0-%d1/%d3/%d7/%a0
+        lea     160(%a0),%a0
+        add.w   #16,%d3
+        addq.w  #1,%d1
+        moveq   #8,%d6
+        dbra    %d7,1b
+        movem.l (%sp)+,%d7/%a2-%a3
 9:      rts
 
 sky_gone:

@@ -303,7 +303,7 @@ V_W3            = V_WHUD+136            | .w  1: World 3 (its stages are 0-2, wi
 V_RINGC         = V_WHUD+138            | .w  the camera V_RINGE was worked out for (sample_at)
 V_RINGE         = V_WHUD+140            | .w  the line where the NES's two screens of map end (sample_at)
 V_BIGP          = V_WHUD+142            | .b  the big flyer's picture this frame (World 3, w3enemy.s)
-V_OVL           = V_WHUD+144            | .w  the overlay in ovl_area (19 the fortress's), -1: none (ovl_load)
+V_OVL           = V_WHUD+144            | .w  the overlay in ovl_area (19 fortress, 22 sky), -1: none (ovl_load)
 V_SKYKILL       = V_WHUD+146            | .b  sky-world enemies defeated ($C9)
 V_SKYSTATE      = V_WHUD+147            | .b  sky boss state ($81)
 V_SKYHP         = V_WHUD+148            | 2 bytes: boss slot flags/target ($07C5-$07C6)
@@ -1877,11 +1877,12 @@ draw_sprites:
         bsr     draw_flames                     | slots 15-17
         bsr     draw_crystals                   | slots 38, 39
         cmp.w   #3,V_STAGE(%a5)
-        bne.w   5f
+        bne.s   draw_stage_sprites
         bsr     draw_fmore_far                  | the fortress: the map, the hammer
         cmp.w   #0x16,V_FLAY(%a5)
         beq     draw_shop_far                   | its shop: the keeper and the items (slots 4-7)
         bra     draw_fort_far                       | its enemies: slots 26-33
+draw_stage_sprites:
         tst.b   V_SKYMODE(%a5)
         beq.s   4f
         bsr     draw_sky_far
@@ -2562,11 +2563,43 @@ pack_get_far:
         bra     pack_get
 all_black_far:
         bra     all_black
+dying_far:
+        bra     dying
+score_kill_far:
+        bra     score_kill
+hammer_form_far:
+        bra     hammer_form
+arrow_power_far:
+        bra     arrow_power
+steer_right_far:
+        bra     steer_right
+steer_left_far:
+        bra     steer_left
+w2h_hop_far:
+        bra     w2h_hop
+w2_sample_far:
+        bra     w2_sample
+g_gone_far:
+        bra     g_gone
+points_far:
+        bra     points
+add3_far:
+        bra     add3
+skill_hurt_far:
+        bra     skill_hurt
+health_out_far:
+        bra     health_out
         .include "lz.s"                         | (in the middle: called from both ends of the code)
         .include "disk.s"                       | (the packs: files on the disk, or in the program)
+        .section .text.ovls,"ax"
+ovls_start:
+        .text
         .include "world2.s"                     | (in the middle too: it calls both ways)
         .include "w2enemy.s"                    | (World 2's enemies)
+        .section .text.ovls,"ax"
         .include "skyenemy.s"                   | (the sky world's enemies)
+        .even
+        .text
         .include "item.s"                      | (the stage's item, the harp's hammers)
 .ifdef TEST
         .include "test.s"

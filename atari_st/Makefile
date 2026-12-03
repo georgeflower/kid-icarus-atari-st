@@ -42,8 +42,8 @@ DISK := $(BUILD_DIR)/ICARUS.ST
 # README or CONTROLS files and save files (.SAV) go in the disk's root, everything else into DATA (tools/make_disk.py).
 # `make EMBED=1` keeps the data inside the program instead (it then needs about 25 KB more memory).
 DATA_DIR := $(BUILD_DIR)/data
-PACK_FILES := STAGE11.DAT STAGE12.DAT STAGE13.DAT FORT1.DAT STAGE21.DAT STAGE22.DAT STAGE23.DAT TITLE.DAT ROOMS2.DAT FORT2.DAT PICS1.DAT PICS2.DAT STAGE31.DAT STAGE32.DAT STAGE33.DAT PICS3.DAT ROOMS3.DAT FORT3.DAT ENTRY.DAT SKY.DAT SKYPICS.DAT
-DISK_FILES ?= $(if $(EMBED),,$(addprefix $(DATA_DIR)/,$(PACK_FILES)) $(DATA_DIR)/OVLF.DAT)
+PACK_FILES := STAGE11.DAT STAGE12.DAT STAGE13.DAT FORT1.DAT STAGE21.DAT STAGE22.DAT STAGE23.DAT TITLE.DAT ROOMS2.DAT FORT2.DAT PICS1.DAT PICS2.DAT STAGE31.DAT STAGE32.DAT STAGE33.DAT PICS3.DAT ROOMS3.DAT FORT3.DAT ENTRY.DAT SKY.DAT SKYPICS.DAT PAUSE.DAT
+DISK_FILES ?= $(if $(EMBED),,$(addprefix $(DATA_DIR)/,$(PACK_FILES)) $(OVL_FILES))
 PLAYFLAGS := $(if $(EMBED),,--defsym DISKDATA=1)
 
 .PHONY: all disk clean check test
@@ -64,7 +64,7 @@ $(OBJ): $(SOURCES) $(GENERATED)
 # The play build links the overlays (src/main.s: .text.ovlf, .text.ovls) to run in a hole in the code
 # (link_ovl.ld) and puts each into a file of DATA; the hole's size is the largest overlay's, found by a
 # first link with none. `make EMBED=1` links them in the program as link.ld does for the test builds.
-OVL_FILES := $(if $(EMBED),,$(DATA_DIR)/OVLF.DAT)
+OVL_FILES := $(if $(EMBED),,$(DATA_DIR)/OVLF.DAT $(DATA_DIR)/OVLS.DAT)
 OVL_SIZE = $$($(TOOLCHAIN_PREFIX)objdump -h $(OBJ_DIR)/pass1.elf | $(PYTHON) -c "import sys; print(max([int(l.split()[2], 16) for l in sys.stdin if l.split()[1:2] in (['.ovlf'], ['.ovls'])] + [0]) + 1 & -2)")
 
 $(ELF): $(OBJ) link.ld link_ovl.ld
@@ -82,6 +82,10 @@ $(BIN): $(ELF)
 $(DATA_DIR)/OVLF.DAT: $(ELF) $(TOOLS_DIR)/lzpack.py
 	$(OBJCOPY) -O binary -j .ovlf $< $(OBJ_DIR)/ovlf.bin
 	$(PYTHON) $(TOOLS_DIR)/lzpack.py $(OBJ_DIR)/ovlf.bin $@
+
+$(DATA_DIR)/OVLS.DAT: $(ELF) $(TOOLS_DIR)/lzpack.py
+	$(OBJCOPY) -O binary -j .ovls $< $(OBJ_DIR)/ovls.bin
+	$(PYTHON) $(TOOLS_DIR)/lzpack.py $(OBJ_DIR)/ovls.bin $@
 
 $(PRG): $(BIN) $(TOOLS_DIR)/make_prg.py
 	$(PYTHON) $(TOOLS_DIR)/make_prg.py $< $@

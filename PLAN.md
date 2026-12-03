@@ -204,41 +204,42 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - The picture moves every second frame while scrolling (2 pixels at 30 a second). If that shows on the
   real machine: 16 buffers of 1 pixel do not fit; sync scrolling would be the way.
 
-### Next: the play build under the memory limit again
+### The play build under the memory limit again
 
 Measured after the sky world came in: `make` builds `ICARUS.ST`, but it no longer starts on EmuTOS 512k
 (2,400 frames in Hatari and only the desktop). The program grew from 107,946 to 113,280 bytes because the
 sky world's code went into the program (`.text`) and not into the overlay hole meant for it; with the
 buffers, save slots, pack buffer and stack that is over the limit of about 392 KB. The last build known
-to start had a 107,946-byte program. The fix, in order:
+to start had a 107,946-byte program.
 
-1. Put the sky's own code in the sky overlay: in `main.s`, wrap `.include "skyenemy.s"` (about 3.8 KB:
-   `sky_enemies` to `item_reset`) in `.section .text.ovls,"ax"` with a first label `ovls_start:` and
-   `.even` at its end, then `.text` again, as is done for the fortress files. `link.ld` and
-   `link_ovl.ld` already place `.text.ovls`; `check_reach.py` checks it from `ovls_start`.
-2. Move the other sky-only code there too (it is in `world2.s`, `pit.s` and `main.s`: `sky_loop`, the
-   sky's screen setup, `draw_sky`, the flight's extras), so the program comes back to 108 KB or less.
-   Keep in `.text` only what the rest of the game also calls; main code may call into the overlay only
-   while the sky world runs (the stubs `sky_enemies_far` and the `draw_sky` branch in `main.s`).
-3. Makefile: a rule for `$(DATA_DIR)/OVLS.DAT` as for `OVLF.DAT` (`objcopy -O binary -j .ovls`, then
-   `lzpack.py`), and add it to `OVL_FILES` and `DISK_FILES`. `make_w1.py`: `add_pack(21, "OVLS.DAT",
-   None)`, a name only (pack 20 is `SKY.DAT`).
-4. Load it: `moveq #21,%d0` and `bsr ovl_load` where the sky world starts, before its stage pack is read
-   (`ovl_load` reads into the scroll buffers' memory, as the packs do). The fortress's `ovl_load` of 19
-   then reads its own code back when a fortress starts, since `V_OVL` says which is in.
-5. Check: `objdump -h build/obj/icarus.elf` shows `.text` back near 108 KB and `.ovls` no larger than
-   the hole (the link's `ASSERT` stops it otherwise); boot the play disk in Hatari with EmuTOS 512k and
-   see the title; boot a `START_STAGE=3` build and a `START_SKY=1` play build, so both overlays load;
-   then the whole test suite and the sky tests (`sky_test.py`, `sky_flight.txt` and `sky_loop.txt` with
-   `--sky-motion`), which run with `link.ld` and must not change.
-6. If the program is still over: move the pause screen's pack (1.9 KB, in the program) to a file as the
-   entry screen's was, or put World 2's enemies (`w2enemy.s`, about 4.8 KB) into a third overlay loaded
-   when a World 2 stage starts.
+Done:
 
-Also found in the same check: with enemies (`--sky-enemies`), `sky_flight.txt` matches the NES for 528
-frames, then the sky's second enemy slot differs (its target and x speed) from frame 529, and at frame
-677 the ST does not ask for Pit's hurt sound (`$0381` = `$80`). The commit's 380-frame comparison stays
-inside the part that matches. To look at once the build fits again.
+- `skyenemy.s`, sky setup, camera and screen loop now use `.text.ovls`. Shared flight code stays
+  resident. Calls across the hole use the middle stubs; the flat test link puts sky code before the
+  fortress to keep its calls in reach.
+- `OVLS.DAT` is pack 22: pack 21 was already `SKYPICS.DAT`. `w2_start` loads it before any sky-overlay
+  call or stage unpacking. The fortress loads its own pack 19 when needed.
+- The overlay alone left 109,544 bytes. Moving the pause pack to `PAUSE.DAT` (23) brings the default
+  program below the old working size, to 107,444 bytes. Pause unpacking avoids buffer 0, which holds
+  the compressed file.
+- Title, fortress and sky starts boot on EmuTOS with 512 KB. Disk traces confirm both overlay files
+  and the external pause pack are read. Pause and return to play were checked in a fortress and
+  World 2. Consecutive sky frames were checked without fast-forward.
+- Sky assets pass on both supplied ROM revisions. Flight matches 969 frames; the 49- and 50-defeat
+  loop checks match 158 and 157. All 48 sound comparisons pass.
+
+The frame-529 enemy difference was a numeric forward label: types `$30`/`$40` branched into the rock's
+AI instead of their steering. Named targets fix it and the frame-677 hurt sound. The complete
+`sky_flight.txt` comparison with enemies now matches all 969 frames and sound requests. It reports 80
+lost VBLs with safe sprite drawing enabled, not zero: the old drawing reused one save slot and wrote
+24 lines into a slot sized for 17. Sky pictures now use two distinct slots and are drawn only in the
+drawing pass; the helper preserves its caller's loop registers. A wrong numeric branch in the resident
+sprite dispatcher also used to bypass `draw_sky`.
+
+The wider gameplay suite is not a clean baseline: an untouched checkout gives the same `pit_walk`
+differences (289 of 421 frames, eight sound differences), and `fort_walk` produces no ST log there
+either. Several saved states are missing. These need separate test-harness/state investigation; do not
+treat a successful link or the shell script's exit status as a passing gameplay suite.
 
 ## 4. Later
 
