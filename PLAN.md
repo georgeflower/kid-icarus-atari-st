@@ -199,8 +199,9 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Sky world (area 8): its screens, palette and CHR match the NES on both ROM revisions. The sky's map
   and pictures are packed on the disk for the sideways renderer. Its enemies and Medusa run in a check
   build; a controlled Medusa defeat comparison matches 512 frames of state and sound. The sky loop is
-  verified to end at 50 defeats. The NES enters area 9 at frame 514, but the ending scene and playable
-  stage integration are still outstanding.
+  verified to end at 50 defeats. After Medusa the ending (area 9) plays: the story, the credits, then a
+  key starts 1-1 again (`ending.s`, packs 24 and 25). The play build stays 107,538 bytes and boots on
+  EmuTOS 512k. Still to do: World 3's fortress leading into the sky world.
 - The picture moves every second frame while scrolling (2 pixels at 30 a second). If that shows on the
   real machine: 16 buffers of 1 pixel do not fit; sync scrolling would be the way.
 
@@ -252,7 +253,7 @@ Windows checkout: run them through `tr -d '\r'` under WSL.
 
 ## 4. Later
 
-- Integrate the sky world as a playable stage and port the area-9 ending scene.
+- Lead World 3's fortress into the sky world (the ending after it is done).
 - Sound for the other worlds: their songs are in the engine already (`$0385` = `$02`, `$04`, `$08`,
   `$10`); the sky world's arrow sound and whatever else their code asks for.
 

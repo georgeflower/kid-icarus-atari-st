@@ -539,6 +539,178 @@ def title_screen(rom, L):
     return len(unpacked)
 
 
+END_CREDITS_AT = 2050                           # the ending's frame where the credits begin (phase 8)
+CRED_END = 1937                                 # the credits' last scroll position (phase 9)
+CRED_ROWS = 272                                 # to line 2175: the last picture's bottom
+
+
+def ending_capture(rom):
+    """Runs the ending (area 9, bank 4 $805A) from build/a9/a9_start.pkl (made by area_9.txt if missing)
+    and keeps what it shows: the movie's pictures (each one that differs, with its frame and palette) up
+    to the credits, and the credits' rows of tiles. Cached in build/ending.pkl."""
+    import pickle
+    import hashlib
+    import subprocess
+    import __main__
+    __main__.Nes, __main__.Rom = nesrun.Nes, nesrun.Rom
+    here = os.path.dirname(os.path.abspath(__file__))
+    top = os.path.dirname(here)
+    key = hashlib.sha1(bytes(nesrun.Rom(rom).prg) + b"ending1").hexdigest()
+    cache = os.path.join(top, "build", "ending.pkl")
+    if os.path.exists(cache):
+        try:
+            d = pickle.load(open(cache, "rb"))
+            if d["key"] == key:
+                return d
+        except Exception:
+            pass
+    state = os.path.join(top, "build", "a9", "a9_start.pkl")
+    if not state_ok(state, rom):
+        os.makedirs(os.path.dirname(state), exist_ok=True)
+        subprocess.check_call([sys.executable, os.path.join(here, "nesrun.py"), rom, "--input",
+                               os.path.join(here, "scripts", "area_9.txt"), "--save", state])
+    n = pickle.load(open(state, "rb"))
+    movie, prevkey = [], None
+    for f in range(END_CREDITS_AT):
+        n.frame()
+        k = hashlib.sha1(bytes(n.vram) + bytes(n.oam) + bytes(n.pal) + bytes(n.chrram) +
+                         bytes([n.ppuctrl, n.ppumask]) + bytes(n.scroll)).digest()
+        if k != prevkey:
+            prevkey = k
+            img = n.render_idx()
+            if not n.ppumask & 0x18:
+                img = [[0] * 256 for _ in range(240)]
+            movie.append((f, [list(r) for r in img[32:232]], list(n.pal)))
+    want = {}
+    for R in range(CRED_ROWS):
+        want.setdefault(max(0, min(CRED_END, 8 * R - 120)), []).append(R)
+    rows, pos, last, pal = {}, 0, None, None
+    f = END_CREDITS_AT
+    while len(rows) < CRED_ROWS:
+        n.frame()
+        f += 1
+        if n.ram[0x81] < 8:
+            continue
+        raw = ((n.ppuctrl >> 1) & 1) * 240 + n.scroll[1]
+        if last is not None:
+            d = (raw - last) % 480
+            if d >= 240:
+                d -= 480
+            pos += d
+        last = raw
+        if pos in want and not all(R in rows for R in want[pos]):
+            img = n.render_idx()
+            pal = list(n.pal)
+            for R in want[pos]:
+                y = 8 * R - pos
+                rows[R] = [r[:] for r in img[y:y + 8]]
+                assert all(v < 16 for r in rows[R] for v in r), "credits: a sprite"
+        if f > 7000:
+            raise SystemExit("ending: the credits did not end")
+    d = {"key": key, "movie": movie, "rows": [rows[R] for R in range(CRED_ROWS)], "cpal": pal}
+    pickle.dump(d, open(cache, "wb"))
+    return d
+
+
+def ending_data(rom, L):
+    """The ending after the sky world (area 9). Pack 24 (ENDING.DAT): the movie as a stream of changes to
+    the screen, unpacked into a scroll buffer and played from there a frame at a time: a word, the tiles'
+    place; then per change its frame, the number of cells (bit 15: 16 colours follow), the colours, and
+    per cell its place on the screen and its tile's place; $FFFF; the tiles (8 lines of 4 plane bytes).
+    Pack 25 (CREDITS.DAT): the credits, 272 rows of 32 tiles and the tiles, unpacked into stage_buf and
+    scrolled as the title is. Gives the credits' unpacked size."""
+    d = ending_capture(rom)
+    movie = d["movie"]
+    # the palette entries (0-31) each picture uses; entries never seen together may share an ST colour
+    used = []
+    for f, img, pal in movie:
+        s = set()
+        for r in img:
+            s.update(r)
+        used.append({(v if v & 3 else 0) for v in s})
+    # entries may also share a colour when they show the same ST colour in every picture that has both
+    entries = sorted(set().union(*used) - {0})
+    stc = [[st_colour(pal[e if e & 3 else 0]) for e in range(32)] for f, img, pal in movie]
+    members = {k: [] for k in range(16)}
+    members[0] = [0]
+    slot = {0: 0}
+    for e in entries:
+        for k in range(16):
+            if all(stc[i][o] == stc[i][e] for i, s in enumerate(used) if e in s
+                   for o in members[k] if o in s):
+                slot[e] = k
+                members[k].append(e)
+                break
+        else:
+            raise SystemExit("ending: more than 16 colours at once")
+    tiles, tindex = [bytes(32)], {bytes(32): 0}
+    stream = []
+    screen = [[None] * 32 for _ in range(25)]
+    cols = None
+    total = 0
+    for mi, (f, img, pal) in enumerate(movie):
+        ix = [[slot[v if v & 3 else 0] for v in r] for r in img]
+        c = [0] * 16
+        for e, k in slot.items():
+            if e in used[mi] or e == 0:
+                c[k] = stc[mi][e]
+        cells = []
+        for R in range(25):
+            for C in range(32):
+                data = bytes(sum((ix[R * 8 + y][C * 8 + x] >> pl & 1) << (7 - x) for x in range(8))
+                             for y in range(8) for pl in range(4))
+                t = tindex.get(data)
+                if t is None:
+                    t = tindex[data] = len(tiles)
+                    tiles.append(data)
+                if screen[R][C] != t and not (screen[R][C] is None and t == 0):
+                    screen[R][C] = t
+                    cells.append((16 + R * 8 * 160 + (C >> 1) * 8 + (C & 1), t * 32))
+        newc = c != cols
+        if not cells and not newc:
+            continue
+        cols = c if newc else cols
+        stream.append((f, cells, c if newc else None))
+        total += len(cells)
+    out = bytearray()
+    for f, cells, c in stream:
+        out += (f).to_bytes(2, "big") + (len(cells) | (0x8000 if c else 0)).to_bytes(2, "big")
+        if c:
+            out += b"".join(v.to_bytes(2, "big") for v in c)
+        for o, t in cells:
+            out += o.to_bytes(2, "big") + t.to_bytes(2, "big")
+    out += b"\xFF\xFF"
+    unpacked = (2 + len(out)).to_bytes(2, "big") + bytes(out) + b"".join(tiles)
+    packed = lzpack.pack(unpacked)
+    assert lzpack.unpack(packed) == unpacked
+    if len(packed) > 62720 or len(unpacked) > 62720:
+        raise SystemExit("ending: the movie is too large (%d, %d)" % (len(packed), len(unpacked)))
+    print("ending: %d pictures, %d changes, %d cells, %d tiles, %d colours; %d bytes packed to %d" % (
+        len(movie), len(stream), total, len(tiles), len(set(slot.values())), len(unpacked), len(packed)))
+    add_pack(24, "ENDING.DAT", packed)
+    # the credits
+    ctiles, cindex, cells = [], {}, []
+    for rows in d["rows"]:
+        for C in range(32):
+            data = tuple(sum(((rows[y][C * 8 + x] if rows[y][C * 8 + x] & 3 else 0) >> pl & 1) << (7 - x)
+                             for x in range(8)) for y in range(8) for pl in range(4))
+            if data not in cindex:
+                cindex[data] = len(ctiles)
+                ctiles.append(data)
+            cells.append(cindex[data])
+    if len(ctiles) > 256:
+        raise SystemExit("credits: too many tiles")
+    cunp = bytes(cells) + b"".join(bytes(t) for t in ctiles)
+    cpk = lzpack.pack(cunp)
+    assert lzpack.unpack(cpk) == cunp
+    print("credits: %d tiles, %d bytes packed to %d" % (len(ctiles), len(cunp), len(cpk)))
+    L.append("credits_pal:                    | the credits' ST colours")
+    L.append("        .word " + ",".join("0x%03X" % st_colour(d["cpal"][i if i & 3 else 0]) for i in range(16)))
+    add_pack(25, "CREDITS.DAT", cpk)
+    L.append("        .even")
+    return len(cunp)
+
+
 FORT_POSES = 10                                 # the enemies' poses at $7254
 FORT_WIZ = 27                                   # 16 x 16 pictures before the wizards' (see fortress_data)
 
@@ -854,7 +1026,8 @@ def add_pack(num, name, data):
     Numbers: 0-2 World 1's stages, 3 its fortress, 4-6 World 2's stages, 7 the title, 8 World 2's rooms, 9
     World 2's fortress, 10-11 the worlds' own pictures, 12-14 World 3's stages, 15 its pictures, 16 its
     rooms, 17 its fortress, 18 the entry screen, 19 the fortress's code (an overlay, made by the Makefile:
-    data None), 20 the sky stage, 21 the sky enemies' pictures, 22 the sky's code, 23 the pause screen."""
+    data None), 20 the sky stage, 21 the sky enemies' pictures, 22 the sky's code, 23 the pause screen, 24 the
+    ending's movie, 25 the credits."""
     PACKS[num] = (name, None if data is None else bytes(data))
 
 
@@ -1595,7 +1768,8 @@ def main():
     add_pack(16, "ROOMS3.DAT", w3pk)
     report.append("World 3's rooms: %d bytes packed to %d" % (len(w3raw), len(w3pk)))
 
-    stage_buf = max([stage_buf, title_screen(args.rom, PL)] + [fortress_data(args.rom, PL, base, k) for k in range(3)])
+    stage_buf = max([stage_buf, title_screen(args.rom, PL), ending_data(args.rom, PL)] +
+                    [fortress_data(args.rom, PL, base, k) for k in range(3)])
     wsize = 0
     done = set()
     for n, ws in enumerate(WSETS):              # the worlds' pictures: packs 10, 11, 15, unpacked to wpics

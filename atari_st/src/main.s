@@ -691,6 +691,14 @@ frame:
 .ifndef TEST_SKY_MOTION
         bsr     sky_enemies_far
         bsr     screen_reset
+.ifndef TEST
+.ifdef START_END
+        st      V_SKYEND(%a5)                   | (make START_SKY=1 START_END=1: the ending at once)
+.endif
+        tst.b   V_SKYEND(%a5)                   | Medusa's end: area 9, the ending (it does not return)
+        beq.s   62f
+        bra     ending_far
+.endif
 .endif
 62:
         tst.w   V_DOOR(%a5)                     | a chamber door: the room, then back here
@@ -768,7 +776,9 @@ frame_end:
 41:     bsr     password_screen
 .endif
         bsr     rec_back                        | $EADA: back to the record, health $0F
-0:      bsr     new_stage
+0:
+restart_stage:
+        bsr     new_stage
         bsr     stage_sound
         bra     frame
 1:
@@ -2589,6 +2599,14 @@ skill_hurt_far:
         bra     skill_hurt
 health_out_far:
         bra     health_out
+.ifndef TEST
+ending_far:
+        bra     ending
+game_clear_far:
+        bra     game_clear
+restart_far:
+        bra     restart_stage
+.endif
         .include "lz.s"                         | (in the middle: called from both ends of the code)
         .include "disk.s"                       | (the packs: files on the disk, or in the program)
         .section .text.ovls,"ax"
@@ -2598,7 +2616,11 @@ ovls_start:
         .include "w2enemy.s"                    | (World 2's enemies)
         .section .text.ovls,"ax"
         .include "skyenemy.s"                   | (the sky world's enemies)
+.ifndef TEST
+        .section .text.ovls,"ax"
+        .include "ending.s"                     | (area 9: the ending; not in the test build)
         .even
+.endif
         .text
         .include "item.s"                      | (the stage's item, the harp's hammers)
 .ifdef TEST

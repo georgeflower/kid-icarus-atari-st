@@ -935,8 +935,7 @@ damage, a table), read it from the disassembly rather than guessing.
   512k, with consecutive frames recorded without fast-forward.
   The check build now runs the sky enemies and Medusa. In a controlled defeat run, Medusa's state and
   sound requests match through the completion flag; the NES enters area 9 at frame 514. Area 9 runs the
-  ending scene from bank 4 `$805A`. The ST does not yet consume `V_SKYEND` or implement that scene; after
-  the handoff the NES clears the score while the ST still has 100.
+  ending scene from bank 4 `$805A`; on the ST `V_SKYEND` leads the frame loop into it (below).
   `sky_flight.txt` with `--sky-enemies`, from the first `$9DC9` frame, now matches all 969 frames and
   their sound requests. A numeric forward label sent types `$30`/`$40` into the rock's AI at frame 529;
   named targets fix that and the later missing hurt sound. Sky sprites are drawn only in `draw_sky`,
@@ -951,6 +950,13 @@ damage, a table), read it from the disassembly rather than guessing.
   area 2. **It is silent**: the engine runs each frame but nothing is asked of it (the request bytes are
   0 and the APU gets only `$4017`), so the ST's ending needs only `snd_stop`. `nesrun.py`'s `render_idx`
   gives a frame as palette entries (0 the backdrop, `pi*4+ci` background, `$10+` sprites).
+  **On the ST** (`ending.s`, in the sky overlay; not in the test build, whose flat link would put the
+  fortress's code out of reach): `make_w1.py` runs the NES into the ending (`tools/scripts/area_9.txt`)
+  and keeps the story as a stream of screen changes (pack 24, `ENDING.DAT`: unpacked into buffer 2,
+  drawn into buffer 0) and the credits as 272 rows of tiles (pack 25, `CREDITS.DAT`: in `stage_buf`,
+  scrolled as the title, a line every second frame). Then fire, Space or Return starts 1-1 again with
+  what Pit keeps (`restart_stage`), Q leaves. `make START_SKY=1 START_END=1` is a check build that goes
+  into the ending at once; in Hatari the story and credits play and a key gives a fresh 1-1.
 - **The password screen showed zeros from the seventh character on** (found with World 2's first
   password): `pw_group` read the next group through `a4`, which the text routine uses since the font went
   far. The password itself was right (the check build writes `pw_buf`); the picture is now too.
@@ -993,7 +999,7 @@ damage, a table), read it from the disassembly rather than guessing.
   `pack_get`: 0-2 World 1's stages, 3 its fortress, 4-6 World 2's, 7 the title, 8 World 2's rooms, 9
   World 2's fortress, 10-11 the worlds' pictures, 12-14 World 3's stages, 15 its pictures, 16 its rooms,
   17 its fortress, 18 the entry screen, 19 the fortress's code, 20 the sky stage, 21 sky pictures,
-  22 sky code, 23 the pause screen). Embedded packs (test builds) start on even addresses (a fortress's
+  22 sky code, 23 the pause screen, 24 the ending's story, 25 its credits). Embedded packs (test builds) start on even addresses (a fortress's
   tables are read as words).
   **Where a pack is read to**: a stage's, the title's and the fortress's go into the scroll buffers'
   memory, which is free at that moment (the picture is made black first; all buffers are drawn again
