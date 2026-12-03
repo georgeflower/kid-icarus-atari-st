@@ -135,6 +135,10 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Speed: the stages could put sprites back from a clean copy too when the camera stands still (needs a
   fifth buffer or a smaller one: no memory for it now).
 - Speed: crowded screens (the flock diving with four hoppers or platforms) lose one frame in three or four.
+  Measured in the platform test (190 frames): 30 lost; with no sprites drawn (`PROF=1`) none; without the
+  wait for the beam (`NOBEAM=1`) 15; with no sound (`NOSND=1`) 24. The time goes to the sprites and the
+  wait for the beam, not to the enemies' logic: the next saving is in drawing (fewer, wider pictures, or
+  drawing into a buffer not on screen as the rooms do, which needs memory the 512 KB machine lacks).
 - Done: the NES's death as it looks: Pit held 32 frames in pose `$18`, then falling 2 lines a frame
   out of the picture, then the tune and 96 frames to "SACRED WORDS" (in stages, rooms and fortresses).
 - The view moves in two-line steps while the NES camera moves one line a frame; if that shows, eight buffers
