@@ -37,8 +37,14 @@ def parse(path):
 def nes_state(rom, path=None):
     path = path or os.path.join(ROOT, "build", "w1_1.pkl")
     if not os.path.exists(path):
+        # only a stage's start (build/wN_M.pkl) can be made here, from its own script; any other state
+        # has its own tool, and a 1-1 state in its place would test the wrong area
+        name = os.path.basename(path)
+        script = os.path.join(HERE, "scripts", "to_%s.txt" % name[1:-4]) if name[:1] == "w" else ""
+        if not (name.endswith(".pkl") and os.path.exists(script)):
+            raise SystemExit("state %s is missing: make it first (tools/make_*_state.py)" % path)
         subprocess.run([sys.executable, os.path.join(HERE, "nesrun.py"), rom, "--input",
-                        os.path.join(HERE, "scripts", "to_1_1.txt"), "--save", path], check=True)
+                        script, "--save", path], check=True)
     import __main__
     __main__.Nes, __main__.Rom = nesrun.Nes, nesrun.Rom
     return pickle.load(open(path, "rb"))
@@ -46,8 +52,9 @@ def nes_state(rom, path=None):
 
 def run_nes(rom, steps, frames, start=None, state=None):
     global CAM_SHIFT, STAGE
-    global ROOM, BOSS, FNUM, W3
+    global ROOM, BOSS, FNUM, W3, LEAD_LAGS
     FCS[:] = []
+    LEAD_LAGS = 0
     if state:                                   # how far up its stage the state's camera is, in lines
         n1 = nes_state(rom, state)
         STAGE = n1.ram[0x130]
@@ -150,6 +157,8 @@ def run_nes(rom, steps, frames, start=None, state=None):
             nes.frame()
             if nes.ram[0x14] == last_fc:        # a lag frame: the NES did not finish its logic in time
                 LAGS += 1
+                if not FCS:                     # before the first finished frame: its input is used all
+                    LEAD_LAGS += 1              # the same, so the ST's script starts that much later
                 continue
             last_fc = nes.ram[0x14]
             FCS.append(frame_fc)
@@ -212,6 +221,7 @@ W3 = False                                      # World 3's stages
 PADS = []
 POKES = []                                      # (address, value) put into the NES's RAM at the start
 LAGS = 0
+LEAD_LAGS = 0                                   # lag frames before the NES's first finished frame
 STAGE = 0
 NO_ENEMIES = False                              # --no-enemies: the fortress's left out
 SKY_MOTION = False                              # sky check build: flight and arrows without enemies
@@ -253,6 +263,15 @@ def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
     if (STAGE >= 3 or W3) and steps:           # (World 2 and World 3 too)                    # the fortress reads the pad before its logic (bank 5's NMI):
         steps = [(1, b) for b in PADS[:frames]]     # each frame the NES finished takes that frame's input,
                                                     # lag frames none (the state's first frame is one)
+    else:
+        skip = LEAD_LAGS                            # the input the NES took in lag frames before its first
+        trimmed = []                                # finished frame
+        for n, b in steps:
+            k = min(n, skip)
+            skip -= k
+            if n - k:
+                trimmed.append((n - k, b))
+        steps = trimmed
     for n, b in steps:
         v = 0
         if b != "-":

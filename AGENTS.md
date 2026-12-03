@@ -182,8 +182,8 @@ damage, a table), read it from the disassembly rather than guessing.
   `continue_load` (`$A109`; a record of area 2 stage 0 is cleared first, `$A1E7`), with health `$0F`; wrong:
   "ERROR!TRY AGAIN" (`$AC98`) on name table 2, row 16, column 8 for 128 frames, then the words as they
   were. On the ST `pw_entry` in `password.s`: `make_w1.py` keeps rows 3-27 of the NES's screen (run into it
-  from power-on, `build/entry.pkl`); Return is START, Backspace B, fire or Space A, Esc back to the menu; only
-  World 1's and its fortress's records are taken for now (the fortress's password: area 3, stage 0).
+  from power-on, `build/entry.pkl`); Return is START, Backspace B, fire or Space A, Esc back to the menu; areas
+  2-8 are taken (a fortress's or the sky world's at stage 0); only 1-1's record is cleared first, as `$A1E7`.
 - **The title** (area 0, bank 1 `$A05A`; its NMI `$A577`): name table 0 ("PUSH START BUTTON" on row 15) above
   name table 2 (the logo and clouds), 480 lines in a loop; `$A209` moves `$FD` one line on even frames once the
   frame counter has passed 127, and at 240 starts the other table and clears the counter (held 128 frames at
@@ -1085,10 +1085,13 @@ damage, a table), read it from the disassembly rather than guessing.
   540`), jumper2, crawler, hopper (1-2, `--frames 100`: Pit then falls, and the NES's death is not done),
   platform (1-2, `--frames 190`). The NES's state is taken after its frame's logic has finished
   (`finish_nmi`), and NES lag frames (the frame counter did not move) are left out of the comparison; with
-  lag the script's input reaches the two at different frames, so crowded tests stop early.
-  **Check the fixtures first**: `pit_test.py` currently makes a new 1-1 state at any missing `--state`
-  path, even a fortress's. Make the intended checkpoint first and check its area and stage; a file's
-  name is not proof. `all_tests.sh` filters away missing-state errors. Room tests also need
+  lag the script's input reaches the two at different frames, so crowded tests stop early. In World 1
+  the ST plays the script by its steps: lag frames before the NES's first finished frame (1-1's state
+  from `to_1_1.txt` has one) took input too, so that many frames come off the script's front
+  (`LEAD_LAGS`); without it the ST ran a frame behind and `pit_walk` differed in 289 frames.
+  **Check the fixtures first**: a missing `--state` stops `pit_test.py` unless it is a stage's start
+  (`build/wN_M.pkl`, made from `tools/scripts/to_N_M.txt`); other states come from their own tools. Make
+  the intended checkpoint first and check its area and stage; a file's name is not proof. Room tests also need
   `atari_st/build/pw` to exist and `TOS` set to the local image's absolute path.
 - **Stages**: `tools/make_w1.py` writes all three World 1 stages and a `stage_table` of offsets (the PRG
   has no relocations); `new_stage` in `main.s` copies one into the `V_S...` pointers. ST colours 0-7 are

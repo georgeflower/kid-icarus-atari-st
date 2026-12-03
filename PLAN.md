@@ -241,10 +241,13 @@ World 3, the fortresses, the rooms, `hopper` and `platform` match with no differ
 passes all. The other World 1 stage tests (`pit_walk`, `pit_climb`, `pit_kill`, `jumper`, `flock`,
 `feather`, `bow`, the weapons...) differ: from Pit's first walk to the left the ST is a pixel to the
 right of the NES. This is not the overlays: `pit_walk` gives the same 289 of 421 at the plan's commit,
-before the sky world, and at the commit that brought the sound in, when it matched. So it is in this
-machine's test setup (the NES runner, py65 1.2.0, the states), not in the game's code; to find.
-`pit_test.py` silently makes a new 1-1 state at any missing checkpoint path, even a fortress's: make
-the state first and check its area. `all_tests.sh` and `sound_tests.sh` have CRLF line ends in a
+before the sky world, and at the commit that brought the sound in, when it matched. Found: the NES
+lags on its first frame call from 1-1's state (no finished frame, though the pad is read), and World 1's
+ST input plays the script by its steps, so the ST ran a frame behind. `pit_test.py` now takes those
+lead lag frames off the script's front (`LEAD_LAGS`): `pit_walk` matches all 421 frames.
+`pit_test.py` now stops at a missing state, unless it is a stage's start with a `to_N_M.txt` script.
+The password entry takes areas 2-8; a sky world password kept no record (it cleared it as a new game's)
+and now keeps it, as the NES clears only 1-1's. `all_tests.sh` and `sound_tests.sh` have CRLF line ends in a
 Windows checkout: run them through `tr -d '\r'` under WSL.
 
 ## 4. Later

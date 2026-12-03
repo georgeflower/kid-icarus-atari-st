@@ -6,7 +6,7 @@
 # by make_w1.py, f2_r2e.pkl by make_fort_states.py)
 ROM=$1; TOS=$2
 T="python3 tools/pit_test.py $ROM"
-run() { printf '%-10s ' "$1"; shift; "$@" --tos "$TOS" 2>&1 | grep -E "frames compared|lost" | tail -1; }
+run() { printf '%-10s ' "$1"; shift; "$@" --tos "$TOS" 2>&1 | grep -E "frames compared|lost|is missing" | tail -1; }
 for s in pit_walk pit_climb pit_more pit_shoot pit_enemies; do run $s $T tools/scripts/$s.txt; done
 run pit_fall  $T tools/scripts/pit_fall.txt --start 34,100
 run pit_kill  $T tools/scripts/pit_kill.txt --start 110,60

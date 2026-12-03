@@ -399,7 +399,8 @@ rec_new:
 | and moves on, B (Backspace) moves back ($A8FE, 24 places round); START (Return) checks the words ($ABC6):
 | right, the game goes on from the record ($A109, a 1-1 record as a new game: $A1E7); wrong, "ERROR!TRY AGAIN"
 | on a black screen for 128 frames, then the words again as they were. Esc goes back to the menu (the ST's).
-| The ST takes only World 1's records (areas 2 and 3); others are wrong here. Gives d0: 0 go on, -1 the menu.
+| The ST takes areas 2-8 (stages 1-3 of a world, a fortress's or the sky world's start); others are wrong
+| here. Gives d0: 0 go on, -1 the menu.
 E_ROWS  = 25                                    | NES rows 3-27 in the window
 pw_entry:
         lea     V_PWC(%a5),%a0                  | $A171: all at 0 (the cursors, the repeat, the words)
@@ -825,7 +826,7 @@ e_check:
         move.b  16(%a0),%d0                     | area, stage
         move.b  %d0,%d1
         lsr.b   #4,%d1
-        and.w   #7,%d0                          | (World 1, its fortress and World 2, here)
+        and.w   #7,%d0                          | (areas 2-8 here)
                                                 | (d2 = 0: a 1-1 record, a new game, $A1E7)
         clr.w   V_FNUM(%a5)
         clr.w   V_W3(%a5)
@@ -849,7 +850,7 @@ e_check:
         bne     e_wrong
         move.b  #1,V_SKYMODE(%a5)
         moveq   #7,%d0
-        moveq   #0,%d2
+        moveq   #1,%d2                          | its record kept ($A1E7 clears only 1-1's)
         bra.s   13f
 17:     cmp.b   #5,%d1                          | World 2's fortress
         bne.s   15f
