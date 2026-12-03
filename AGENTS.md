@@ -1086,6 +1086,10 @@ damage, a table), read it from the disassembly rather than guessing.
   platform (1-2, `--frames 190`). The NES's state is taken after its frame's logic has finished
   (`finish_nmi`), and NES lag frames (the frame counter did not move) are left out of the comparison; with
   lag the script's input reaches the two at different frames, so crowded tests stop early.
+  **Check the fixtures first**: `pit_test.py` currently makes a new 1-1 state at any missing `--state`
+  path, even a fortress's. Make the intended checkpoint first and check its area and stage; a file's
+  name is not proof. `all_tests.sh` filters away missing-state errors. Room tests also need
+  `atari_st/build/pw` to exist and `TOS` set to the local image's absolute path.
 - **Stages**: `tools/make_w1.py` writes all three World 1 stages and a `stage_table` of offsets (the PRG
   has no relocations); `new_stage` in `main.s` copies one into the `V_S...` pointers. ST colours 0-7 are
   fixed for the sprites, 8-15 are the stage's background. `make START_STAGE=1` (or 2) begins in 1-2 (1-3);

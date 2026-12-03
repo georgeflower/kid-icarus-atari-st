@@ -236,10 +236,13 @@ lost VBLs with safe sprite drawing enabled, not zero: the old drawing reused one
 drawing pass; the helper preserves its caller's loop registers. A wrong numeric branch in the resident
 sprite dispatcher also used to bypass `draw_sky`.
 
-The wider gameplay suite is not a clean baseline: an untouched checkout gives the same `pit_walk`
-differences (289 of 421 frames, eight sound differences), and `fort_walk` produces no ST log there
-either. Several saved states are missing. These need separate test-harness/state investigation; do not
-treat a successful link or the shell script's exit status as a passing gameplay suite.
+The full gameplay script ran to its end, but is not an acceptance result. Nineteen required states
+were missing; `pit_test.py` silently makes a new 1-1 state at any missing checkpoint path, even a
+fortress's. The ten false fortress checkpoints it made were checked and removed. An untouched checkout
+also gives the same `pit_walk` differences (289 of 421 frames, eight sound differences), and
+`fort_walk` produces no ST log there either. A separately regenerated shop state passes all 700 frames
+and sound requests. The wider suite needs separate test-harness/state investigation; do not treat a
+successful link, a comparison against the wrong area, or the shell script's exit status as a pass.
 
 ## 4. Later
 
