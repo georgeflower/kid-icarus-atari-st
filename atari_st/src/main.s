@@ -768,8 +768,9 @@ stage_done:
         bra.s   0f
 2:
 frame_end:
-        tst.w   V_PITDEAD(%a5)                  | no health left, or fallen off the bottom: the
-        bne.s   4f                              | password screen, then the stage again
+        tst.w   V_PITDEAD(%a5)                  | no health left and the fall done ($AB = $40), or fallen
+        bmi.s   4f                              | off the bottom: the password screen, then the stage again
+        bne.s   1f                              | (still falling: pit_update)
         cmp.w   #3,V_STAGE(%a5)                 | (no falling out of the fortress)
         beq.s   1f
         cmp.w   #0xE8,V_PY(%a5)
@@ -778,10 +779,8 @@ frame_end:
         bne.s   1f
 4:
 .ifndef TEST
-        moveq   #77,%d7                         | as the NES: 78 frames, the tune of Pit's end ($C0AE), 96
-5:      bsr     wait_vbl                        | more, then "SACRED WORDS" with the tune still playing
-        dbra    %d7,5b
-        snd     4,0x80
+        snd     4,0x80                          | as the NES: the tune of Pit's end ($C0AE), 96 frames,
+                                                | then "SACRED WORDS" with the tune still playing
         moveq   #95,%d7
 5:      bsr     wait_vbl
         dbra    %d7,5b

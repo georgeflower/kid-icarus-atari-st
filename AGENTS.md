@@ -155,7 +155,11 @@ damage, a table), read it from the disassembly rather than guessing.
   bank 4 shows the "SACRED WORDS" screen with a password of 24 characters (name table rows 20 and 22);
   START there continues from the same stage's start. `area_lost` (`$C0A0`) first puts the record back
   (`$EADA`: `$013E-$0155`, containers and health from `$0157-$0171`) and sets health `$0F` (`$C44B`), which
-  the health bar cuts back to the cells.
+  the health bar cuts back to the cells. How it looks: health out without a bottle (`$DAA1`) sets `$0721`
+  bit 6 and `$0725` = `$20`; `$CC94` holds pose `$18` (of `$C6C5`) while `$0725` counts down, then Pit
+  falls 2 lines a frame to `$F8`; then `$CCB3` (falling out, y >= `$E8`, comes there at once): with a
+  feather he flies, else he is hidden, `$AB` = `$40`, the tune and 96 frames. On the ST `V_PITDEAD`
+  (positive: the hold, then the fall; -1: the end, which `frame_end` takes) in `pit_update`, `POSE_DEATH`.
 - **The record** (`$0157-$0171`): taken when a stage ends, after the corridor (`$EAC1`, bank 2 `$80B5`):
   `$013E-$0155` (weapons, totals, hearts, debt, card, hammers, feathers, bottles, strength, treasures), the
   containers and health. Both `$EAC1` and `$EADA` first clear `$0131-$013D` (`$EAF3`: score, skill, the god's
@@ -350,8 +354,8 @@ damage, a table), read it from the disassembly rather than guessing.
   colours and the pictures built from those tables; `make PAUSESHOT=1` is a check build that opens it at
   frame 30 with things had (matches the NES with the same pokes).
 - **Pit's death in a room**: with health out and no bottle `$0721` gets `$40` and no enemy touches him any
-  more (`$DA4C`); the room stays for the 78 frames, the tune of his end starts and 96 frames later
-  "SACRED WORDS" comes, as in a stage. On the ST `r_dead` in `chamber.s` does the waits and the tune in the
+  more (`$DA4C`); he is held and falls out as in a stage, the tune of his end starts and 96 frames later
+  "SACRED WORDS" comes. On the ST `r_dead` in `chamber.s` does the wait and the tune in the
   room and the frame loop goes on to the password screen without showing the stage. (It used to leave
   the room the usual way, where `stage_objects` clears the flag of his end: Pit was back in the stage
   with no health and played on.) `make START_DOOR=0x22 START_HEALTH=1` is a check build that starts in that
@@ -626,7 +630,7 @@ damage, a table), read it from the disassembly rather than guessing.
   (`$9249`). The flock's waking is `$0385` = `$80` (`$9213`; the god in the treasure chamber too, `$8575`);
   the title `$0384` = `$10` (`$A0AF`, again whenever it has ended), the score corridor `$40` (`$91D3`; its
   `sta $0380` with 0 takes back `$CBA8`'s stop, so the stage's music plays until then), Pit's end `$80`
-  (`$C0AE`: 78 frames after he falls, and the "SACRED WORDS" screen comes 96 frames later with the tune
+  (`$C0AE`: once he has fallen out of the picture, and the "SACRED WORDS" screen comes 96 frames later with the tune
   still playing; the ST waits the same). Every area's set-up stops everything first (`$C093`, `$C331`),
   as START on the title does. START in a stage sets `$DF`, the engine's pause (`V_SPAUSE`).
   Effects, `$0380`: `$02` an arrow in the sky world, `$04` the feather's wings (every 32 frames), `$08`

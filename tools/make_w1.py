@@ -34,6 +34,7 @@ import romrev  # noqa: E402
 POSES = list(range(0x20))      # $10-$1F: the same poses while shooting
 DUCK = 0x20                     # pose number of the duck picture in pit_frames
 CLIMB = [0x70, 0x71]            # the fortress's climbing poses ($9896): pit_frames $21, $22
+DEATH = 0x118                   # his end ($CC94: $C6C5 with A = $18): pit_frames $23
 ARROWS = [(0x4C, 0x00), (0x3C, 0x40), (0x3C, 0x00)]   # up, right, left ($D748: tile, attributes)
 HUD_PAL = 1                     # sprite palette of the hearts counter
 HUD_TILES = [0x60 + i for i in range(10)] + [0x27] + [0x80 + i for i in range(8)]   # digits, heart, health $80-$87
@@ -75,12 +76,12 @@ def run_pose_builder(rom_path):
     nes.wram[0x1F00:0x1F5A] = prg[2 * 0x4000:2 * 0x4000 + 0x5A]   # its JMP row and tables at $7F00
     out = {}
     c = nes.cpu
-    for pose in POSES + [DUCK] + CLIMB:
+    for pose in POSES + [DUCK] + CLIMB + [DEATH]:
         nes.ram[0x720], nes.ram[0x722], nes.ram[0x723] = 0x80, 0, 0x80
         for i in range(0x220, 0x238):
             nes.ram[i] = 0xF8
-        if pose == DUCK:
-            c.a, c.x, c.y = 0, 0x20, 0
+        if pose in (DUCK, DEATH):
+            c.a, c.x, c.y = (0x18 if pose == DEATH else 0), 0x20, 0
             c.pc = romrev.where(rom_path, 7, 0xC6C5)
         else:
             c.a, c.x, c.y = pose, 0x20, 0
@@ -1136,7 +1137,7 @@ def main():
     sprite_pal = nes_pal[16:20]
     hud_pal = nes_pal[16 + HUD_PAL * 4:20 + HUD_PAL * 4]
     frames = []
-    for pose_pal, pose in [(pp, pose) for pp in range(4) for pose in POSES + [DUCK] + CLIMB]:
+    for pose_pal, pose in [(pp, pose) for pp in range(4) for pose in POSES + [DUCK] + CLIMB + [DEATH]]:
         spal = nes_pal[16 + pose_pal * 4:20 + pose_pal * 4]
         img = [[None] * 16 for _ in range(25)]
         sprites = list(poses[pose])
@@ -1228,6 +1229,7 @@ def main():
          "PIT_X0 = 0x22",
          "PIT_Y0 = 0xAA",
          "POSE_DUCK = %d" % DUCK,
+         "POSE_DEATH = %d" % (len(POSES) + 1 + len(CLIMB)),
          "HUD_HEART = 10",
          "HUD_BOX = 11",
          "POSES_PER_PAL = %d" % (len(POSES) + 1),
@@ -1389,7 +1391,7 @@ def main():
     L.append("        .even")
     # only palette 0's frames are kept; the hurt palettes 1-3 ($DD16) are made at drawing time by turning
     # each of palette 0's three ST colours into the other palette's (pit_recolour)
-    npose = len(POSES) + 1 + len(CLIMB)
+    npose = len(POSES) + 2 + len(CLIMB)
     recol = []
     for pp in range(1, 4):
         pairs = {}

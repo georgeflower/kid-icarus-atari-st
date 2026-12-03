@@ -135,7 +135,8 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Speed: the stages could put sprites back from a clean copy too when the camera stands still (needs a
   fifth buffer or a smaller one: no memory for it now).
 - Speed: crowded screens (the flock diving with four hoppers or platforms) lose one frame in three or four.
-- Later: the NES's death as it looks (the ST stands still while the tune of Pit's end starts).
+- Done: the NES's death as it looks: Pit held 32 frames in pose `$18`, then falling 2 lines a frame
+  out of the picture, then the tune and 96 frames to "SACRED WORDS" (in stages, rooms and fortresses).
 - The view moves in two-line steps while the NES camera moves one line a frame; if that shows, eight buffers
   do not fit in 512 KB, so the fix would be sync scrolling (to try later).
 

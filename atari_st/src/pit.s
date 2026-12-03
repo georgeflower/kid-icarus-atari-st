@@ -106,7 +106,27 @@ pit_update:
         move.w  #0xFF,V_FLY(%a5)
 0:
         bsr     hamt_tick                       | $CBEE: the harp's timer ($7F09 = $DF78)
-        cmp.b   #0xE8,PY(%a5)                   | $CBFF: out at the bottom with a feather: it starts ($CCB3)
+        move.w  V_PITDEAD(%a5),%d0              | $CC94: his end: 32 frames still, then down 2 lines a
+        beq.s   0f                              | frame to line $F8 (no map), in pose $18 of $C6C5
+        bmi.s   9f
+        clr.l   V_SAMP(%a5)                     | (no samples: no doors meanwhile)
+        clr.l   V_SAMP+4(%a5)
+        clr.w   V_HSHIFT(%a5)
+        move.w  #POSE_DEATH,V_POSE(%a5)
+        subq.w  #1,%d0
+        beq.s   1f
+        move.w  %d0,V_PITDEAD(%a5)
+9:      rts
+1:      cmp.b   #0xF8,PY(%a5)
+        bcc.s   2f
+        addq.b  #2,PY(%a5)
+        rts
+2:      bsr     feather_start                   | $CCB3: a feather saves him even now
+        tst.w   %d0
+        bne.s   9b
+        move.w  #-1,V_PITDEAD(%a5)              | (else $AB = $40: the frame loop ends the stage)
+        rts
+0:      cmp.b   #0xE8,PY(%a5)                   | $CBFF: out at the bottom with a feather: it starts ($CCB3)
         bcs.s   0f
         tst.b   V_ITEMS+1(%a5)
         bne     feather_start

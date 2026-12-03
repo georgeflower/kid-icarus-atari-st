@@ -198,11 +198,11 @@ r_shop: bsr     read_pad_far
         bsr     room_frame
         bsr     weapons_frame                   | $E195, $C453
         bsr     text_flush                      | (the NMI clears the words at once, $9556)
-r_draw: tst.w   V_PITDEAD(%a5)                  | Pit's health ran out
+r_draw: tst.w   V_PITDEAD(%a5)                  | Pit's end has run its course (pit_update)
 .ifdef CHAMBERTEST
-        bne     r_leave
+        bmi     r_leave
 .else
-        bne     r_dead
+        bmi     r_dead
 .endif
         bsr     r_show
         addq.w  #1,V_FC(%a5)
@@ -211,13 +211,10 @@ r_draw: tst.w   V_PITDEAD(%a5)                  | Pit's health ran out
 .endif
         bra     r_frame
 .ifndef CHAMBERTEST
-| Pit's end in a room is in the room, as on the NES ($DA4C: nothing touches him any more): the picture
-| stands for 78 frames, the tune of his end ($C0AE), 96 more; then the frame loop goes on to "SACRED WORDS"
-| (main.s) without showing the stage.
+| Pit's end in a room is in the room, as on the NES ($DA4C: nothing touches him any more): 32 frames
+| still, the fall out of the picture (pit_update), the tune of his end ($C0AE) and 96 frames; then the frame
+| loop goes on to "SACRED WORDS" (main.s) without showing the stage.
 r_dead: bsr     r_show
-        moveq   #77,%d7
-1:      bsr     wait_vbl_far
-        dbra    %d7,1b
         snd     4,0x80
         moveq   #95,%d7
 2:      bsr     wait_vbl_far

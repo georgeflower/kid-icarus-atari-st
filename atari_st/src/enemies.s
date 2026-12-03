@@ -450,6 +450,8 @@ hurt_pit:                                       | $DA8B: hurt without the push (
 
 | $DAA1: no health left: a bottle (the water of life) gives 7 again; without one Pit dies
 health_out:
+        tst.w   V_PITDEAD(%a5)                  | (already on his way out)
+        bne.s   9f
         tst.b   HEALTH(%a5)
         bne.s   9f
         moveq   #0x3F,%d0
@@ -458,7 +460,7 @@ health_out:
         subq.b  #1,V_ITEMS(%a5)
         move.b  #7,HEALTH(%a5)
         rts
-1:      move.w  #1,V_PITDEAD(%a5)
+1:      move.w  #0x20,V_PITDEAD(%a5)            | ($0725: 32 frames still, then the fall: pit_update)
 9:      rts
 
 | $9017: off the ground (not lined up with a block row, or nothing under it): fall, drifting towards Pit;
