@@ -411,7 +411,7 @@ damage, a table), read it from the disassembly rather than guessing.
   (`f1_r04.pkl`, `--poke 14A=FF`), states by `tools/make_fort_states.py`; all match the NES frame
   by frame, enemies included (`--no-enemies` leaves them out on both). In the boss's room the test also
   compares the second fireball, the boss's whole slot, his health, the burst's round, radius and pieces
-  out, and the centurions' arrows; in a shop the ST takes the kind (`$04EB`) and `$3A` from the state. `--avi FILE` records the ST's run: look at it after
+  out, and the centurions' arrows; in a shop the ST takes the kind (`$04EB`) and `$3A` from the state. `--avi FILE` records the ST's run, every frame (not fast-forwarded): look at it after
   anything that draws (the comparison does not see the picture).
 - **The fortress's enemies** (bank 5 `$82C4` places them when a room is built, `$82EC` runs them after Pit and
   the arrows, but not on the frame Pit leaves, `$931F`): the room's byte at `$712F` gives the kind in the high
@@ -1051,46 +1051,45 @@ damage, a table), read it from the disassembly rather than guessing.
   (`objdump -dr` on the object finds it): make it `far`.
 - The ST shows NES lines 32-231. `st_colour` keeps NES greys grey (white was pale green). Colours: 1-1's background, Pit, the status and the snakes' blue fill the 16;
   other NES colours are shown as the nearest of those (`tools/make_w1.py` prints which).
-- **Sprites on the shown screen**: when the camera has not moved, sprites are redrawn on the buffer being
-  shown, so `show` first waits (`wait_beam`) until no band of 8 lines a sprite covers, this frame or the last
-  (`sprite_bands`, a bit a band), lies between the beam and where it will be when the drawing ends (`V_DRAWC`
-  lines later): sprites the beam has passed are redrawn behind it, the rest ahead of it. `wait_frame` lets
-  that drawing run into the next frame's top border. Pieces that sit side by side on the NES are drawn as one 16-pixel-wide picture (the
-  jumper's rows, a flyer of the flock), made by `compose` in `tools/make_w1.py`; `draw_sprite`'s plane
-  loop is unrolled. A crowded screen (jumper, flock, four flyers, Pit shooting) still loses about one frame
-  in three on the ST; the NES lags there too.
-  **The order of drawing**: with many sprites the drawing starts when the beam leaves the picture and
-  runs on into the next picture, and the sprites drawn last, if they were at the top, were shown taken
-  off: the four flyers (drawn after Pit, the walkers and the flock) came and went. So when the drawing
-  will reach the next picture's first sprites (`show` reckons a line and a half of the beam for each
-  sprite line just put back), `draw_sprite` only keeps what it is asked (`V_SORT`, `V_Q`, a list per
-  band of 8 lines) and `ds_flush` draws them from the top band down; within a band the one asked for
-  first (Pit) comes last, in front. Otherwise they are drawn as they come (Pit first, the walkers over
-  him), which costs nothing. `restore_sprites` goes back through the slots in the order they were drawn
-  (`V_ORD`, per save area), whatever that was. `wait_beam` no longer looks at the next picture's top lines:
-  what is there is drawn first. The keeping costs about 430 cycles a sprite: 7,000 in the hopper scene.
-  A picture 8 pixels wide (slot + `$80`: the walkers, hearts, puffs, arrows, flames, crystals, the
-  pop-up's shot) that does not reach the second word is drawn into the first only, in half the time.
+- **Sprites in the stages (upright and sideways, the sky too)** are drawn at the start of the next frame
+  (`stage_sprites` in `main.s`), right after the VBL, from the top of the picture down (`V_SORT`, `V_Q`,
+  a list per band of 8 lines; `ds_flush`), so the drawing runs ahead of the beam and nothing waits for it.
+  `show` only scrolls, sets the screen address and the status. Within a band the one asked for first
+  (Pit) comes last, in front. In the upright stages the four buffers hold one picture, so what a sprite
+  covered is not saved: it comes from a buffer with no sprites at the same world line (`rs_clean`,
+  `clean_src`; a slot then holds its lines with bit 15 set, bit 14 for one word wide, its address and its
+  ring line), and each old sprite is taken off just before the drawing reaches its band (`V_OH`,
+  `old_upto`, five bands ahead: a picture is 32 lines at most). With the camera still the new sprites go
+  into the other save area (`V_AREA`). The sideways buffers differ, so there the sprites' lines are
+  saved and all put back first (in the order drawn, `V_ORD`). The fortress and the rooms are drawn as
+  before (three buffers in turn). A slot left from an upright stage on another screen is only emptied
+  (`rs_one`, `fort_restore` masks the bits). Pieces that sit side by side on the NES are drawn as one
+  16-pixel-wide picture (the jumper's rows, a flyer of the flock), made by `compose` in
+  `tools/make_w1.py`; `draw_sprite`'s plane loop is unrolled and rotates (`ror.l`) rather than shifts. A
+  picture 8 pixels wide (slot + `$80`) that does not reach the second word, or any picture not shifted,
+  is drawn into the first word only, in half the time.
+  (Before: the sprites were redrawn on the buffer shown after the logic, waiting for the beam
+  (`wait_beam`, `sprite_bands`, `V_DRAWC`): the waiting took 20,000 to 40,000 cycles a frame in the
+  crowded scenes, and sprites the beam overtook were shown taken off. Measured in the platform scene with
+  `PROF=8`: logic about 31,000 cycles, putting back 15,000, saving 13,600, drawing 60,000 for 12 sprites
+  of 136 lines, the callers 14,000.)
 - **Controls (decided by the author)**: up jumps (NES A, held for height), fire shoots (NES B), down ducks
   or drops through. Up pushed while fire is held aims upward (NES up) until up is let go. Keys: cursor keys,
   Space or Alt = fire. Esc or Tab opens the NES's pause screen (`pause.s`); in it, Esc or Tab goes back
   (the stage is drawn again by `stage_view`), Q leaves the game. Return is SELECT (the hammer in hand or
   away, in the fortress). `read_pad` in `main.s` turns this into NES pad bits.
-- **Timing with sound**: frames lost with a song playing, as the tests run now: hopper 13 (of 100),
-  platform 22 (of 190), feather 13 (of 350), fort_hammer 18 (of 388); the other tests lose 0 to 2 (the
-  fortress's first three 10, the room's build). Before the crowded screens were drawn in order the first
-  three lost 8, 20 and 8; fort_hammer lost 28 until a save slot's place came from a table (`slot_offs`)
-  instead of two multiplies. With the engine left out (`NOSND=1`) they lost 6 to 11 fewer. A count of -1
-  is a first frame that ended late and was caught up. To time a part of a frame, the beam is no use
-  outside the picture (`beam_line` gives 200 below it and 300 after a VBL, which `PROF.BIN` shows as 44):
-  read MFP timer A instead (control `$FFFA19` = 7, data `$FFFA1F` cleared first: 651 cycles a count).
-  With World 2's enemies, the item and the harp in (a few more tests a frame in every enemy): hopper 17,
-  platform 26, feather 17, fort_hammer 26; World 2's four hoppers with the snakes while scrolling
-  (`w2_frog`) 24 of 632.
+- **Timing with sound**: frames lost with a song playing, as the tests run now: hopper 7 (of 100),
+  platform 19 (of 190), feather 7 (of 350), w3_50 13 (of 1129), w2_frog 17 (of 632), w2_lava 10 (of 658),
+  sky_enemies 38 (of 968), fort_hammer 17 (of 388); the others lose 0 to 2 (the fortress's first three
+  10, the room's build). Before the sprites were drawn at the frame's start: 26, 30, 19, 61, 27, 18, 80
+  and 18. A count of -1 is a first frame that ended late and was caught up. With the engine left out
+  (`NOSND=1`) the crowded scenes lose 6 to 11 fewer.
 - **Timing**: `pit_test.py` lists the frames that took more than a VBL. A Hatari profile was tried but gave
   no data with the debugger's breakpoints. Variables for the test build (given to `pit_test.py` through the
-  environment, so its own `make` uses them): `NOBEAM=1` skips the wait for the beam, `PROF=1` draws no
-  sprites, `PROF=2` runs no enemies, `PROF=4` writes `PROF.BIN` (in the test's GEMDOS folder: per frame the
+  environment, so its own `make` uses them): `PROF=8` writes `PROF.BIN` with MFP timer A's count (651
+  cycles a count) at marks through the frame (`pmark`) and the time spent between `pbeg`/`pend` pairs,
+  with the sprites, their lines and `ds_now`'s time per frame (`test.s`, kept in `.text.late` and
+  `.stack.prof` so that it moves no other code), `PROF=1` draws no sprites, `PROF=2` runs no enemies, `PROF=4` writes `PROF.BIN` (in the test's GEMDOS folder: per frame the
   window line at the start, after the logic and after the drawing, each with the VBLs gone by). That showed
   a 16 x 16 sprite took about 10,000 cycles; `draw_sprite` now shifts by 9-15 as 7-1 to the left and leaves
   plane 3 out (sprites use colours 0-7; `make_w1.py` checks it), which brought the hopper scene from 26 lost
@@ -1099,8 +1098,8 @@ damage, a table), read it from the disassembly rather than guessing.
   far enough above the highest sprite (this frame or the last) to finish the drawing first, by the time the
   last such drawing took (`V_DRAWC`): racing ahead of the beam instead of behind it. The band test (above)
   replaced the wait for the lowest sprite: with Pit at the top and platforms below, the drawing now starts
-  with the beam between them; the platform scene went from 13 lost frames in 190 to 9. `PROF=4` runs
-  leave the profile in `build/PROF.BIN`.
+  with the beam between them; the platform scene went from 13 lost frames in 190 to 9. (All that waiting
+  is gone now: see the sprites in the stages.) `PROF` runs leave the profile in `build/PROF.BIN`.
 - **Test against the NES**: `tools/pit_test.py ext/KidIcarus.nes tools/scripts/pit_walk.txt --tos <etos512k.img>`
   plays the script on the NES runner and on a test build in Hatari (`make -C atari_st test`: scripted pad,
   log written to a GEMDOS drive) and compares Pit's x, y and the camera every frame, and counts frames that
@@ -1175,9 +1174,10 @@ damage, a table), read it from the disassembly rather than guessing.
   hammer in hand and the eggplant outside one (their code is in the overlay).
   **Keeping under the limit**: new code for one part of the game goes into that part's overlay, not
   `.text`. After adding code, look at `.text`'s size (`objdump -h build/obj/icarus.elf`) and boot the play
-  disk on EmuTOS 512k; a program much over 108 KB does not start (the sky world in `.text` made it 113 KB
-  and the game stopped starting). The sky overlay and external pause pack restore the default program
-  to 107,444 bytes; title, fortress and sky starts have been checked on EmuTOS 512k.
+  disk on EmuTOS 512k. Measured by padding the program: it starts up to about 110,200 bytes of
+  `ICARUS.PRG` and not at 110,470 (the sky world in `.text` made it 113 KB and the game stopped starting).
+  The sky overlay and external pause pack brought it to 107,444 bytes; with the sprites drawn at the
+  frame's start it is 108,394.
 - Branches across the code: the first code no longer reaches the last with a 16-bit branch either
   (`check_reach.py` says so): such calls go through a stub in the middle (`draw_boss_far`,
   `draw_shop_far`, `nes_row_far`, `draw_sprite_far`, with `snd_stop`, `stage_music` and `stage_sound` in

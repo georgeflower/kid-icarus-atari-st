@@ -316,7 +316,14 @@ V_CLINE         = V_WHUD+162            | 8-byte scratch line shared by corridor
 V_SKYOBJ        = V_CLINE+8             | 128 bytes: contiguous mirror of NES $0760-$07DF during the boss
 V_SKYBOSS       = V_SKYOBJ+0x64         | 8 bytes: boss object ($07C4-$07CB)
 V_SKYREADY      = V_SKYOBJ+128          | .b  the boss RAM mirror has been loaded
-V_SIZE          = V_SKYREADY+2          | keep the following workspace word-aligned
+V_WINR          = V_SKYREADY+2          | .w  the ring line of buffer V_K's window's first line (upright stages)
+V_DPH           = V_SKYREADY+4          | .w  restore_sprites, upright stages: ring lines from the buffer put back to
+V_DLT           = V_SKYREADY+6          | .l  its clean source buffer, and the bytes from a line to the same in it
+V_OAB           = V_SKYREADY+10         | .l  stage_sprites: the save area of the sprites to take off
+V_ON            = V_SKYREADY+14         | .w  they are listed by band (V_OH) and taken off as the drawing comes down
+V_OB            = V_SKYREADY+16         | .w  the next band of them to take off
+V_OH            = V_SKYREADY+18         | .b x26: per band of 8 lines the first of them + 1 (0: none)
+V_SIZE          = V_SKYREADY+44         | keep the following workspace word-aligned
 .ifdef DISKDATA
 PACKSIZE        = (PACK_RES+255) & -256         | the pack buffer: what has to stay (disk.s)
 .else
@@ -370,6 +377,37 @@ CHECKLOG        = 1
 | A call to any distance that keeps every register (the CCR is lost): the PRG has no relocations, so an
 | absolute `jsr sym` goes to the link address. Used where no stub is in a 16-bit reach (the overlays in
 | the larger test build).
+        .macro  pmark n                         | PROF=8: MFP timer A at this place (test.s, prof8)
+.ifdef PROF8
+        move.w  %sr,-(%sp)
+        move.w  #\n,-(%sp)
+        fcall   prof8
+        addq.l  #2,%sp
+        move.w  (%sp)+,%sr
+.endif
+        .endm
+        .macro  pbeg                            | PROF=8: time from here to pend into accumulator n
+.ifdef PROF8
+        move.w  %sr,-(%sp)
+        clr.w   -(%sp)
+        move.b  0xfffffa1f.w,1(%sp)
+.endif
+        .endm
+        .macro  pend n
+.ifdef PROF8
+        movem.l %d0/%a4,-(%sp)
+        moveq   #0,%d0
+        move.b  0xfffffa1f.w,%d0
+        neg.w   %d0
+        add.w   8(%sp),%d0
+        and.w   #255,%d0
+        far     prof8_acc+2*\n,%a4
+        add.w   %d0,(%a4)
+        movem.l (%sp)+,%d0/%a4
+        addq.l  #2,%sp
+        move.w  (%sp)+,%sr
+.endif
+        .endm
         .macro  fcall sym
         pea     .Lfr\@(%pc)
         pea     .Lfb\@(%pc)
@@ -661,6 +699,8 @@ frame:
         cmp.w   #3,V_STAGE(%a5)                 | the fortress has its own frame (fortress.s)
         beq     fort_frame_far
         bsr     wait_frame
+        pmark 0
+        bsr     stage_sprites                   | the sprites now, ahead of the beam
 .ifdef TEST_SKY_ENEMIES
         bsr     test_frame_counter
 .endif
@@ -669,6 +709,7 @@ frame:
         bsr     prof_mark
 .endif
         bsr     tidy_old                        | the buffer shown before: put back what Pit and the status covered
+        pmark 1
         bsr     read_pad
 .ifdef TEST
         bsr     test_pad
@@ -681,6 +722,7 @@ frame:
 1:
         bsr     camera
         bsr     arrows
+        pmark 2
         tst.b   V_SKYMODE(%a5)
         bne.w   61f
         tst.w   V_W2(%a5)                       | (the sideways stages' enemies: not yet)
@@ -694,10 +736,12 @@ frame:
         bsr     group2                          | $862A
 .endif
         bsr     shot                            | $9175
+        pmark 3
 60:
         bsr     item_frame                      | $8434, $AA07: the stage's item
         bsr     screen_reset                    | $8110, $ABC9: a new screen: the type counters start again
         bsr     weapons_frame_far                   | $E195, $C453: the sacred treasures' list and switch
+        pmark 4
         bra.w   62f
 61:
 .ifndef TEST_SKY_MOTION
@@ -798,6 +842,7 @@ restart_stage:
         bsr     prof_mark
 .endif
         bsr     show                            | scroll, Pit, status; the new screen address
+        pmark 8
         tst.w   V_W2(%a5)                       | (a sideways stage: the buffers not shown go on)
         beq.s   61f
         bsr     w2_work
@@ -1505,7 +1550,11 @@ tidy_old:
         cmp.w   V_K(%a5),%d7
         beq.s   9f
         move.w  %d7,%d0
-        bsr     restore_sprites
+        tst.w   V_W2(%a5)                       | (an upright stage: from a clean buffer, rs_clean)
+        bne.s   0f
+        move.w  #2,V_PRIS(%a5)
+0:      bsr     restore_sprites
+        clr.w   V_PRIS(%a5)
         move.w  %d7,%d0
         lsl.w   #2,%d0
         lea     V_HUDA(%a5),%a0
@@ -1535,11 +1584,13 @@ show:
         beq     fort_show_far                       | the fortress: two buffers in turn (fortress.s)
         tst.w   V_W2(%a5)
         bne     w2_show                         | the sideways stages (world2.s)
+| An upright stage: the sprites are drawn at the next frame's start (stage_sprites), here only the scroll
+| and the status.
         move.w  V_CAM(%a5),%d0
         add.w   #VIEW_TOP,%d0
         and.w   #0xFFFE,%d0
         cmp.w   V_DISP(%a5),%d0
-        beq.s   5f
+        beq     hud_check
         move.w  %d0,V_DISP(%a5)                 | two new lines at the top: into the buffers not on screen,
         moveq   #3,%d7                          | the one on screen later
 1:      cmp.w   V_K(%a5),%d7
@@ -1569,10 +1620,9 @@ show:
         move.l  %a0,-(%sp)
         bsr     draw_hud
         move.l  (%sp)+,%a0
-        bsr     set_base
-        bra     draw_sprites
-show_same:
-5:      move.w  V_HEARTS(%a5),%d0               | same buffer: hearts or health changed: the status again
+        bra     set_base
+hud_check:
+        move.w  V_HEARTS(%a5),%d0               | same buffer: hearts or health changed: the status again
         cmp.w   V_HUDVAL(%a5),%d0               | (in the margin: no sprite there)
         bne.s   7f
         moveq   #0,%d0
@@ -1587,52 +1637,9 @@ show_same:
         lea     HUD_TOP*LINE(%a0),%a0
         bsr     clear_hud
         move.l  (%sp)+,%a0
-        bsr     draw_hud
-6:
-.ifndef NOBEAM
-        bsr     wait_beam                       | the sprites move on the screen being shown, so only once
-.endif
-        bsr     beam_line                       | how long the drawing takes (for wait_beam next time)
-        move.w  %d0,-(%sp)
-        move.w  V_K(%a5),%d0                    | the beam has passed the lowest of them
-        bsr     restore_sprites
-        move.w  %d1,%d0                         | The drawing will take about a line and a half of the
-        lsr.w   #1,%d0                          | beam for each sprite line (those just put back). If
-        add.w   %d1,%d0                         | that runs into the next picture as far as its first
-        move.w  (%sp),%d1                       | sprite, they are drawn from the top of the picture down
-        beq.s   1f                              | (ds_flush); otherwise as they come, which is cheaper.
-        cmp.w   #300,%d1                        | (Started at the picture's top or after a VBL: sorted.)
-        beq.s   1f
-        add.w   %d1,%d0
-        sub.w   #263-24,%d0
-        bmi.s   0f
-        lsr.w   #3,%d0
-        cmp.w   #31,%d0
-        bls.s   2f
-        moveq   #31,%d0
-2:      moveq   #2,%d1
-        lsl.l   %d0,%d1
-        subq.l  #1,%d1
-        and.l   V_BANDS(%a5),%d1
-        beq.s   0f
-1:      move.w  #1,V_SORT(%a5)
-0:      bsr     draw_sprites
-        bsr     ds_flush
-        bsr     beam_line
-        move.w  (%sp)+,%d1
-        beq.s   3f                              | (started above or below the window, or after a VBL:
-        cmp.w   #200,%d1                        | no measure)
-        bcc.s   3f
-        sub.w   %d1,%d0
-        bpl.s   1f
-        move.w  #200,%d0                        | (a VBL came: as long as possible)
-1:      cmp.w   #200,%d0
-        bls.s   2f
-        move.w  #200,%d0
-2:      move.w  %d0,V_DRAWC(%a5)
-3:      rts
-
-
+        bra     draw_hud
+6:      rts
+.ifdef PROF4
 | d0 = the window line the shifter is on now (0 above the window, 200 below it, 300 after a new VBL)
 beam_line:
         moveq   #0,%d0
@@ -1659,106 +1666,16 @@ beam_line:
 9:      rts
 
 
-| Wait until the shifter has shown the last line of the window (the video counter, $FF8205-09, passes it)
-| or a VBL has come. Then there are about 60 lines of border (some 30,000 cycles) before the next picture.
-wait_beam:
-| Wait until no band of 8 lines a sprite covers (this frame or the last) lies between the beam and where the
-| beam will be when the drawing ends (V_DRAWC lines later, +8): sprites the beam has passed can be redrawn
-| behind it while those below are drawn ahead of it. With sprites at the top and the bottom of the picture
-| this starts at once with the beam in between, where waiting for the lowest one lost the frame.
-        movem.l %d5-%d7,-(%sp)
-        bsr     sprite_bands
-        move.l  V_BANDS(%a5),%d1
-        move.l  %d0,V_BANDS(%a5)
-        or.l    %d1,%d0
-        move.l  %d0,%d6
-1:      bsr     beam_line
-        cmp.w   #200,%d0                        | below the window, or a VBL has come
-        bcc.s   9f
-        move.w  %d0,%d1
-        add.w   V_DRAWC(%a5),%d1
-        addq.w  #8,%d1                          | the drawing ends on line d1 (past the picture's end: the
-        moveq   #0,%d3                          | next picture's top is drawn first, ds_flush)
-2:      lsr.w   #3,%d0
-        lsr.w   #3,%d1
-        cmp.w   #31,%d1
-        bls.s   3f
-        moveq   #31,%d1
-3:      sub.w   %d0,%d1
-        moveq   #2,%d2
-        lsl.l   %d1,%d2
-        subq.l  #1,%d2
-        lsl.l   %d0,%d2
-        or.l    %d3,%d2
-        and.l   %d6,%d2
-        bne.s   1b
-9:      movem.l (%sp)+,%d5-%d7
-        rts
-
-| The bands of 8 picture lines the sprites cover (NES y - 26 to y + 10) as bits of d0; objects not in use or
-| below the picture ($F0 and over) do not count.
-sprite_bands:
-        moveq   #0,%d0
-        move.w  V_CAM(%a5),%d5                  | NES line -> line in the picture (as nes_row)
-        sub.w   V_DISP(%a5),%d5
-        moveq   #0,%d1
-        move.b  PY(%a5),%d1
-        bsr.s   9f
-        lea     V_ARR(%a5),%a0                  | arrows: y, flags
-        moveq   #1,%d2
-1:      tst.b   1(%a0)
-        bpl.s   2f
-        bsr.s   10f
-2:      addq.w  #4,%a0
-        dbra    %d2,1b
-        lea     V_EN(%a5),%a0                   | walkers (and the jumper, its probes)
-        moveq   #3,%d2
-        moveq   #8,%d3
-        bsr.s   8f
-        lea     V_FLK(%a5),%a0
-        moveq   #3,%d2
-        bsr.s   8f
-        lea     V_G2(%a5),%a0
-        moveq   #3,%d2
-        moveq   #16,%d3
-8:      tst.b   1(%a0)                          | d2+1 objects d3 bytes apart
-        beq.s   7f
-        bsr.s   10f
-7:      add.w   %d3,%a0
-        dbra    %d2,8b
-        rts
-10:     moveq   #0,%d1
-        move.b  (%a0),%d1
-        cmp.b   #0xF0,%d1
-        bcc.s   6f
-9:      add.w   %d5,%d1                         | y in the picture: bands (y - 26) / 8 to (y + 10) / 8
-        move.w  %d1,%d4
-        add.w   #10,%d4
-        bmi.s   6f
-        sub.w   #26,%d1
-        bpl.s   4f
-        moveq   #0,%d1
-4:      cmp.w   #199,%d1
-        bgt.s   6f
-        lsr.w   #3,%d1
-        lsr.w   #3,%d4
-        cmp.w   #31,%d4
-        bls.s   5f
-        moveq   #31,%d4
-5:      sub.w   %d1,%d4
-        moveq   #2,%d7
-        lsl.l   %d4,%d7
-        subq.l  #1,%d7
-        lsl.l   %d1,%d7
-        or.l    %d7,%d0
-6:      rts
+.endif
 
 | ---- sprites: the arrows and Pit ------------------------------------------------------------------
 | Put back what the sprites covered in buffer d0, last drawn first.
 restore_sprites:
-        tst.w   V_PRIS(%a5)
-        bne     fort_restore_far                    | (fortress.s)
-        move.l  %a3,-(%sp)
+        cmp.w   #1,V_PRIS(%a5)
+        beq     fort_restore_far                    | (fortress.s)
+        bcs.s   5f
+        bsr     clean_src                       | (an upright stage: sprites put back from a clean buffer)
+5:      move.l  %a3,-(%sp)
         lea     V_AREA(%a5),%a2                 | buffer d0's area
         move.b  0(%a2,%d0.w),%d0
         and.w   #1,%d0
@@ -1770,12 +1687,16 @@ restore_sprites:
         moveq   #0,%d1                          | d1: the lines put back (how much there is to draw)
         cmp.w   #4*SLOTS,%d3                    | (the list full: it may lack some, so every slot)
         bcc.s   4f
+        move.w  %d0,-(%sp)
         add.w   %d3,%a3
         lsr.w   #2,%d3
         bra.s   2f
 1:      move.l  -(%a3),%a2
         bsr.s   rs_one
 2:      dbra    %d3,1b
+        move.w  (%sp)+,%d0
+        cmp.w   #2,V_PRIS(%a5)                  | (an upright stage: then every slot, for those drawn
+        beq.s   4f                              | there, which are not in the list: rs_clean)
         move.l  (%sp)+,%a3
         rts
 4:      mulu    #SLOTS*SLOT,%d0
@@ -1790,6 +1711,11 @@ restore_sprites:
         rts
 rs_one: move.w  (%a2),%d2                       | a2 = a slot: put its lines back
         beq.s   3f
+        bmi.s   rs_clean
+.ifdef PROF8
+        far     prof8_r,%a4
+        add.w   %d2,(%a4)
+.endif
         add.w   %d2,%d1
         clr.w   (%a2)
         move.l  2(%a2),%a1
@@ -1802,23 +1728,113 @@ rs_one: move.w  (%a2),%d2                       | a2 = a slot: put its lines bac
         lea     LINE-16(%a1),%a1
         dbra    %d2,2b
 3:      rts
+| A slot drawn in an upright stage (bit 15 of its lines; ds_now) holds no lines: the four buffers have the
+| same picture, so they come from one without sprites, at the same world lines (clean_src). Outside the
+| stage's frame (V_PRIS not 2) the picture has been drawn again: the slot is only emptied.
+rs_clean:
+        clr.w   (%a2)
+        cmp.w   #2,V_PRIS(%a5)
+        bne.s   3b
+        move.l  2(%a2),%a1
+        move.w  6(%a2),%d0                      | its ring line in this buffer, then in the source
+        add.w   V_DPH(%a5),%d0
+        move.l  V_DLT(%a5),%d4
+1:      cmp.w   #RING,%d0
+        bcs.s   4f
+        sub.w   #RING,%d0
+        sub.l   #RING*LINE,%d4
+        bra.s   1b
+4:      lea     0(%a1,%d4.l),%a0
+        bclr    #14,%d2                         | (one word wide)
+        beq.s   6f
+        and.w   #0x7FFF,%d2
+        add.w   %d2,%d1
+        subq.w  #1,%d2
+5:      move.l  (%a0)+,(%a1)+
+        move.l  (%a0)+,(%a1)+
+        lea     LINE-8(%a0),%a0
+        lea     LINE-8(%a1),%a1
+        dbra    %d2,5b
+        rts
+6:      and.w   #0x7FFF,%d2
+        add.w   %d2,%d1
+        subq.w  #1,%d2
+2:      move.l  (%a0)+,(%a1)+
+        move.l  (%a0)+,(%a1)+
+        move.l  (%a0)+,(%a1)+
+        move.l  (%a0)+,(%a1)+
+        lea     LINE-16(%a0),%a0
+        lea     LINE-16(%a1),%a1
+        dbra    %d2,2b
+        rts
+| d0 = the buffer to put back: the source is one with no sprites (not it, not V_K) and all its lines (not
+| V_PEND). Buffer k holds world line w at ring line (w + V_BOFF[k] - 2k) mod 200: V_DPH is the source's
+| ring line less this one's (mod 200), V_DLT the bytes from a ring line here to the same ring line there.
+| Keeps d0, d7.
+clean_src:
+        movem.l %d0/%d7,-(%sp)
+        moveq   #-1,%d1
+1:      addq.w  #1,%d1
+        cmp.w   %d0,%d1
+        beq.s   1b
+        cmp.w   V_K(%a5),%d1
+        beq.s   1b
+        cmp.w   V_PEND(%a5),%d1
+        beq.s   1b
+        lea     V_BOFF(%a5),%a0                 | the phases (V_BOFF - 2k)
+        move.w  %d1,%d2
+        add.w   %d2,%d2
+        move.w  0(%a0,%d2.w),%d2
+        sub.w   %d1,%d2
+        sub.w   %d1,%d2
+        move.w  %d0,%d3
+        add.w   %d3,%d3
+        move.w  0(%a0,%d3.w),%d3
+        sub.w   %d0,%d3
+        sub.w   %d0,%d3
+        sub.w   %d3,%d2
+        bpl.s   2f
+3:      add.w   #RING,%d2
+        bmi.s   3b
+2:      cmp.w   #RING,%d2
+        bcs.s   4f
+        sub.w   #RING,%d2
+        bra.s   2b
+4:      move.w  %d2,V_DPH(%a5)
+        mulu    #LINE,%d2
+        sub.w   %d0,%d1                         | + (source - this) buffers
+        muls    #BUFSIZE/2,%d1
+        add.l   %d1,%d1
+        add.l   %d1,%d2
+        move.l  %d2,V_DLT(%a5)
+        movem.l (%sp)+,%d0/%d7
+        rts
 
 | Draw the sprites draw_sprite has kept (V_SORT), the top band of the picture first: the drawing starts
 | with the beam below the lowest sprite and runs on into the next picture, whose top comes first.
 | Within a band the one asked for first (Pit) is drawn last, in front.
 ds_flush:
         tst.w   V_SORT(%a5)
-        beq.s   9f
+        beq     9f
         clr.w   V_SORT(%a5)
         clr.w   V_QN(%a5)
         move.l  %a6,-(%sp)
         lea     V_QH(%a5),%a6
-        st      25(%a6)                         | (the end of the bands)
-1:      moveq   #0,%d5
+1:      lea     V_QH+25(%a5),%a0
+        cmp.l   %a0,%a6
+        bcc.s   3f
+        tst.w   V_ON(%a5)                       | (stage_sprites: first take off the old ones that may
+        beq.s   4f                              | reach this band)
+        move.l  %a6,%d0
+        lea     V_QH(%a5),%a0
+        sub.l   %a0,%d0
+        addq.w  #5,%d0                          | (a picture is 32 lines at most: four bands, and one)
+        cmp.w   V_OB(%a5),%d0
+        bls.s   4f
+        bsr     old_upto
+4:      moveq   #0,%d5
         move.b  (%a6)+,%d5
         beq.s   1b
-        cmp.b   #0xFF,%d5
-        beq.s   3f
         clr.b   -1(%a6)
 2:      lsl.w   #4,%d5
         lea     V_Q-16(%a5),%a3
@@ -1836,8 +1852,138 @@ ds_flush:
         move.w  (%sp)+,%d5
         bne.s   2b
         bra.s   1b
-3:      move.l  (%sp)+,%a6
+3:      tst.w   V_ON(%a5)
+        beq.s   5f
+        moveq   #25,%d0
+        bsr     old_upto
+        clr.w   V_ON(%a5)
+5:      move.l  (%sp)+,%a6
 9:      rts
+
+| Take off the old sprites listed in bands V_OB up to d0 - 1 (stage_sprites), each from the clean buffer
+| (rs_clean with V_DPH, V_DLT).
+old_upto:
+        cmp.w   #25,%d0
+        bls.s   0f
+        moveq   #25,%d0
+0:      move.w  %d0,-(%sp)
+1:      move.w  V_OB(%a5),%d3
+        cmp.w   (%sp),%d3
+        bcc.s   9f
+        addq.w  #1,V_OB(%a5)
+        lea     V_OH(%a5),%a3
+        moveq   #0,%d6
+        move.b  0(%a3,%d3.w),%d6
+2:      tst.w   %d6
+        beq.s   1b
+        subq.w  #1,%d6
+        add.w   %d6,%d6
+        lea     slot_offs(%pc),%a2
+        move.w  0(%a2,%d6.w),%d6
+        move.l  V_OAB(%a5),%a2
+        add.w   %d6,%a2
+        moveq   #0,%d6
+        move.b  8(%a2),%d6                      | the next in its band
+        bsr     rs_one
+        bra.s   2b
+9:      addq.l  #2,%sp
+        rts
+
+| An upright stage, at the frame's start (the VBL has just come): take off the sprites of buffer V_K and draw
+| them where the last frame's logic left them, from the top of the picture down, ahead of the beam. The four
+| buffers hold one picture, so what a sprite covered comes from a buffer with no sprites (rs_clean), in any
+| order: each old one is taken off just before the drawing reaches its band. With the camera still, the
+| new ones go into the other save area; after it moved, V_K is a buffer with none yet.
+stage_sprites:
+        clr.w   V_ON(%a5)
+        move.w  V_K(%a5),%d0
+        tst.w   V_W2(%a5)                       | a sideways stage: the buffers' pictures differ, so what
+        beq.s   0f                              | the sprites covered is kept: all put back first
+        cmp.w   V_OLDK(%a5),%d0
+        bne     6f
+        bsr     restore_sprites
+        bra     6f
+0:      move.w  #2,V_PRIS(%a5)
+        cmp.w   V_OLDK(%a5),%d0
+        bne     6f
+        lea     V_AREA(%a5),%a0
+        moveq   #1,%d1
+        and.b   0(%a0,%d0.w),%d1
+        move.w  %d1,%d2
+        mulu    #ORDSIZE,%d2
+        lea     V_ORD(%a5),%a1
+        add.w   %d2,%a1                         | (its list in the order drawn: not needed)
+        mulu    #SLOTS*SLOT,%d1
+        move.l  V_SAVEP(%a5),%a3
+        add.l   %d1,%a3
+        move.l  %a3,V_OAB(%a5)
+        bsr     winr
+        lea     V_OH(%a5),%a0
+        moveq   #12,%d1
+0:      clr.w   (%a0)+
+        dbra    %d1,0b
+        lea     slot_offs(%pc),%a4
+        moveq   #0,%d7
+1:      move.l  %a3,%a2
+        add.w   (%a4)+,%a2
+        move.w  (%a2),%d2
+        beq.s   3f
+        bpl.s   7f                              | (a slot with its lines, from the stage's first picture)
+        move.w  6(%a2),%d3                      | its band
+        sub.w   V_WINR(%a5),%d3
+        bpl.s   2f
+        add.w   #RING,%d3
+2:      cmp.w   #RING,%d3
+        bcs.s   4f
+        sub.w   #RING,%d3
+        bra.s   2b
+4:      lsr.w   #3,%d3
+        lea     V_OH(%a5),%a0
+        move.b  0(%a0,%d3.w),8(%a2)
+        move.b  %d7,%d2
+        addq.b  #1,%d2
+        move.b  %d2,0(%a0,%d3.w)
+3:      addq.w  #1,%d7
+        cmp.w   #SLOTS,%d7
+        bne.s   1b
+        clr.w   (%a1)
+        move.w  #1,V_ON(%a5)
+        clr.w   V_OB(%a5)
+        move.w  V_K(%a5),%d0
+        bsr     clean_src
+        bra.s   8f
+7:      move.w  V_K(%a5),%d0                    | (such a slot: all taken off now, in order)
+        bsr     restore_sprites
+8:      move.w  V_K(%a5),%d0                    | the new ones into the other area
+        lea     V_AREA(%a5),%a0
+        bchg    #0,0(%a0,%d0.w)
+6:      move.w  #1,V_SORT(%a5)
+        clr.w   V_QN(%a5)
+        pmark 5
+        bsr     draw_sprites
+        pmark 6
+        pbeg
+        bsr     ds_flush
+        pend 7
+        pmark 7
+        clr.w   V_PRIS(%a5)
+        rts
+
+| V_WIN, V_WINR: buffer V_K's window and the ring line it starts at
+winr:
+        move.w  V_K(%a5),%d1
+        move.w  V_DISP(%a5),%d0
+        bsr     window
+        move.l  %a0,V_WIN(%a5)
+        move.l  %a0,%d0
+        sub.l   V_BUF(%a5),%d0
+        move.w  V_K(%a5),%d1
+        mulu    #BUFSIZE/2,%d1
+        sub.l   %d1,%d0
+        sub.l   %d1,%d0
+        divu    #LINE,%d0
+        move.w  %d0,V_WINR(%a5)
+        rts
 
 | Draw the arrows and Pit into buffer V_K at its window.
 draw_sprites:
@@ -1848,7 +1994,10 @@ draw_sprites:
         move.w  V_DISP(%a5),%d0
         bsr     window
         move.l  %a0,V_WIN(%a5)
-        cmp.w   #3,V_STAGE(%a5)                 | (the fortress's swords: behind him)
+        cmp.w   #2,V_PRIS(%a5)                  | (an upright stage: the window's first ring line)
+        bne.s   0f
+        bsr     winr
+0:      cmp.w   #3,V_STAGE(%a5)                 | (the fortress's swords: behind him)
         bne.s   0f
         cmp.w   #0x50,V_FKIND(%a5)
         bcs.s   0f
@@ -1860,7 +2009,9 @@ draw_sprites:
         cmp.w   #0xF0,V_FKIND(%a5)
         bcs.s   0f
         bsr     draw_boss_far
-0:      bsr     draw_pit                        | first, so the time between taking him off and putting him
+0:      pbeg
+        bsr     draw_pit
+        pend 0                                  | first, so the time between taking him off and putting him
         moveq   #0,%d7                          | back is short (the beam may be on the screen): arrows 2, 3
         tst.w   V_HAM(%a5)                      | (the hammer in hand: no first arrow; fortmore.s draws it)
         beq.s   1f
@@ -1911,12 +2062,25 @@ draw_stage_sprites:
         bsr     draw_sky_far
         bra     draw_sprites_return
 4:
+        pbeg
         bsr     draw_flock                      | slots 18-25
+        pend 1
+        pbeg
         bsr     draw_walkers                    | slots 4-11
+        pend 2
+        pbeg
         bsr     draw_jumper                     | slots 12-14, 34-36
+        pend 3
+        pbeg
         bsr     draw_shot                       | slot 37
+        pend 4
+        pbeg
         bsr     draw_group2                     | slots 26-33
-        bra     draw_item                       | slot 40
+        pend 5
+        pbeg
+        bsr     draw_item                       | slot 40
+        pend 6
+        rts
 
 | The fire arrows' flames (slots 15, 16): pose by the turn ($D893); with the fire arrows working and the first
 | flame not flying, a flame beside Pit (slot 17, $D797: by the frame, above him while up is held, else at
@@ -2094,13 +2258,33 @@ draw_sprite:
         addq.w  #1,%d2
         move.b  %d2,(%a2)
         rts
+.ifdef PROF8
+ds_now: move.w  %sr,-(%sp)
+        clr.w   -(%sp)
+        move.b  0xfffffa1f.w,1(%sp)
+        bsr.s   ds_now0
+        moveq   #0,%d2
+        move.b  0xfffffa1f.w,%d2
+        neg.w   %d2
+        add.w   (%sp)+,%d2
+        and.w   #255,%d2
+        far     prof8_d,%a4
+        add.w   %d2,(%a4)
+        move.w  (%sp)+,%sr
+        rts
+.endif
 slot_offs:                                      | a slot's place in its area
         .set    slotn,0
         .rept   SLOTS
         .word   slotn*SLOT
         .set    slotn,slotn+1
         .endr
-ds_now: moveq   #0x7F,%d2                       | the save slot of buffer V_K: its area, then the slot
+.ifdef PROF8
+ds_now0:
+.else
+ds_now:
+.endif
+        moveq   #0x7F,%d2                       | the save slot of buffer V_K: its area, then the slot
         and.w   %d1,%d2                         | (d4 keeps bit 7: a picture 8 pixels wide)
         move.w  %d1,%d4
         move.w  V_K(%a5),%d1
@@ -2136,14 +2320,34 @@ ds_now: moveq   #0x7F,%d2                       | the save slot of buffer V_K: i
         lsr.w   #4,%d0
         move.w  %d0,%d7                         | group 0-15
         lsl.w   #3,%d0
+        move.w  %d3,%d2                         | (the window line, for an upright stage's slot)
         mulu    #LINE,%d3
         move.l  V_WIN(%a5),%a1
         add.l   %d3,%a1
         lea     PF(%a1,%d0.w),%a1               | first line, first group
+.ifdef PROF8
+        far     prof8_n,%a4
+        addq.w  #1,(%a4)+
+        add.w   %d6,(%a4)
+.endif
         move.w  %d6,(%a3)+                      | save what is under it
         move.l  %a1,(%a3)+
         tst.w   V_PRIS(%a5)                     | (the fortress: only where; a clean copy puts it back)
+        beq.s   33f
+        cmp.w   #2,V_PRIS(%a5)
         bne.s   31f
+        or.w    #0x8000,-6(%a3)                 | an upright stage: the ring line, no lines (rs_clean),
+        add.w   V_WINR(%a5),%d2                 | and no list (restore_sprites goes through every slot)
+        move.w  %d2,(%a3)
+        tst.w   %d5                             | (bit 14: one word wide, as drawn below)
+        beq.s   34f
+        cmp.w   #8,%d5
+        bhi.s   31f
+        tst.b   %d4
+        bpl.s   31f
+34:     or.w    #0x4000,-6(%a3)
+        bra.s   31f
+33:
         move.w  V_K(%a5),%d0                    | the slot into its area's list of slots in the order
         lea     V_AREA(%a5),%a2                 | drawn: restore_sprites goes back through it
         lea     V_ORD(%a5),%a4
@@ -2174,43 +2378,42 @@ ds_now: moveq   #0x7F,%d2                       | the save slot of buffer V_K: i
 4:      subq.w  #1,%d6
         cmp.w   #8,%d5                          | shifts 9-15 as 7-1 to the left (fewer cycles)
         bhi     6f
+        tst.w   %d5                             | (not shifted: the first word only)
+        beq     8f
         tst.b   %d4                             | 8 pixels wide and not past the first word: that word
         bmi     8f                              | only (half the time)
 5:      moveq   #0,%d0                          | mask: 1 = keep the background
         move.w  (%a0)+,%d0
+        ror.l   %d5,%d0                         | (rotated: the first word low, what spills into the
+        not.l   %d0                             | second high)
         swap    %d0
-        lsr.l   %d5,%d0
-        not.l   %d0
         move.w  %d0,%d4
         swap    %d0
 | the planes, unrolled
         moveq   #0,%d1
         move.w  (%a0)+,%d1
-        swap    %d1
-        lsr.l   %d5,%d1                         | left word high, right word low
-        and.w   %d4,(%a2)
-        or.w    %d1,(%a2)+
-        swap    %d1
+        ror.l   %d5,%d1
         and.w   %d0,(%a1)
         or.w    %d1,(%a1)+
+        swap    %d1
+        and.w   %d4,(%a2)
+        or.w    %d1,(%a2)+
         moveq   #0,%d1
         move.w  (%a0)+,%d1
-        swap    %d1
-        lsr.l   %d5,%d1                         | left word high, right word low
-        and.w   %d4,(%a2)
-        or.w    %d1,(%a2)+
-        swap    %d1
+        ror.l   %d5,%d1
         and.w   %d0,(%a1)
         or.w    %d1,(%a1)+
+        swap    %d1
+        and.w   %d4,(%a2)
+        or.w    %d1,(%a2)+
         moveq   #0,%d1
         move.w  (%a0)+,%d1
-        swap    %d1
-        lsr.l   %d5,%d1                         | left word high, right word low
-        and.w   %d4,(%a2)
-        or.w    %d1,(%a2)+
-        swap    %d1
+        ror.l   %d5,%d1
         and.w   %d0,(%a1)
         or.w    %d1,(%a1)+
+        swap    %d1
+        and.w   %d4,(%a2)
+        or.w    %d1,(%a2)+
         addq.w  #2,%a0                          | plane 3: sprites use colours 0-7, so it is
         and.w   %d4,(%a2)+                      | only cleared under the mask
         and.w   %d0,(%a1)+

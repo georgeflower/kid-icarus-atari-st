@@ -492,11 +492,9 @@ w2_show:
         bsr.s   w2_hud
         move.w  V_K(%a5),%d1
         bsr     window
-        bsr     set_base
-        bra     draw_sprites
+        bra     set_base                        | (the sprites at the next frame's start: stage_sprites)
 5:      bsr.s   w2_xoff
-        bsr.s   w2_hud
-        bra     show_same
+        bra.s   w2_hud
 w2_xoff:
         move.w  V_CX(%a5),%d0
         sub.w   V_DX(%a5),%d0

@@ -140,6 +140,12 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   wait for the beam (`NOBEAM=1`) 15; with no sound (`NOSND=1`) 24. The time goes to the sprites and the
   wait for the beam, not to the enemies' logic: the next saving is in drawing (fewer, wider pictures, or
   drawing into a buffer not on screen as the rooms do, which needs memory the 512 KB machine lacks).
+- Done, speed: the stages' sprites are drawn at the start of the next frame, from the top of the
+  picture down, ahead of the beam, instead of after the logic with a wait for the beam; in the upright
+  stages what a sprite covered comes from a buffer with no sprites instead of being saved. Lost frames:
+  hopper 26 to 7, platform 30 to 19, feather 19 to 7, World 3's 3-2 61 to 13, w2_frog 27 to 17, w2_lava
+  18 to 10, the sky with its enemies 80 to 38. The sprites also come and go much less in crowded scenes.
+  Next there: the callers (14,000 cycles a frame in the platform scene) and the sky's own drawing.
 - Done: the NES's death as it looks: Pit held 32 frames in pose `$18`, then falling 2 lines a frame
   out of the picture, then the tune and 96 frames to "SACRED WORDS" (in stages, rooms and fortresses).
 - The view moves in two-line steps while the NES camera moves one line a frame; if that shows, eight buffers

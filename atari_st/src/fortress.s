@@ -235,6 +235,7 @@ fort_restore:
 1:      lea     -SLOT(%a2),%a2
         move.w  (%a2),%d2
         beq.s   3f
+        and.w   #0x3FFF,%d2                     | (a slot left from an upright stage: its flags, main.s)
         clr.w   (%a2)
         move.l  2(%a2),%a1
         move.l  %a1,%a0

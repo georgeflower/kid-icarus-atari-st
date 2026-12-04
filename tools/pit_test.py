@@ -290,8 +290,8 @@ def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
     vbls = 600 + frames * 2
     subprocess.run(["hatari", "--confirm-quit", "false", "--tos", tos, "--machine", "st", "--memsize", "1",
                     "--harddrive", hd, "--gemdos-drive", "C", "--auto", "C:\\TEST.PRG",
-                    "--fast-forward", "true", "--sound", "off", "--run-vbls", str(vbls)]
-                   + (["--avirecord", "--avi-file", avi] if avi else []),
+                    "--fast-forward", "false" if avi else "true", "--sound", "off", "--run-vbls", str(vbls)]
+                   + (["--avirecord", "--avi-file", avi, "--frameskips", "0"] if avi else []),
                    env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600)
     if os.path.exists(os.path.join(hd, "PROF.BIN")):          # PROF=4: kept as build/PROF.BIN
         shutil.copy(os.path.join(hd, "PROF.BIN"), os.path.join(ROOT, "build", "PROF.BIN"))
@@ -314,7 +314,7 @@ def main():
     ap.add_argument("--tos", required=True)
     ap.add_argument("--frames", type=int, default=0)
     ap.add_argument("--start", help="Pit's x,y at the start (decimal), on both machines")
-    ap.add_argument("--avi", help="also record the ST run to this AVI file")
+    ap.add_argument("--avi", help="also record the ST run to this AVI file (every frame: the run is not fast-forwarded)")
     ap.add_argument("--state", help="start the NES from this saved state (in World 1) instead of 1-1's start; "
                     "the ST gets its stage, camera, Pit and enemies (build/w1_N.pkl must hold stage 1-N's start: "
                     "tools/scripts/to_1_1.txt, to_1_2.txt)")

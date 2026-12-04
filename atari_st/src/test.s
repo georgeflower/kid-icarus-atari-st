@@ -93,6 +93,9 @@ REC     = 112                           | bytes logged a frame
 
 | the NES's enemies, counter, health, hurt counter and hearts at the start (from tools/pit_test.py)
 test_init:
+.ifdef PROF8
+        fcall   prof8_start
+.endif
 .ifndef NOSND
 .ifdef START_SKY
         clr.l   V_SREQ(%a5)
@@ -413,6 +416,26 @@ test_write:
         trap    #1
         addq.l  #4,%sp
 9:
+.ifdef PROF8
+        clr.w   -(%sp)
+        far     prof_name8,%a0
+        move.l  %a0,-(%sp)
+        move.w  #0x3C,-(%sp)
+        trap    #1
+        addq.l  #8,%sp
+        move.w  %d0,%d7
+        far     prof_buf,%a0
+        move.l  %a0,-(%sp)
+        move.l  #42*TEST_FRAMES,-(%sp)
+        move.w  %d7,-(%sp)
+        move.w  #0x40,-(%sp)
+        trap    #1
+        lea     12(%sp),%sp
+        move.w  %d7,-(%sp)
+        move.w  #0x3E,-(%sp)
+        trap    #1
+        addq.l  #4,%sp
+.endif
 .ifdef PROF4
         clr.w   -(%sp)                          | profiling: the beam line after the logic and after the
         pea     prof_name(%pc)                  | drawing, and the VBLs gone by then, 4 bytes a frame
@@ -454,6 +477,57 @@ prof_mark:                                      | d1 = 0 at the start, 2 after t
 9:      rts
         .data
 prof_buf:       .space  6*TEST_FRAMES
+        .text
+.endif
+.ifdef PROF8
+        .section .text.late,"ax"
+| PROF=8: per frame 18 bytes: for marks 0-8 (pmark) the VBL counter's low byte and MFP timer A's count
+| (counting down from 256, 651 cycles a count), written to C:\\PROF.BIN at the end
+prof8:  movem.l %d0/%a0/%a4,-(%sp)
+        lea     V_TV(%a5),%a4
+        move.w  T_FRAME(%a4),%d0
+        cmp.w   #TEST_FRAMES,%d0
+        bcc.s   9f
+        mulu    #42,%d0
+        add.w   16(%sp),%d0
+        add.w   16(%sp),%d0
+        far     prof_buf,%a4
+        add.w   %d0,%a4
+        move.b  V_VBL+1(%a5),(%a4)+
+        move.b  0xfffffa1f.w,(%a4)
+        cmp.w   #8,16(%sp)                      | mark 8: the counts (sprites drawn, their lines, lines put back)
+        bne.s   9f
+        lea     18-17(%a4),%a4
+        move.w  prof8_n(%pc),(%a4)+
+        move.w  prof8_l(%pc),(%a4)+
+        move.w  prof8_r(%pc),(%a4)+
+        move.w  prof8_d(%pc),(%a4)+
+        lea     prof8_acc(%pc),%a0
+        moveq   #7,%d0
+0:      move.w  (%a0),(%a4)+
+        clr.w   (%a0)+
+        dbra    %d0,0b
+        lea     prof8_n(%pc),%a4
+        clr.l   (%a4)+
+        clr.l   (%a4)
+9:      movem.l (%sp)+,%d0/%a0/%a4
+        rts
+prof8_n: .word  0
+prof8_l: .word  0
+prof8_r: .word  0
+prof8_d: .word  0
+prof8_acc: .space 16
+prof8_start:
+        clr.b   0xfffffa19.w
+        clr.b   0xfffffa1f.w
+        move.b  #7,0xfffffa19.w
+        rts
+        .section .stack.prof,"aw"
+prof_buf:       .space  42*TEST_FRAMES
+        .section .text.late,"ax"
+prof_name8:
+        .asciz  "C:\\PROF.BIN"
+        .even
         .text
 .endif
 test_name:
