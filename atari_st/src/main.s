@@ -327,7 +327,10 @@ V_OHA           = V_SKYREADY+20         | .b 2 x 32: per save area and band of 8
                                         |     bands 25-31 stay empty
 V_OHL           = V_SKYREADY+84         | .l  the old sprites' lists (ds_flush)
 V_OHP           = V_SKYREADY+88         | .l  the lists the sprites drawn now go into (ds_now)
-V_SIZE          = V_SKYREADY+92         | keep the following workspace word-aligned
+V_FPRE          = V_SKYREADY+92         | .w  the fortress: the next room's picture made while Pit goes out
+                                        |     (fortmore.s, fort_pre: a step a frame; -1 done)
+V_FPX           = V_SKYREADY+94         | .w  the buffer shown meanwhile
+V_SIZE          = V_SKYREADY+96         | keep the following workspace word-aligned
 .ifdef DISKDATA
 PACKSIZE        = (PACK_RES+255) & -256         | the pack buffer: what has to stay (disk.s)
 .else
@@ -2335,6 +2338,26 @@ ds_now:
         add.w   V_XOFF(%a5),%d0                 | (a sideways stage: the picture is up to a pixel behind
         cmp.w   #256,%d0                        | the camera)
         bcc     9f
+        tst.w   (%a0)                           | empty lines at the top (mask 0): left out
+        bne.s   12f
+11:     lea     10(%a0),%a0
+        addq.w  #1,%d3
+        subq.w  #1,%d6
+        ble     9f
+        tst.w   (%a0)
+        beq.s   11b
+12:     move.w  %d6,%d1                         | and at the bottom
+        lsl.w   #2,%d1
+        add.w   %d6,%d1
+        add.w   %d1,%d1
+        lea     -10(%a0,%d1.w),%a2
+        tst.w   (%a2)
+        bne.s   14f
+13:     subq.w  #1,%d6
+        lea     -10(%a2),%a2
+        tst.w   (%a2)
+        beq.s   13b
+14:
         move.w  V_CLIPT(%a5),%d1                | clip to the picture's lines (0-199; 4-195 sideways)
         sub.w   %d3,%d1
         ble.s   1f
@@ -2729,7 +2752,8 @@ stage_sound:
         rts
 .endif
 draw_boss_far:                                  | (stubs in the middle of the code: the first code does not
-        bra     draw_boss                       | reach the last with a 16-bit branch)
+        fcall   draw_boss                       | reach the last with a 16-bit branch)
+        rts
 chamber_far:
         bra     chamber
 draw_fmore_far:

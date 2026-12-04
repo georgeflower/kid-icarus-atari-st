@@ -212,7 +212,7 @@ w2p_wait:
         bcs.s   9f
         addq.b  #1,E_FL(%a2)
         clr.b   6(%a2)
-        lea     stage_table(%pc),%a0            | $9DD6: its hit points, and no flash ($0708,x: the next
+        far     stage_table,%a0                 | $9DD6: its hit points, and no flash ($0708,x: the next
         add.l   #w2_hp-stage_table,%a0          | slot's first byte)
         move.b  3(%a0),7(%a2)
         clr.b   8(%a2)

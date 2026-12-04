@@ -105,16 +105,10 @@ fort_start:
 
 | $916F: the room's map, then Pit where he comes in ($9807), then the picture
 fort_room:
-        move.w  V_ROOM(%a5),%d0
-        lsl.w   #3,%d0
-        move.l  V_FPACK(%a5),%a0
-        move.l  4(%a0,%d0.w),%d1
-        lea     0(%a0,%d1.l),%a2
-        move.l  0(%a0,%d0.w),%d1
-        add.l   %d1,%a0
-        move.l  V_SGFX(%a5),%a1
-        bsr     lz_unpack
-        move.l  V_SGFX(%a5),%a0                 | the map numbers from the blocks; two empty rows below
+        tst.w   V_FPRE(%a5)                     | (its blocks unpacked while Pit went out: fort_pre)
+        bmi.s   0f
+        bsr     fort_unpack
+0:      move.l  V_SGFX(%a5),%a0                 | the map numbers from the blocks; two empty rows below
         move.l  V_SCOLL(%a5),%a1
         move.l  V_FPACK(%a5),%a2
         lea     FH_MT(%a2),%a2
@@ -150,6 +144,63 @@ fort_room:
         move.b  #0xF8,V_ARR(%a5)
         move.b  #0xF8,V_ARR+4(%a5)
         bsr     fort_clear                      | $EF02
+        tst.w   V_FPRE(%a5)                     | (its picture made while Pit went out)
+        bpl     fort_draw
+        clr.w   V_FPRE(%a5)
+        bra     fort_pdone
+| The room made while Pit went out (fort_pre): buffers 1 and the two not shown hold it, with its status;
+| now into the one shown too, and the variables as fort_draw leaves them.
+fort_pdone:
+        bsr     fort_vars
+        moveq   #1,%d1
+        move.w  V_DISP(%a5),%d0
+        bsr     window_far
+        move.l  %a0,-(%sp)
+        move.w  V_FPX(%a5),%d1
+        move.w  V_DISP(%a5),%d0
+        bsr     window_far
+        move.l  (%sp)+,%a1
+        bsr     room_copy
+        lea     V_HUDA(%a5),%a0                 | (the status is drawn: fort_view)
+        clr.l   (%a0)+
+        clr.l   (%a0)+
+        clr.l   (%a0)+
+        clr.l   (%a0)+
+        moveq   #-2,%d0                         | the row's numbers: to be drawn (fort_draw)
+        move.l  %d0,V_FST(%a5)
+        move.l  %d0,V_FST+4(%a5)
+        move.l  %d0,V_FST+8(%a5)
+        move.l  %d0,V_FST+12(%a5)
+        lea     V_TXD3(%a5),%a0                 | (room_copies: the third buffer's text, none; buffer 1
+        moveq   #TXSIZE/4-1,%d0                 | the clean copy)
+0:      move.l  #-1,(%a0)+
+        dbra    %d0,0b
+        move.l  V_SAVEP(%a5),%a0                | (and its save records: none)
+        moveq   #SLOTS-1,%d0
+0:      clr.w   8(%a0)
+        lea     SLOT(%a0),%a0
+        dbra    %d0,0b
+        moveq   #1,%d1
+        move.w  V_DISP(%a5),%d0
+        bsr     window_far
+        move.l  %a0,V_PWIN(%a5)
+        move.w  #1,V_PRIS(%a5)
+        move.w  V_K(%a5),%d1
+        move.w  V_DISP(%a5),%d0
+        bsr     window_far
+        move.l  %a0,V_WIN(%a5)
+        bra     set_base_far
+| the room's blocks into V_SGFX
+fort_unpack:
+        move.w  V_ROOM(%a5),%d0
+        lsl.w   #3,%d0
+        move.l  V_FPACK(%a5),%a0
+        move.l  4(%a0,%d0.w),%d1
+        lea     0(%a0,%d1.l),%a2
+        move.l  0(%a0,%d0.w),%d1
+        add.l   %d1,%a0
+        move.l  V_SGFX(%a5),%a1
+        bra     lz_unpack
 | the room's picture: buffer 3, its words, and the same into buffer 2 (the second: V_BOFF -2)
 fort_draw:
         bsr     fort_view
@@ -204,6 +255,8 @@ room_copies:
         bsr     window_far
         move.l  %a0,V_PWIN(%a5)
         move.w  #1,V_PRIS(%a5)
+| window a1 into window a0 (200 lines)
+room_copy:
 1:      move.w  #200*LINE/16-1,%d0
 2:      move.l  (%a1)+,(%a0)+
         move.l  (%a1)+,(%a0)+
@@ -257,7 +310,15 @@ fort_restore:
 | ends late leaves its buffer waiting for the next VBL while the next frame is drawn in the third), with no
 | waiting for the beam.
 fort_show:
-        bsr.s   room_turn
+        cmp.w   #3,V_FSTATE(%a5)                | going out the picture stands still (the next room is made
+        beq.s   9f                              | in the buffers not shown: fort_pre), from the frame after
+        cmp.w   #2,V_FSTATE(%a5)                | Pit's last
+        bne.s   0f
+        tst.w   V_FT(%a5)
+        beq.s   0f
+9:      rts
+0:      bsr.s   room_turn
+        pmark 5
         tst.w   V_FRD(%a5)                      | a statue gone: its map row again, here and (the first
         beq.s   3f                              | time) in the clean copy
         move.w  V_FRDROW(%a5),%d6
@@ -278,7 +339,9 @@ fort_show:
         bcs.s   4f
         bsr     fort_text
 4:      bsr     f_status
+        pmark 6
         bsr     draw_sprites_far
+        pmark 7
         move.l  V_WIN(%a5),%a0
         bra     set_base_far
 | The next of the three buffers: its sprites taken off, its window in V_WIN, its status brought up to date
@@ -335,6 +398,11 @@ fort_bi:
 1:      rts
 | stage_view for a room: the camera does not move, so one buffer is drawn (a quarter of the time); no sprites
 fort_view:
+        bsr.s   fort_vars
+        move.w  V_K(%a5),%d0
+        bra.s   fort_black
+| the room's variables: its window, the buffers' places, no sprites to put back, the status's records
+fort_vars:
         move.w  V_CAM(%a5),%d0
         add.w   #VIEW_TOP,%d0
         and.w   #0xFFFE,%d0
@@ -361,6 +429,8 @@ fort_view:
         move.w  %d1,V_FHUD(%a5)
         move.w  %d1,V_FHUD+2(%a5)
         move.w  %d1,V_FHUD+4(%a5)
+        rts
+fort_black:
         move.l  V_BUF(%a5),%a0                  | that buffer black (margins too)
         mulu    #BUFSIZE/2,%d0
         add.l   %d0,%a0
@@ -450,6 +520,22 @@ f_text:                                         | name table row d0 shows 2 line
         dbra    %d7,1b
         move.l  (%sp)+,V_WIN(%a5)
         rts
+| the same into V_WIN only (fort_pre, fortmore.s)
+fort_status1:
+        add.l   #2*LINE,V_WIN(%a5)
+        moveq   #25,%d0
+        moveq   #22,%d1
+        lea     fstage_text(%pc),%a2
+        move.w  V_FNUM(%a5),%d2
+        mulu    #9,%d2
+        add.w   %d2,%a2
+        bsr     pw_text
+        moveq   #26,%d0
+        moveq   #22,%d1
+        lea     fboss_text(%pc),%a2
+        bsr     pw_text
+        sub.l   #2*LINE,V_WIN(%a5)
+        rts
 fstage_text:
         .byte   0x28,0x29,0x16,0x1C,0x1A,0x01,0x0F,0x04,0xFF    | STAGE1-4
 fstage2_text:
@@ -462,6 +548,7 @@ fboss_text:
 | one frame of the fortress (bank 5's main loop: $98B5 for Pit, then the room's state)
 fort_frame:
         bsr     wait_frame_far
+        pmark 0
 .ifdef PROF4
         moveq   #0,%d1
         bsr     prof_mark
@@ -492,6 +579,7 @@ fort_frame:
         move.w  #5,V_FSTATE(%a5)
         bra     frame_end_far
 2:      addq.w  #1,V_FT(%a5)                    | going out: 47 frames ($E173), then the next room
+        bsr     fort_pre                        | (whose picture is made meanwhile: fortmore.s)
         cmp.w   #0x2E,V_FT(%a5)
         bcs     frame_end_far
         clr.w   V_FT(%a5)
@@ -499,6 +587,7 @@ fort_frame:
         bra     frame_end_far
 1:      bsr     fort_pit                        | $98B5
         bsr     crystals_far                        | ($D8EF)
+        pmark 1
         tst.w   V_EGG(%a5)                      | $9305: an eggplant's arrows go
         beq.s   6f
         move.b  #0xF8,V_ARR(%a5)                | ($D6D5)
@@ -514,6 +603,7 @@ fort_frame:
 62:     bsr     f_statue                        | $93EF
         bsr     f_hamsel                        | $909D
 7:
+        pmark 2
         cmp.w   #5,V_FSTATE(%a5)                | $931F: not once Pit is going out
         bne.s   5f
         bsr     fort_things                     | $931C, $82EC (fortmore.s, fortobj.s)
@@ -530,7 +620,9 @@ fort_frame:
         dbra    %d0,51b
         bra     stage_done_far
 5:
+        pmark 3
         bsr     weapons_frame                   | $E195, $C453
+        pmark 4
         bra     frame_end_far
 
 | $98B5: Pit's frame in the fortress

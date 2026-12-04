@@ -593,19 +593,19 @@ draw_boss:
         bne.s   1f
         add.l   V_FTR(%a5),%a0                  | the treasure
         subq.w  #8,%d3
-        bsr     nes_row_far
+        fcall   nes_row_far
         move.w  %d2,%d0
         subq.w  #4,%d0
         moveq   #16,%d6
         moveq   #26,%d1
-        bsr     draw_sprite_far
+        fcall   draw_sprite_far
         bra.s   3f
 1:      move.w  %d4,%d0
         mulu    #720,%d0
         add.l   #FORT_BOSS,%d0
         add.l   %d0,%a0
         sub.w   #15,%d3
-        bsr     nes_row_far
+        fcall   nes_row_far
         subq.w  #8,%d2
         btst    #0,%d4
         beq.s   11f
@@ -617,7 +617,7 @@ draw_boss:
         moveq   #24,%d6
         move.w  %d5,%d1
         movem.l %d2-%d3/%d5/%a0,-(%sp)
-        bsr     draw_sprite_far
+        fcall   draw_sprite_far
         movem.l (%sp)+,%d2-%d3/%d5/%a0
 21:     lea     240(%a0),%a0
         add.w   #16,%d2
@@ -682,7 +682,7 @@ db_cents:
         bra.s   711f
 71:     mulu    #160,%d0
         add.l   %d0,%a0
-711:    bsr     nes_row_far
+711:    fcall   nes_row_far
         moveq   #0,%d0
         move.b  2(%a2),%d0
         subq.b  #4,%d0
@@ -690,7 +690,7 @@ db_cents:
         moveq   #12,%d1
         add.w   %d7,%d1
         movem.l %d7/%a2,-(%sp)
-        bsr     draw_sprite_far
+        fcall   draw_sprite_far
         movem.l (%sp)+,%d7/%a2
 72:     addq.w  #4,%a2
         addq.w  #1,%d7
@@ -1345,3 +1345,100 @@ draw_boss2:
         bne.s   4b
 9:      rts
 
+| (in this file, the overlay's last, so that the boss's calls stay in reach in the test build)
+| The next room's picture, made a step a frame while Pit goes out (47 frames; the picture stands still
+| meanwhile: fort_show): into buffer 1 (the clean copy, not shown), then into the two of 3, 2 and 0 not
+| shown; fort_pdone (fortress.s) copies it into the last when the room is built. About 18 frames.
+fort_pre:
+        move.w  V_FPRE(%a5),%d7
+        bmi     9f
+        addq.w  #1,V_FPRE(%a5)
+        subq.w  #1,%d7
+        bpl.s   1f
+        move.w  V_K(%a5),V_FPX(%a5)             | 0: the buffer shown, the blocks
+        fcall   fort_unpack
+        rts
+1:      subq.w  #2,%d7                          | 1, 2: buffer 1's window black, 100 lines a step
+        bpl.s   2f
+        addq.w  #2,%d7
+        bsr     fp_win1
+        mulu    #100*LINE,%d7
+        add.l   %d7,%a0
+        move.w  #100*LINE/16-1,%d0
+        moveq   #0,%d1
+11:     move.l  %d1,(%a0)+
+        move.l  %d1,(%a0)+
+        move.l  %d1,(%a0)+
+        move.l  %d1,(%a0)+
+        dbra    %d0,11b
+9:      rts
+2:      sub.w   #10,%d7                         | 3-12: 20 lines a step
+        bpl.s   3f
+        add.w   #10,%d7
+        mulu    #20,%d7
+        move.w  V_DISP(%a5),%d6
+        add.w   %d7,%d6
+        moveq   #19,%d5
+21:     move.w  %d6,%d0
+        moveq   #1,%d1
+        fcall   render_line_far
+        addq.w  #1,%d6
+        dbra    %d5,21b
+        rts
+3:      bne.s   4f                              | 13: the status, its words and its centurion
+        lea     V_HUDA(%a5),%a1
+        clr.l   (%a1)+
+        clr.l   (%a1)+
+        clr.l   (%a1)+
+        clr.l   (%a1)+
+        bsr     fp_win1
+        move.l  V_WIN(%a5),-(%sp)
+        move.l  %a0,V_WIN(%a5)
+        fcall   draw_hud_far
+        lea     V_HUDA(%a5),%a1
+        clr.l   (%a1)+
+        clr.l   (%a1)+
+        clr.l   (%a1)+
+        clr.l   (%a1)+
+        fcall   fort_status1                    | (its words, in buffer 1 only)
+        moveq   #14,%d0
+        moveq   #39,%d1
+        moveq   #46,%d2
+        move.w  #199,%d3
+        bsr     f_pic16
+        move.l  (%sp)+,V_WIN(%a5)
+        rts
+4:      cmp.w   #4,%d7                          | 14-17: into the two buffers not shown, 100 lines a step
+        bne.s   41f
+        move.w  #-1,V_FPRE(%a5)
+41:     subq.w  #1,%d7
+        move.w  %d7,%d6
+        lsr.w   #1,%d6
+        lea     fp_bufs(%pc),%a0
+        move.w  V_FPX(%a5),%d0
+        lsl.w   #1,%d0
+        add.w   %d0,%a0
+        move.b  0(%a0,%d6.w),%d1                | (the n-th of 3, 2, 0 that is not the one shown)
+        ext.w   %d1
+        move.w  V_DISP(%a5),%d0
+        fcall   window_far
+        move.l  %a0,%a1
+        bsr     fp_win1
+        and.w   #1,%d7
+        mulu    #100*LINE,%d7
+        add.l   %d7,%a0
+        add.l   %d7,%a1
+        move.w  #100*LINE/16-1,%d0
+42:     move.l  (%a0)+,(%a1)+
+        move.l  (%a0)+,(%a1)+
+        move.l  (%a0)+,(%a1)+
+        move.l  (%a0)+,(%a1)+
+        dbra    %d0,42b
+        rts
+fp_win1:
+        moveq   #1,%d1
+        move.w  V_DISP(%a5),%d0
+        fcall   window_far
+        rts
+fp_bufs:                                        | by the buffer shown (0-3): the other two of 3, 2, 0
+        .byte   3,2, 0,0, 3,0, 2,0

@@ -650,7 +650,7 @@ draw_fmore:
         move.b  V_MAPO+1(%a5),%d2
         subq.b  #4,%d2
         move.b  V_MAPO(%a5),%d3
-        bsr.s   f_pic16
+        bsr     f_pic16
 1:      tst.w   V_HAM(%a5)
         beq.s   9f
         tst.w   V_EGG(%a5)

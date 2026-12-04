@@ -389,6 +389,14 @@ damage, a table), read it from the disassembly rather than guessing.
   START_STAGE=3` starts there (`START_ROOM=0x0B` in that room).
   **The fortress's picture** (`fort_draw`, `fort_show`): the camera never moves, so the room is drawn once
   into buffer 3 (`fort_view`, 6 VBLs) and copied into buffers 2, 0 and 1 (about 10 VBLs a room in all).
+  That is only for the first room. Going from room to room the picture stands still for 47 frames
+  (`fort_show` draws nothing from the frame after Pit's last), and meanwhile `fort_pre` (end of
+  `fortboss.s`) makes the next room a step a frame (`V_FPRE`, about 18 frames): its blocks unpacked,
+  buffer 1's window black, 20 lines a frame drawn into it, its status, words and centurion, then it is
+  copied into the two of 3, 2 and 0 not shown (`V_FPX` is the one shown). `fort_room` then skips the
+  unpacking and the drawing, and `fort_pdone` copies the room into the last buffer: the room's change
+  loses no frames (it lost 10). The words of a shop or the hospital stop for those frames if Pit leaves
+  while they are still coming.
   Buffers 3, 2 and 0 are shown in turn: each frame the sprites are taken off and drawn in the one that is
   neither on screen nor waiting to be, so nothing waits for the beam and a late frame costs only its own
   lateness (`V_BOFF` moves buffer 2's lines 2 and buffer 0's 6 down in their rings, so that all three
@@ -448,7 +456,7 @@ damage, a table), read it from the disassembly rather than guessing.
   `$60`); `$0724` 0: text 12 starts ("LET ME REMOVE THE EGGPLANT CURSE.", name table 2's rows 6 and 8, shown
   2 lines lower) and `$0724` = 1; once the text has ended and Pit is left of the middle, he is cured. The
   text runs each frame before the room's code (`$92C3`). Layout `$16` (rooms `$04`, `$1F`) is the fortress's
-  shop (`$8B92`, then state 6 `$9369`): not done. On the ST `f_hosp`, `fort_text` in `fortmore.s`.
+  shop (`$8B92`, then state 6 `$9369`): see the fortress's shop below. On the ST `f_hosp`, `fort_text` in `fortmore.s`.
 - **Kind 5, the swords** (`$88C9`, slots `$60-$90`, type `$70`; byte 2 the direction 0 up, 1 down, 2 left,
   3 right; byte 6 the length): a slot starts when (slot - `$60` + frame counter) & `$7F` is 0, at its place
   of `$7193` (per list four of place, direction: y high nibble + 4, x low nibble * 16 + 4); the length
@@ -986,12 +994,13 @@ damage, a table), read it from the disassembly rather than guessing.
   the 32-pixel margins on each side hold the hearts and Pit's health. The play view is 200 lines of the NES's
   240, so the camera has to follow Pit inside a shorter window. Overscan for the full height stays an option
   for later.
-- **Scrolling (done for World 1)**: the screen address moves in 256-byte steps (8 lines), so the stage is
+- **Scrolling (the upright stages, Worlds 1 and 3)**: the screen address moves in 256-byte steps (8 lines), so the stage is
   kept in four buffers of 64,000 bytes, each a ring of 200 lines with a copy of its first 192 lines after the
   end. Buffer k holds world line w at slot (w - 2k) mod 200, so the view moves in steps of two lines (the NES
   camera moves one), and a scroll step draws only the two new lines into each buffer. The buffers take
-  256,000 bytes above the program. Pit and the status are drawn into the buffer about to be shown; what they
-  covered in the buffer shown before is put back after the next VBL. Details in `atari_st/src/main.s`.
+  256,000 bytes above the program. The status is drawn into the buffer about to be shown and the sprites
+  after the next VBL (see the sprites in the stages); what they covered in the buffer shown before is put
+  back at the next frame's start (`tidy_old`). Details in `atari_st/src/main.s`.
 - **Sideways scrolling (World 2)**: the screen address cannot move by less than 16 pixels, so the stage is
   kept in eight buffers, each the picture 2 pixels further on than the one before; the camera's low four
   bits pick the buffer, so the view moves in 2-pixel steps (30 a second at Pit's speed; the NES moves a
@@ -1066,7 +1075,8 @@ damage, a table), read it from the disassembly rather than guessing.
   (bit 14 of its lines) saves and puts back 8 bytes a line. The sky's pictures are 24 lines, most of them
   empty: `sky_draw_object` draws only the lines from the first to the last with something in them, one
   word wide when the right 8 pixels are empty (the sky with its enemies lost 39 frames of 968 before, none
-  after). The fortress and the rooms are drawn as
+  after). `ds_now` itself leaves out the empty lines (mask 0) at the top and bottom of any picture, before
+  it saves or draws (a few lines in twenty). The fortress and the rooms are drawn as
   before (three buffers in turn). A slot left from an upright stage on another screen is only emptied
   (`rs_one`, `fort_restore` masks the bits). Pieces that sit side by side on the NES are drawn as one
   16-pixel-wide picture (the jumper's rows, a flyer of the flock), made by `compose` in
@@ -1084,9 +1094,11 @@ damage, a table), read it from the disassembly rather than guessing.
   (the stage is drawn again by `stage_view`), Q leaves the game. Return is SELECT (the hammer in hand or
   away, in the fortress). `read_pad` in `main.s` turns this into NES pad bits.
 - **Timing with sound**: frames lost with a song playing, as the tests run now: hopper 2 (of 100),
-  platform 11 (of 190), feather 2 (of 350), w3_50 1 (of 1129), w2_frog 14 (of 632), w2_lava 8 (of 658),
-  sky_enemies 0 (of 968), fort_hammer 17 (of 388); the others lose 0 to 2 (the fortress's first three
-  10, the room's build). Before the sprites were drawn at the frame's start: 26, 30, 19, 61, 27, 18, 80
+  platform 12 (of 190), feather 1 (of 350), w3_50 1 (of 1129), w2_frog 12 (of 632), w2_lava 8 (of 658),
+  sky_enemies 0 (of 968), fort_hammer 14 (of 388); the others lose 0 to 2 (the fortress's rooms change
+  without loss now: `fort_pre`). In the sideways and fortress scenes that still lose frames the drawing
+  is most of it: about 500 cycles a sprite line sideways (saving and drawing), 400 in the fortress, and
+  12 to 15 sprites of 120 to 170 lines. Before the sprites were drawn at the frame's start: 26, 30, 19, 61, 27, 18, 80
   and 18. The scroll's allowance (`W2WORK`) was tried at 12, 48 and 96: no better than 24 (the sky lost
   more with more). A count of -1 is a first frame that ended late and was caught up. With the engine left out
   (`NOSND=1`) the crowded scenes lose 6 to 11 fewer.
@@ -1117,7 +1129,7 @@ damage, a table), read it from the disassembly rather than guessing.
   from a saved NES state in World 1 (the ST gets its stage, camera, Pit, enemies and the NES's random byte
   each frame; `build/w1_2.pkl` from `tools/scripts/to_1_2.txt` must hold 1-2's start). States come from
   `tools/make_*_state.py` (drag the camera up with Pit held high, then settle): jumper, flock (`--frames
-  540`), jumper2, crawler, hopper (1-2, `--frames 100`: Pit then falls, and the NES's death is not done),
+  540`), jumper2, crawler, hopper (1-2, `--frames 100`: Pit then falls out, and the test stops there),
   platform (1-2, `--frames 190`). The NES's state is taken after its frame's logic has finished
   (`finish_nmi`), and NES lag frames (the frame counter did not move) are left out of the comparison; with
   lag the script's input reaches the two at different frames, so crowded tests stop early. In World 1
@@ -1133,7 +1145,7 @@ damage, a table), read it from the disassembly rather than guessing.
   fixed for the sprites, 8-15 are the stage's background. `make START_STAGE=1` (or 2) begins in 1-2 (1-3);
   `make START_EXIT=1` begins at 1-1's top beside the exit, to check it. The test build needs Hatari with
   1 MB (`pit_test.py` asks for it) because of its log; the game itself fits the 512 KB machine, but only
-  just: program, 256,000 bytes of buffers and two areas of 38 sprite save slots (each slot sized for the
+  just: program, 256,000 bytes of buffers and two areas of 41 sprite save slots (each slot sized for the
   largest piece, Pit's 17-line body; only two buffers have sprites at a time, `V_AREA` says which area
   each uses: 21 KB) come to about 375 KB of the 406 KB free (EmuTOS 512k leaves less:
   at 55 KB of slots, and again at a 102 KB program, it refused to start there). So each stage's blocks
@@ -1141,7 +1153,7 @@ damage, a table), read it from the disassembly rather than guessing.
   down to 11 KB plus a 15 KB buffer); check a play build on a 512 KB machine after anything large. Pit's
   frames are kept in palette 0 only (8 KB instead of 33 KB): his three hurt palettes are made while drawing
   by `pit_recol`, which `make_w1.py` writes into `recol.s` (palette 0 is ST colours 1-3, so a line is a few
-  ANDs and ORs of planes 0 and 1); the program is about 101 KB (it starts on EmuTOS 512k). Generated code goes into its own included file:
+  ANDs and ORs of planes 0 and 1); the program was about 101 KB then. Generated code goes into its own included file:
   a `.text` inside `w1.s` puts the listing out of step with the symbols and `check_reach.py` then reports
   false branches. After a failed link, delete `build/obj/icarus.elf` (make would take the old one). Save-slot addresses pass 32 KB, so they are added as longs.
 - `.data` (the variables) comes first in the program, so only the first 32 KB of code reach it with a
@@ -1155,7 +1167,8 @@ damage, a table), read it from the disassembly rather than guessing.
   buffers, save slots, 2 KB kept for the stack at the top: `STACKRES`); the author's TOS 1.02 leaves
   406 KB. The buffers are 392 lines each (62,720 bytes: the ring and its copy, no spare), and the
   program's own 4 KB stack section, which nothing used, is gone. With the sound in the game the program
-  is about 115 KB (116.5 KB was 2 KB under EmuTOS's limit: little room left): the pause screen's data (6.2 KB, packed to
+  came to about 115 KB with the pause and entry screens' data in it (116.5 KB was 2 KB under EmuTOS's
+  limit then): so the pause screen's data (6.2 KB, packed to
   1.9 KB) is unpacked when it opens into a scroll buffer that is not the one shown (`V_UNP`; the stage
   is drawn again in all four afterwards), the entry screen's (3.5 KB to 1.4 KB) into `stage_buf` with
   its name table first, which is the copy typed into (`pack_tail` in `make_w1.py`: `o_...` are the
@@ -1184,7 +1197,8 @@ damage, a table), read it from the disassembly rather than guessing.
   disk on EmuTOS 512k. Measured by padding the program: it starts up to about 110,200 bytes of
   `ICARUS.PRG` and not at 110,470 (the sky world in `.text` made it 113 KB and the game stopped starting).
   The sky overlay and external pause pack brought it to 107,444 bytes; with the sprites drawn at the
-  frame's start it is 108,394.
+  frame's start, the band lists and the sky's trimmed pictures it is 108,624; with the fortress's
+  rooms made while Pit goes out and the sprites' empty lines left out, 109,362.
 - Branches across the code: the first code no longer reaches the last with a 16-bit branch either
   (`check_reach.py` says so): such calls go through a stub in the middle (`draw_boss_far`,
   `draw_shop_far`, `nes_row_far`, `draw_sprite_far`, `pw_text_far`, with `snd_stop`, `stage_music` and

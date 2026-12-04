@@ -94,7 +94,8 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
 - Done: the eggplant wizards (kind 6) and their eggplants; Pit as an eggplant (no shooting), matching the
   NES (`fort_wiz`, `fort_wiz2`).
 - Done: the fortress shown from two buffers in turn, sprites put back from a clean third copy: no flicker,
-  and the crowded rooms keep their speed (`fort_shoot` and `fort_wiz` lose 6 frames each, the room's build).
+  and the crowded rooms keep their speed. The next room is made while Pit goes out (the picture stands
+  still then), so a room's change loses no frames.
 - Done: the hospital (the nurse cures the eggplant curse), kind 5's swords, the hammer (Return), statues
   broken and centurions freed, the map picked up, the status row's numbers and icons; all matching the NES
   (`fort_hosp`, `fort_swords`, `fort_hammer`).
@@ -152,6 +153,11 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   enemies none. Next there: the sideways stages' crowded frames (their drawing: 70,000 cycles in the
   late frames of w2_frog against 47,000 in the others) and the callers (about 14,000 cycles a frame in
   the platform scene).
+  Then: every sprite's empty top and bottom lines are left out (w2_frog 14 to 12), and the fortress
+  makes the next room while Pit goes out (room changes lost 10 frames, now none; the crowded hammer
+  room 17 to 14). What is left there is the drawing itself, about 400 to 500 cycles a sprite line with
+  12 to 15 sprites on screen; making it cheaper needs pictures stored shifted, which there is no memory
+  for.
 - Done: the NES's death as it looks: Pit held 32 frames in pose `$18`, then falling 2 lines a frame
   out of the picture, then the tune and 96 frames to "SACRED WORDS" (in stages, rooms and fortresses).
 - The view moves in two-line steps while the NES camera moves one line a frame; if that shows, eight buffers
