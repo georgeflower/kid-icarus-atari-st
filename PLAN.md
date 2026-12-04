@@ -145,7 +145,13 @@ the vertical scrolling and Pit's movement so the feel can be judged early.
   stages what a sprite covered comes from a buffer with no sprites instead of being saved. Lost frames:
   hopper 26 to 7, platform 30 to 19, feather 19 to 7, World 3's 3-2 61 to 13, w2_frog 27 to 17, w2_lava
   18 to 10, the sky with its enemies 80 to 38. The sprites also come and go much less in crowded scenes.
-  Next there: the callers (14,000 cycles a frame in the platform scene) and the sky's own drawing.
+  Then: the old sprites are listed by band as they are drawn and taken off with one test of a byte per
+  empty band (8,000 cycles a frame less in the platform scene), one-word sprites save 8 bytes a line in
+  the sideways stages, and the sky draws only the lines of its 24-line pictures that hold something.
+  Lost frames now: hopper 2, platform 11, feather 2, 3-2 1, w2_frog 14, w2_lava 8, the sky with its
+  enemies none. Next there: the sideways stages' crowded frames (their drawing: 70,000 cycles in the
+  late frames of w2_frog against 47,000 in the others) and the callers (about 14,000 cycles a frame in
+  the platform scene).
 - Done: the NES's death as it looks: Pit held 32 frames in pose `$18`, then falling 2 lines a frame
   out of the picture, then the tune and 96 frames to "SACRED WORDS" (in stages, rooms and fortresses).
 - The view moves in two-line steps while the NES camera moves one line a frame; if that shows, eight buffers

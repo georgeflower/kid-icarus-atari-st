@@ -743,7 +743,7 @@ f_strow:
         moveq   #3,%d1
         moveq   #1,%d2
         bsr     f_wipe
-        bsr     pw_text
+        bsr     pw_text_far
         lea     V_FSTT(%a5),%a2                 | the centurions
         move.l  4(%sp),%d0
         swap    %d0
@@ -753,7 +753,7 @@ f_strow:
         moveq   #6,%d1
         moveq   #1,%d2
         bsr     f_wipe
-        bsr     pw_text
+        bsr     pw_text_far
         lea     V_FSTT(%a5),%a2                 | the boss's health: three places
         move.l  4(%sp),%d0
         lsr.w   #8,%d0
@@ -776,7 +776,7 @@ f_strow:
         moveq   #27,%d1
         moveq   #2,%d2
         bsr     f_wipe
-        bsr     pw_text
+        bsr     pw_text_far
         move.l  (%sp)+,V_WIN(%a5)
         move.l  (%sp)+,%d7
         move.l  V_FPIC(%a5),%a0                 | the icon: 8 x 16 at x 24 (the low bytes of a group's words),

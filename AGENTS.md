@@ -1058,10 +1058,15 @@ damage, a table), read it from the disassembly rather than guessing.
   (Pit) comes last, in front. In the upright stages the four buffers hold one picture, so what a sprite
   covered is not saved: it comes from a buffer with no sprites at the same world line (`rs_clean`,
   `clean_src`; a slot then holds its lines with bit 15 set, bit 14 for one word wide, its address and its
-  ring line), and each old sprite is taken off just before the drawing reaches its band (`V_OH`,
-  `old_upto`, five bands ahead: a picture is 32 lines at most). With the camera still the new sprites go
-  into the other save area (`V_AREA`). The sideways buffers differ, so there the sprites' lines are
-  saved and all put back first (in the order drawn, `V_ORD`). The fortress and the rooms are drawn as
+  ring line). `ds_now` files each such sprite in a list per band of its save area (`V_OHA`, through the
+  slot's byte 8), and next frame `ds_flush` takes the old ones of a band off four bands before drawing it
+  (`old_list`; a picture is 32 lines at most), with one test of a byte for an empty band. With the camera
+  still the new sprites go into the other save area (`V_AREA`). The sideways buffers differ, so there the
+  sprites' lines are saved and all put back first (in the order drawn, `V_ORD`); a sprite one word wide
+  (bit 14 of its lines) saves and puts back 8 bytes a line. The sky's pictures are 24 lines, most of them
+  empty: `sky_draw_object` draws only the lines from the first to the last with something in them, one
+  word wide when the right 8 pixels are empty (the sky with its enemies lost 39 frames of 968 before, none
+  after). The fortress and the rooms are drawn as
   before (three buffers in turn). A slot left from an upright stage on another screen is only emptied
   (`rs_one`, `fort_restore` masks the bits). Pieces that sit side by side on the NES are drawn as one
   16-pixel-wide picture (the jumper's rows, a flyer of the flock), made by `compose` in
@@ -1078,18 +1083,20 @@ damage, a table), read it from the disassembly rather than guessing.
   Space or Alt = fire. Esc or Tab opens the NES's pause screen (`pause.s`); in it, Esc or Tab goes back
   (the stage is drawn again by `stage_view`), Q leaves the game. Return is SELECT (the hammer in hand or
   away, in the fortress). `read_pad` in `main.s` turns this into NES pad bits.
-- **Timing with sound**: frames lost with a song playing, as the tests run now: hopper 7 (of 100),
-  platform 19 (of 190), feather 7 (of 350), w3_50 13 (of 1129), w2_frog 17 (of 632), w2_lava 10 (of 658),
-  sky_enemies 38 (of 968), fort_hammer 17 (of 388); the others lose 0 to 2 (the fortress's first three
+- **Timing with sound**: frames lost with a song playing, as the tests run now: hopper 2 (of 100),
+  platform 11 (of 190), feather 2 (of 350), w3_50 1 (of 1129), w2_frog 14 (of 632), w2_lava 8 (of 658),
+  sky_enemies 0 (of 968), fort_hammer 17 (of 388); the others lose 0 to 2 (the fortress's first three
   10, the room's build). Before the sprites were drawn at the frame's start: 26, 30, 19, 61, 27, 18, 80
-  and 18. A count of -1 is a first frame that ended late and was caught up. With the engine left out
+  and 18. The scroll's allowance (`W2WORK`) was tried at 12, 48 and 96: no better than 24 (the sky lost
+  more with more). A count of -1 is a first frame that ended late and was caught up. With the engine left out
   (`NOSND=1`) the crowded scenes lose 6 to 11 fewer.
 - **Timing**: `pit_test.py` lists the frames that took more than a VBL. A Hatari profile was tried but gave
   no data with the debugger's breakpoints. Variables for the test build (given to `pit_test.py` through the
   environment, so its own `make` uses them): `PROF=8` writes `PROF.BIN` with MFP timer A's count (651
-  cycles a count) at marks through the frame (`pmark`) and the time spent between `pbeg`/`pend` pairs,
-  with the sprites, their lines and `ds_now`'s time per frame (`test.s`, kept in `.text.late` and
-  `.stack.prof` so that it moves no other code), `PROF=1` draws no sprites, `PROF=2` runs no enemies, `PROF=4` writes `PROF.BIN` (in the test's GEMDOS folder: per frame the
+  cycles a count) at marks through the frame (`pmark`, 10 bytes each through trap 9) and the time spent
+  between `pbeg`/`pend` pairs, with the sprites, their lines and `ds_now`'s time per frame (`test.s`,
+  kept in `.text.late` and `.stack.prof` so that it moves little other code; `PROFD`, the timings
+  inside the drawing, is left out of the sky's build, whose test tables leave no room for them), `PROF=1` draws no sprites, `PROF=2` runs no enemies, `PROF=4` writes `PROF.BIN` (in the test's GEMDOS folder: per frame the
   window line at the start, after the logic and after the drawing, each with the VBLs gone by). That showed
   a 16 x 16 sprite took about 10,000 cycles; `draw_sprite` now shifts by 9-15 as 7-1 to the left and leaves
   plane 3 out (sprites use colours 0-7; `make_w1.py` checks it), which brought the hopper scene from 26 lost
@@ -1180,8 +1187,11 @@ damage, a table), read it from the disassembly rather than guessing.
   frame's start it is 108,394.
 - Branches across the code: the first code no longer reaches the last with a 16-bit branch either
   (`check_reach.py` says so): such calls go through a stub in the middle (`draw_boss_far`,
-  `draw_shop_far`, `nes_row_far`, `draw_sprite_far`, with `snd_stop`, `stage_music` and `stage_sound` in
-  `main.s` before `lz.s`). A check build assembled by a tool (`room_test.py`, `sound_test.py`) is not
+  `draw_shop_far`, `nes_row_far`, `draw_sprite_far`, `pw_text_far`, with `snd_stop`, `stage_music` and
+  `stage_sound` in `main.s` before `lz.s`). The tightest is the sky's test build with enemies
+  (`TEST_SKY_ENEMIES`): its tables come first and the fortress's overlay comes after the sky's, so
+  code added to `.text` or the sky's overlay pushes the fortress's calls out of reach there first
+  (`db_cents` now does its own `nes_row` and calls `draw_sprite_far` with `fcall`). A check build assembled by a tool (`room_test.py`, `sound_test.py`) is not
   checked: after adding code, run `check_reach.py` on its ELF if it hangs.
 - **No absolute addresses of labels**: the PRG has no relocations, so `jsr label`, `jmp label`, `lea
   label` or `pea label` goes to the link address and crashes (13 such calls in the fortress overlay

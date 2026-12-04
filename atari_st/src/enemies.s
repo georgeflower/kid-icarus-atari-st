@@ -573,14 +573,14 @@ draw_group:
         lsl.w   #2,%d0
         move.l  V_GSPR(%a5),%a2
         add.w   %d0,%a2
-        move.w  %d7,%d0
-        mulu    V_GSTEP(%a5),%d0
-        move.l  V_GOBJ(%a5),%a4
-        add.w   %d0,%a4
         moveq   #0,%d0                          | the top picture
         move.b  (%a2),%d0
         cmp.b   #0xFB,%d0                       | none, or drawn otherwise ($FB, $FC, $FD, $FE)
         bcc.s   3f
+        move.w  %d7,%d1
+        mulu    V_GSTEP(%a5),%d1
+        move.l  V_GOBJ(%a5),%a4
+        add.w   %d1,%a4
         moveq   #0,%d3
         move.b  E_Y(%a4),%d3
         subq.w  #7,%d3                          | (y - 8) + 1

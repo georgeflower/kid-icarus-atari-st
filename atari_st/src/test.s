@@ -417,24 +417,7 @@ test_write:
         addq.l  #4,%sp
 9:
 .ifdef PROF8
-        clr.w   -(%sp)
-        far     prof_name8,%a0
-        move.l  %a0,-(%sp)
-        move.w  #0x3C,-(%sp)
-        trap    #1
-        addq.l  #8,%sp
-        move.w  %d0,%d7
-        far     prof_buf,%a0
-        move.l  %a0,-(%sp)
-        move.l  #42*TEST_FRAMES,-(%sp)
-        move.w  %d7,-(%sp)
-        move.w  #0x40,-(%sp)
-        trap    #1
-        lea     12(%sp),%sp
-        move.w  %d7,-(%sp)
-        move.w  #0x3E,-(%sp)
-        trap    #1
-        addq.l  #4,%sp
+        fcall   prof8_write
 .endif
 .ifdef PROF4
         clr.w   -(%sp)                          | profiling: the beam line after the logic and after the
@@ -517,7 +500,34 @@ prof8_l: .word  0
 prof8_r: .word  0
 prof8_d: .word  0
 prof8_acc: .space 16
+prof8_write:                                    | (the profile into C:\PROF.BIN, at the end)
+        clr.w   -(%sp)
+        far     prof_name8,%a0
+        move.l  %a0,-(%sp)
+        move.w  #0x3C,-(%sp)
+        trap    #1
+        addq.l  #8,%sp
+        move.w  %d0,%d7
+        far     prof_buf,%a0
+        move.l  %a0,-(%sp)
+        move.l  #42*TEST_FRAMES,-(%sp)
+        move.w  %d7,-(%sp)
+        move.w  #0x40,-(%sp)
+        trap    #1
+        lea     12(%sp),%sp
+        move.w  %d7,-(%sp)
+        move.w  #0x3E,-(%sp)
+        trap    #1
+        addq.l  #4,%sp
+        rts
+prof8_trap:                                     | (trap 9: the mark's number above the SR and PC)
+        move.w  6(%sp),-(%sp)
+        bsr     prof8
+        addq.l  #2,%sp
+        rte
 prof8_start:
+        lea     prof8_trap(%pc),%a0
+        move.l  %a0,0xa4.w
         clr.b   0xfffffa19.w
         clr.b   0xfffffa1f.w
         move.b  #7,0xfffffa19.w

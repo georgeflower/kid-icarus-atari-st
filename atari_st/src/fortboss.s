@@ -714,14 +714,15 @@ db_cents:
         moveq   #0,%d3
         move.b  (%a2),%d3
         addq.w  #1,%d3
-        bsr     nes_row_far
+        add.w   V_CAM(%a5),%d3                  | (nes_row: out of reach in the sky's test build)
+        sub.w   V_DISP(%a5),%d3
         moveq   #0,%d0
         move.b  3(%a2),%d0
         moveq   #8,%d6
         moveq   #18,%d1
         add.w   %d7,%d1
         movem.l %d7/%a2,-(%sp)
-        bsr     draw_sprite_far
+        fcall   draw_sprite_far
         movem.l (%sp)+,%d7/%a2
 82:     addq.w  #4,%a2
         addq.w  #1,%d7

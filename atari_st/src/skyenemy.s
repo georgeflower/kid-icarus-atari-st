@@ -1201,10 +1201,13 @@ draw_sky:
         bsr     sky_draw_object
 9:      rts
 
-| a2 object, d0.w generated pose index, d1.w first of two save slots.
+| a2 object, d0.w generated pose index, d1.w first of two save slots. A picture is 24 lines, mostly
+| empty above and below what it shows: only its lines from the first to the last with something in them
+| are drawn (a save slot holds at most 17: two slots, 16 lines and the rest), and one word wide when its
+| right 8 pixels are empty.
 sky_draw_object:
         tst.b   E_FL(%a2)
-        beq.s   9f
+        beq     9f
         movem.l %d7/%a2-%a3,-(%sp)
         move.w  %d0,-(%sp)
         far     sky_enemy_gfx,%a0
@@ -1217,18 +1220,49 @@ sky_draw_object:
         moveq   #0,%d0
         move.b  E_X(%a2),%d0
         subq.w  #8,%d0
-        moveq   #16,%d6                         | a save slot holds at most 17 lines
-        moveq   #1,%d7
-1:      movem.l %d0-%d1/%d3/%d7/%a0,-(%sp)
+        moveq   #24,%d6                         | the lines from the bottom with nothing in them
+        lea     240(%a0),%a1
+1:      tst.w   -10(%a1)
+        bne.s   2f
+        lea     -10(%a1),%a1
+        subq.w  #1,%d6
+        bne.s   1b
+        bra.s   8f                              | (nothing at all)
+2:      tst.w   (%a0)                           | and from the top
+        bne.s   3f
+        lea     10(%a0),%a0
+        addq.w  #1,%d3
+        subq.w  #1,%d6
+        bra.s   2b
+3:      move.l  %a0,%a1                         | its right 8 pixels empty: one word wide
+        move.w  %d6,%d2
+        subq.w  #1,%d2
+        moveq   #0,%d4
+4:      or.w    (%a1),%d4
+        lea     10(%a1),%a1
+        dbra    %d2,4b
+        tst.b   %d4
+        bne.s   5f
+        or.w    #0x80,%d1
+5:      move.w  %d6,-(%sp)
+        cmp.w   #16,%d6
+        bls.s   6f
+        moveq   #16,%d6
+6:      movem.l %d0-%d1/%d3/%a0,-(%sp)
         sky_call nes_row
         sky_call draw_sprite
-        movem.l (%sp)+,%d0-%d1/%d3/%d7/%a0
+        movem.l (%sp)+,%d0-%d1/%d3/%a0
+        move.w  (%sp)+,%d6
+        sub.w   #16,%d6
+        ble.s   8f
         lea     160(%a0),%a0
         add.w   #16,%d3
         addq.w  #1,%d1
-        moveq   #8,%d6
-        dbra    %d7,1b
-        movem.l (%sp)+,%d7/%a2-%a3
+        movem.l %d0-%d1/%d3/%a0,-(%sp)
+        sky_call nes_row
+        sky_call draw_sprite
+        movem.l (%sp)+,%d0-%d1/%d3/%a0
+8:      movem.l (%sp)+,%d7/%a2-%a3
 9:      rts
 
 sky_gone:
