@@ -41,6 +41,18 @@ game reads as each stage begins (keep the folder beside the program when copying
 
 The build reads the ROM from `ext/KidIcarus.nes` (`make -C atari_st ROM=...` for another path).
 
+Other machines get their own program and disk:
+
+```
+make -C atari_st TARGET=st1m    # build/ICARUS_ST1M.ST: an ST with 1 MB
+make -C atari_st TARGET=st1mb   # build/ICARUS_ST1MB.ST: 1 MB and a blitter (a Mega ST)
+make -C atari_st TARGET=ste     # build/ICARUS_STE.ST: an STE with 1 MB
+```
+
+With 1 MB everything is kept in memory, so the game does not read the disk again after it starts. The
+blitter draws the sprites, so the crowded screens keep their speed. On the STE the upright stages
+scroll one line at a time, as on the NES (on the ST, two).
+
 ## Check Pit against the NES
 
 ```

@@ -1003,7 +1003,14 @@ damage, a table), read it from the disassembly rather than guessing.
   line itself, each ring has a copy of all its 200 lines after it (`BUFLINES` 400), and the buffer shown
   is the next of the four for every line (`disp_k`), so the sprites always go into one not on screen.
   The platform scene loses 7 frames there (2 on a Mega ST): the buffer changes every frame the camera
-  moves, so more is taken off and drawn.
+  moves, so more is taken off and drawn. The whole suite matches on both (run them one at a time: two
+  suites at once share the room tests' build).
+  **Sideways a pixel at a time** (`W2FINE`, sixteen buffers a pixel apart, `W2PX`, the per-buffer arrays
+  moved after `V_SIZE0`): tried on 1 MB and left as an option: a new buffer every frame made w2_frog lose
+  25 frames and the sky 60 even with the blitter. The STE's fine scroll (`$FF8265`) would do it with
+  the eight buffers, but it fetches 8 more bytes a line, so the sideways buffers would need lines of 168
+  bytes, and every routine that draws there uses `LINE` (160). Tests for these machines run Hatari with
+  2 MB (the test build's log). `room_test.py` builds only the 512 KB code.
 - **Speed (decided): 60 Hz, the NES's own speed.** The program switches the shifter to 60 Hz at start
   (`$FF820A` bit 1 clear) and puts the old mode back when it leaves. Game logic runs one NES frame per VBL.
 - **Screen (decided): no overscan.** The NES's 256-pixel-wide picture sits in the middle of the ST's 320, and

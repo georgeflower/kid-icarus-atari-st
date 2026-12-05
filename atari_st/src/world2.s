@@ -21,7 +21,11 @@
 W2TOP           = 4                             | the picture's first line in a window
 W2ROWS          = 12                            | rows of blocks shown
 W2ROW0          = 2                             | the first of them
+.ifdef W2FINE
+W2WORK          = 48                            | (sixteen buffers: twice the work)
+.else
 W2WORK          = 24                            | the scroll's allowance a frame: rows looked at and words moved
+.endif
 
 | not a sideways stage (any more)
 w2_off: clr.w   V_W2(%a5)
@@ -232,7 +236,9 @@ w2_view:
         move.l  %d1,(%a0)+
         dbra    %d0,1b
         move.w  V_CX(%a5),%d0
+.if W2PX == 2
         and.w   #0xFFFE,%d0
+.endif
         move.w  %d0,V_DX(%a5)
         moveq   #W2BUFS-1,%d7
 2:      bsr     w2_target
@@ -245,14 +251,16 @@ w2_view:
         bsr     w2_draw
         dbra    %d7,2b
         lea     V_HUDA(%a5),%a0                 | no status anywhere yet
-        lea     V_WHUD(%a5),%a1
+        lea     V_WHUDB(%a5),%a1
         moveq   #W2BUFS-1,%d0
 3:      clr.l   (%a0)+
         move.l  #-1,(%a1)+
         dbra    %d0,3b
         move.w  V_DX(%a5),%d0
         and.w   #15,%d0
+.if W2PX == 2
         lsr.w   #1,%d0
+.endif
         move.w  %d0,V_K(%a5)
         move.w  %d0,V_OLDK(%a5)
         move.w  #-1,V_PEND(%a5)
@@ -266,7 +274,9 @@ w2_view:
 | d0 = the column buffer d7 has to be at: where the camera will be when it is shown next
 w2_target:
         move.w  %d7,%d0
+.if W2PX == 2
         add.w   %d0,%d0
+.endif
         sub.w   V_DX(%a5),%d0
         and.w   #15,%d0
         add.w   V_DX(%a5),%d0
@@ -282,6 +292,9 @@ w2_draw:
         move.w  %d7,%d5
         add.w   %d5,%d5                         | (the buffer's shift: 2k pixels)
         move.w  0(%a0,%d5.w),%d4
+.if W2PX == 1
+        lsr.w   #1,%d5                          | (sixteen buffers: k pixels)
+.endif
         lsl.w   #4,%d4
         moveq   #0,%d6
 1:      move.l  V_WMAP(%a5),%a4
@@ -396,7 +409,13 @@ w2_row: move.w  %d7,%d5
         add.w   %d4,%a4
         add.w   %d3,%a4
         lea     (16*16+W2ROW0)(%a4),%a4
+.if W2PX == 1
+        lsr.w   #1,%d5                          | (the shift: k pixels)
         bsr     w2_word
+        add.w   %d5,%d5
+.else
+        bsr     w2_word
+.endif
         subq.w  #4,%d6
 8:      lea     V_WROW(%a5),%a0                 | the row done; after the last, the buffer is a column on
         addq.w  #1,0(%a0,%d5.w)
@@ -474,12 +493,16 @@ w2_ready:
 | ---- each frame: the picture ($9A38's frame, as main.s's show) ------------------------------------------
 w2_show:
         move.w  V_CX(%a5),%d0
+.if W2PX == 2
         and.w   #0xFFFE,%d0
+.endif
         cmp.w   V_DX(%a5),%d0
         beq.s   5f
         move.w  %d0,V_DX(%a5)                   | two pixels on: the next buffer
         and.w   #15,%d0
+.if W2PX == 2
         lsr.w   #1,%d0
+.endif
         move.w  %d0,%d7
         bsr     w2_ready
         move.w  V_K(%a5),%d1                    | its sprites in the other save area than the one still
@@ -501,7 +524,7 @@ w2_xoff:
         move.w  %d0,V_XOFF(%a5)
         rts
 | The status stays in every buffer's margin; a buffer whose own is out of date gets it again.
-w2_hud: lea     V_WHUD(%a5),%a1
+w2_hud: lea     V_WHUDB(%a5),%a1
         move.w  V_K(%a5),%d0
         lsl.w   #2,%d0
         add.w   %d0,%a1

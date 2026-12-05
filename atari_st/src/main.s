@@ -39,12 +39,25 @@ PF              = 16                    | byte offset of the playfield in a line
 PIT_LINES       = 25
 | The sideways stages (world2.s): eight buffers of one picture each, 123 * 256 bytes apart, so that their
 | last 512 bytes (in the black bar under the picture) are the next one's first.
+| W2FINE (a check build's option, 1 MB only): sixteen buffers a pixel apart, the view a pixel at a time
+| as the NES's. Tried: every frame then shows a new buffer, and the crowded scenes lose many more frames
+| (w2_frog 25 of 632, the sky 60 of 968, even with the blitter), so the machines keep two-pixel steps.
+.ifdef W2FINE
+W2BUFS          = 16
+W2PX            = 1
+.else
 W2BUFS          = 8
+W2PX            = 2                             | pixels between one buffer and the next
+.endif
 W2STRIDE        = 123*256
+.ifdef W2FINE
+BUFTOTAL        = 15*W2STRIDE+200*LINE          | 504320: more than the four rings
+.else
 .ifdef STE
 BUFTOTAL        = 4*BUFSIZE                     | 256000: more than the eight sideways windows
 .else
 BUFTOTAL        = 7*W2STRIDE+200*LINE           | 252416: more than the four rings (4 * BUFSIZE = 250880)
+.endif
 .endif
 
 | variables (offsets from a5)
@@ -269,8 +282,8 @@ V_QH            = 1782                  | .b x25: per band of 8 lines the first 
 V_Q             = 1808                  | SLOTS x 16: picture.l, x.w, line.w, lines.w, slot.b, the next + 1 .b
 V_ORD           = 2448                  | per save area: .w bytes used, SLOTS x .l: the slots in the order drawn
 ORDSIZE         = 2+4*SLOTS
-V_HUDA          = 2448+2*ORDSIZE        | 8 .l: where the status is drawn, per buffer (0 none)
-V_W2            = V_HUDA+32             | .w  a sideways stage (world2.s)
+V_HUDA0         = 2448+2*ORDSIZE        | 8 .l: where the status is drawn, per buffer (0 none)
+V_W2            = V_HUDA0+32            | .w  a sideways stage (world2.s)
 V_CX            = V_W2+2                | .w  its camera: the world x at the NES picture's left ($1B:$FE - $100)
 V_CXMAX         = V_W2+4                | .w  where the camera stops: the last screen
 V_DX            = V_W2+6                | .w  the world x the ST shows (even)
@@ -281,10 +294,11 @@ V_WCOLS         = V_W2+14               | .w  columns of blocks in the stage
 V_WMAP          = V_W2+16               | .l  the map of blocks, 16 bytes a column
 V_WBLK          = V_W2+20               | .l  the blocks' pictures
 V_WMT           = V_W2+24               | .l  block -> metatile (the map numbers)
-V_WCOL          = V_W2+28               | 8 .w: per buffer, the column of blocks at its left edge
-V_WROW          = V_W2+44               | 8 .w: rows done of the step a buffer is making
+V_WCOL0         = V_W2+28               | 8 .w: per buffer, the column of blocks at its left edge
+V_WROW0         = V_W2+44               | 8 .w: rows done of the step a buffer is making
 V_WDIFF         = V_W2+60               | 12 x 64: per row shown, a bit a column: its block is not the next's
-V_WHUD          = V_WDIFF+12*64         | 8 .l: the status each buffer shows (hearts, health)
+V_WHUD0         = V_WDIFF+12*64         | 8 .l: the status each buffer shows (hearts, health)
+V_WHUD          = V_WHUD0
 V_PACKN         = V_WHUD+32             | .w  the pack in the pack buffer, -1: none (disk.s)
 V_DERR          = V_WHUD+34             | .w  a pack's number + 1: its file was not found
 V_PACKB         = V_WHUD+36             | .l  the pack buffer; .l the end of the pack in it
@@ -292,7 +306,7 @@ V_PACKE         = V_WHUD+40
 V_FPACK         = V_WHUD+44             | .l  the fortress's pack: its rooms' table first
 V_WDOORS        = V_WHUD+48             | .l  a sideways stage's list of chamber doors
 V_RW2           = V_WHUD+52             | .w  the chamber was entered from a sideways stage
-V_AREA          = V_WHUD+54             | .b x8: the save area (0, 1) of each buffer's sprites
+V_AREA0         = V_WHUD+54             | .b x8: the save area (0, 1) of each buffer's sprites
 V_WTYPES        = V_WHUD+62             | .l  a sideways stage's enemy types by screen: the walkers', the group's
 V_ITEM          = V_WHUD+66             | the stage's item ($0750): y, flags ($80 waiting, $81 there), kind, x
 V_ITEMI         = V_WHUD+70             | .w  $A1: the next entry of its table
@@ -340,7 +354,24 @@ V_OHP           = V_SKYREADY+88         | .l  the lists the sprites drawn now go
 V_FPRE          = V_SKYREADY+92         | .w  the fortress: the next room's picture made while Pit goes out
                                         |     (fortmore.s, fort_pre: a step a frame; -1 done)
 V_FPX           = V_SKYREADY+94         | .w  the buffer shown meanwhile
-V_SIZE          = V_SKYREADY+96         | keep the following workspace word-aligned
+V_SIZE0         = V_SKYREADY+96
+| The per-buffer arrays: with sixteen sideways buffers (W2FINE) they are here, after the rest.
+.ifdef W2FINE
+V_HUDAB         = V_SIZE0               | 16 .l
+V_WCOL          = V_SIZE0+64            | 16 .w
+V_WROW          = V_SIZE0+96            | 16 .w
+V_WHUDB         = V_SIZE0+128           | 16 .l
+V_AREA          = V_SIZE0+192           | 16 .b
+V_SIZE          = V_SIZE0+208           | keep the following workspace word-aligned
+.else
+V_HUDAB         = V_HUDA0
+V_WCOL          = V_WCOL0
+V_WROW          = V_WROW0
+V_WHUDB         = V_WHUD0
+V_AREA          = V_AREA0
+V_SIZE          = V_SIZE0               | keep the following workspace word-aligned
+.endif
+V_HUDA          = V_HUDAB
 .ifdef DISKDATA
 PACKSIZE        = (PACK_RES+255) & -256         | the pack buffer: what has to stay (disk.s)
 .else

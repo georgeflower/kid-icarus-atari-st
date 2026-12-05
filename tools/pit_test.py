@@ -289,7 +289,7 @@ def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
     env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
     vbls = 600 + frames * 2
     machine = {"st1mb": "megast", "ste": "ste"}.get(os.environ.get("TARGET", ""), "st")   # TARGET: the build's machine
-    subprocess.run(["hatari", "--confirm-quit", "false", "--tos", tos, "--machine", machine, "--memsize", "1",
+    subprocess.run(["hatari", "--confirm-quit", "false", "--tos", tos, "--machine", machine, "--memsize", "2" if os.environ.get("TARGET", "st512") != "st512" else "1",
                     "--harddrive", hd, "--gemdos-drive", "C", "--auto", "C:\\TEST.PRG",
                     "--fast-forward", "false" if avi else "true", "--sound", "off", "--run-vbls", str(vbls)]
                    + (["--avirecord", "--avi-file", avi, "--frameskips", "0"] if avi else []),
