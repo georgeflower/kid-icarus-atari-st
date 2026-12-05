@@ -288,7 +288,8 @@ def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
     shutil.copy(os.path.join(build, "TEST.PRG"), os.path.join(hd, "TEST.PRG"))
     env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
     vbls = 600 + frames * 2
-    subprocess.run(["hatari", "--confirm-quit", "false", "--tos", tos, "--machine", "st", "--memsize", "1",
+    machine = {"st1mb": "megast", "ste": "ste"}.get(os.environ.get("TARGET", ""), "st")   # TARGET: the build's machine
+    subprocess.run(["hatari", "--confirm-quit", "false", "--tos", tos, "--machine", machine, "--memsize", "1",
                     "--harddrive", hd, "--gemdos-drive", "C", "--auto", "C:\\TEST.PRG",
                     "--fast-forward", "false" if avi else "true", "--sound", "off", "--run-vbls", str(vbls)]
                    + (["--avirecord", "--avi-file", avi, "--frameskips", "0"] if avi else []),

@@ -988,6 +988,16 @@ damage, a table), read it from the disassembly rather than guessing.
 
 - The author's ST: 520 STFM, TOS 1.02, 512 KB, about **406 KB free** from the desktop; PAL; a Gotek drive,
   so play builds go out as 720 KB `.st` images.
+- **Other machines** (decided with the author: separate programs from one source): `make TARGET=st512`
+  (the default, the 520 STFM), `st1m` (an ST with 1 MB), `st1mb` (1 MB and a blitter, as a Mega ST),
+  `ste` (an STE with 1 MB). The 1 MB ones keep all their data and overlays in the program (`EMBED`: no
+  disk reads after the start); `MEM1M`, `BLIT` and `STE` are their symbols. Each has its own `build/obj-*`
+  and disk (`build/ICARUS_ST1M.ST`, `ICARUS_ST1MB.ST`, `ICARUS_STE.ST`); the 512 KB program is unchanged by
+  them. `pit_test.py` takes `TARGET` from the environment and runs Hatari as a Mega ST or an STE for those.
+  **The blitter** (`blit_draw` in `main.s`, from `ds_now`): seven blits a picture in HOG mode, the mask's
+  place cleared in the four planes (`!S AND D`), then planes 0-2 ORed in; one source word a line, shifted
+  by the skew into one or two words (NFSR), cut by the end masks. Lost frames on a Mega ST: platform 2
+  (12 without), w2_frog 4 (12), fort_hammer 0 (14); on an STE w2_lava 3 (8).
 - **Speed (decided): 60 Hz, the NES's own speed.** The program switches the shifter to 60 Hz at start
   (`$FF820A` bit 1 clear) and puts the old mode back when it leaves. Game logic runs one NES frame per VBL.
 - **Screen (decided): no overscan.** The NES's 256-pixel-wide picture sits in the middle of the ST's 320, and

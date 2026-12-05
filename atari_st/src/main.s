@@ -2447,7 +2447,11 @@ ds_now:
         move.l  (%a2)+,(%a3)+
         lea     LINE-16(%a2),%a2
         dbra    %d0,3b
-31:     lea     8(%a1),%a2                      | second group, or a scratch place at the right edge
+31:
+.ifdef BLIT
+        bra     blit_draw                       | (a blitter: the picture drawn by it)
+.endif
+        lea     8(%a1),%a2                      | second group, or a scratch place at the right edge
         move.w  #LINE-8,%a4
         cmp.w   #15,%d7
         bne.s   4f
@@ -2538,6 +2542,66 @@ ds_now:
         add.w   %a4,%a2
         dbra    %d6,7b
 9:      rts
+.ifdef BLIT
+| The blitter (a Mega ST's, an STE's) draws a picture: a0 its lines (mask, four planes: 10 bytes a line),
+| a1 the first line's first group, d5 the shift, d6 the lines, d4 bit 7 an 8-pixel picture, d7 the group.
+| Each plane: the mask's place cleared (!S AND D), then planes 0-2 ORed in (plane 3 stays clear: the
+| sprites use colours 0-7); the source is one word a line, shifted by the skew into one or two words
+| (the second without a read of its own, NFSR), cut by the end masks. HOG mode: the CPU waits.
+blit_draw:
+        lea     0xffff8a20.w,%a2
+        clr.w   (%a2)+                          | 8A20 source x step (one read a line)
+        move.w  #10,(%a2)+                      | 8A22 source y step
+        addq.w  #4,%a2
+        moveq   #-1,%d0
+        lsr.w   %d5,%d0
+        move.w  %d0,(%a2)+                      | 8A28 end mask 1: the bits of this word
+        move.w  #-1,(%a2)+                      | 8A2A
+        not.w   %d0
+        move.w  %d0,(%a2)+                      | 8A2C end mask 3: what spills into the second
+        move.w  #8,(%a2)+                       | 8A2E destination x step: the same plane's next word
+        move.b  #2,0xffff8a3a.w                 | HOP: the source only
+        move.w  %d5,%d0                         | one word or two
+        beq.s   1f                              | (not shifted)
+        cmp.w   #15,%d7
+        beq.s   1f                              | (the right edge: the margin stays as it is)
+        tst.b   %d4
+        bpl.s   2f
+        cmp.w   #8,%d5
+        bhi.s   2f
+1:      move.w  #LINE,(%a2)+                    | 8A30: one word a line
+        addq.w  #4,%a2
+        move.w  #1,(%a2)                        | 8A36
+        bra.s   3f
+2:      move.w  #LINE-8,(%a2)+                  | 8A30: two words a line
+        addq.w  #4,%a2
+        move.w  #2,(%a2)                        | 8A36
+        or.b    #0x40,%d0                       | NFSR
+3:      move.b  %d0,0xffff8a3d.w                | skew
+        lea     0xffff8a24.w,%a2                | the source
+        lea     0xffff8a32.w,%a4                | the destination
+        moveq   #3,%d1                          | four planes: the mask's place cleared
+        move.l  %a1,%d0
+4:      move.l  %a0,(%a2)
+        move.l  %d0,(%a4)
+        move.w  %d6,0xffff8a38.w
+        move.b  #4,0xffff8a3b.w                 | !S AND D
+        move.b  #0xC0,0xffff8a3c.w              | go, HOG
+        addq.l  #2,%d0
+        dbra    %d1,4b
+        addq.w  #2,%a0                          | planes 0-2 ORed in
+        moveq   #2,%d1
+        move.l  %a1,%d0
+5:      move.l  %a0,(%a2)
+        move.l  %d0,(%a4)
+        move.w  %d6,0xffff8a38.w
+        move.b  #7,0xffff8a3b.w                 | S OR D
+        move.b  #0xC0,0xffff8a3c.w
+        addq.w  #2,%a0
+        addq.l  #2,%d0
+        dbra    %d1,5b
+        rts
+.endif
 8:      move.w  (%a0)+,%d0                      | the first word only
         lsr.w   %d5,%d0
         not.w   %d0
