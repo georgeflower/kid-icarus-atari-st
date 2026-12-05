@@ -998,6 +998,12 @@ damage, a table), read it from the disassembly rather than guessing.
   place cleared in the four planes (`!S AND D`), then planes 0-2 ORed in; one source word a line, shifted
   by the skew into one or two words (NFSR), cut by the end masks. Lost frames on a Mega ST: platform 2
   (12 without), w2_frog 4 (12), fort_hammer 0 (14); on an STE w2_lava 3 (8).
+  **The STE's upright stages move a line a frame**, as the NES's camera: the STE starts the picture at
+  any word (`$FF820D`, written after `$FF8201`/`$8203`, which clear it), so `V_DISP` is the camera's
+  line itself, each ring has a copy of all its 200 lines after it (`BUFLINES` 400), and the buffer shown
+  is the next of the four for every line (`disp_k`), so the sprites always go into one not on screen.
+  The platform scene loses 7 frames there (2 on a Mega ST): the buffer changes every frame the camera
+  moves, so more is taken off and drawn.
 - **Speed (decided): 60 Hz, the NES's own speed.** The program switches the shifter to 60 Hz at start
   (`$FF820A` bit 1 clear) and puts the old mode back when it leaves. Game logic runs one NES frame per VBL.
 - **Screen (decided): no overscan.** The NES's 256-pixel-wide picture sits in the middle of the ST's 320, and

@@ -26,7 +26,13 @@
 
 LINE            = 160
 RING            = 200                   | lines in a ring
+.ifdef STE
+| The STE starts the picture at any line ($FF820D), so the upright stages move a line at a time: a window
+| may start at any ring line, and the copy after the ring is of all 200 (render_line).
+BUFLINES        = 400
+.else
 BUFLINES        = 392                   | ring plus the copy of its first 192 lines
+.endif
 BUFSIZE         = BUFLINES*LINE         | 62720 = 245 * 256
 VIEW_TOP        = 32                    | first NES line the ST shows
 PF              = 16                    | byte offset of the playfield in a line (two 16-pixel groups)
@@ -35,7 +41,11 @@ PIT_LINES       = 25
 | last 512 bytes (in the black bar under the picture) are the next one's first.
 W2BUFS          = 8
 W2STRIDE        = 123*256
+.ifdef STE
+BUFTOTAL        = 4*BUFSIZE                     | 256000: more than the eight sideways windows
+.else
 BUFTOTAL        = 7*W2STRIDE+200*LINE           | 252416: more than the four rings (4 * BUFSIZE = 250880)
+.endif
 
 | variables (offsets from a5)
 V_VBL           = 0                     | .w  VBL counter (the VBL handler adds one)
@@ -1435,7 +1445,9 @@ stage_view:
         dbra    %d0,3b
         move.w  V_CAM(%a5),%d0
         add.w   #VIEW_TOP,%d0
+.ifndef STE
         and.w   #0xFFFE,%d0
+.endif
         move.w  %d0,V_DISP(%a5)
         moveq   #3,%d7                          | every buffer: the 200 lines of the window
 1:      move.w  V_DISP(%a5),%d6
@@ -1447,8 +1459,7 @@ stage_view:
         dbra    %d5,2b
         dbra    %d7,1b
         move.w  V_DISP(%a5),%d0
-        and.w   #7,%d0
-        lsr.w   #1,%d0
+        bsr     disp_k
         move.w  %d0,V_K(%a5)
         move.w  %d0,V_OLDK(%a5)
         move.w  %d0,%d1
@@ -1461,6 +1472,17 @@ stage_view:
         bsr     draw_sprites
         rts
 
+| d0 = the buffer that shows world line d0 at the top: one whose window starts on a screen address
+| (every eighth line: the buffers lie two lines apart). On the STE any buffer: the next of the four
+| for every line.
+disp_k:
+.ifdef STE
+        and.w   #3,%d0
+.else
+        and.w   #7,%d0
+        lsr.w   #1,%d0
+.endif
+        rts
 | a0 = start of the window showing world line d0 (even) in buffer d1
 window:
         tst.w   V_W2(%a5)                       | (a sideways stage: eight buffers of one picture)
@@ -1490,10 +1512,16 @@ window:
 
 set_base:
         move.l  %a0,%d0
+.ifdef STE
+        move.l  %d0,%d1
+.endif
         lsr.l   #8,%d0
         move.b  %d0,0xffff8203.w
         lsr.w   #8,%d0
         move.b  %d0,0xffff8201.w
+.ifdef STE
+        move.b  %d1,0xffff820d.w                | (after the others, which clear it)
+.endif
         rts
 
 | Draw world line d0 into buffer d1 (and into the copy after the ring). Keeps d5-d7.
@@ -1517,7 +1545,7 @@ render_line:
         mulu    #LINE,%d4
         lea     PF(%a1,%d4.l),%a1
         move.l  #RING*LINE,%d2                  | the copy, for slots below 192
-        cmp.w   #192,%d3
+        cmp.w   #BUFLINES-RING,%d3
         bcs.s   1f
         moveq   #0,%d2
 1:      cmp.w   V_SLINES(%a5),%d0
@@ -1598,7 +1626,9 @@ show:
 | and the status.
         move.w  V_CAM(%a5),%d0
         add.w   #VIEW_TOP,%d0
+.ifndef STE
         and.w   #0xFFFE,%d0
+.endif
         cmp.w   V_DISP(%a5),%d0
         beq     hud_check
         move.w  %d0,V_DISP(%a5)                 | two new lines at the top: into the buffers not on screen,
@@ -1616,8 +1646,7 @@ show:
         move.w  V_K(%a5),V_PEND(%a5)
         move.w  V_DISP(%a5),V_PENDW(%a5)
         move.w  V_DISP(%a5),%d0
-        and.w   #7,%d0
-        lsr.w   #1,%d0
+        bsr     disp_k
         move.w  V_K(%a5),%d1                    | the next buffer: its sprites in the other save area
         lea     V_AREA(%a5),%a0                 | than the one still to be taken off
         move.b  0(%a0,%d1.w),%d1
