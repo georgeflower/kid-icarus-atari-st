@@ -30,6 +30,9 @@ W2WORK          = 24                            | the scroll's allowance a frame
 | not a sideways stage (any more)
 w2_off: clr.w   V_W2(%a5)
         clr.w   V_XOFF(%a5)
+.ifdef STE
+        move.w  #0x0400,V_HSC(%a5)
+.endif
         clr.w   V_CLIPT(%a5)
         move.w  #200,V_CLIPB(%a5)
         rts
@@ -249,6 +252,15 @@ w2_view:
         lea     V_WROW(%a5),%a0
         clr.w   0(%a0,%d1.w)
         bsr     w2_draw
+.ifdef STE
+        lea     V_EDGE(%a5),%a0                 | (no fine scroll's edges in it)
+        clr.b   0(%a0,%d7.w)
+        lea     V_HUDSH(%a5),%a0
+        clr.b   0(%a0,%d7.w)
+.ifdef STEDGE
+        fcall   fe_clr288
+.endif
+.endif
         dbra    %d7,2b
         lea     V_HUDA(%a5),%a0                 | no status anywhere yet
         lea     V_WHUDB(%a5),%a1
@@ -350,7 +362,18 @@ w2_word:
 | ---- the scroll ---------------------------------------------------------------------------------------
 | One row of blocks of buffer d7's step to its next column: every word that the step changes takes the
 | next word's picture, the last one the blocks'. d6: the allowance, less what this cost. Keeps d7.
-w2_row: move.w  %d7,%d5
+w2_row:
+.ifdef STEDGE
+        lea     V_EDGE(%a5),%a0                 | (its edges as without fine scroll first)
+        tst.b   0(%a0,%d7.w)
+        beq.s   0f
+        clr.b   0(%a0,%d7.w)
+        movem.l %d6-%d7,-(%sp)
+        fcall   fe_back
+        movem.l (%sp)+,%d6-%d7
+0:
+.endif
+        move.w  %d7,%d5
         add.w   %d5,%d5
         lea     V_WCOL(%a5),%a0
         move.w  0(%a0,%d5.w),%d4                | its column
@@ -513,15 +536,31 @@ w2_show:
         move.w  %d7,V_K(%a5)
         bsr.s   w2_xoff
         bsr.s   w2_hud
+.ifdef STE
+        fcall   w2_fine
+.endif
         move.w  V_K(%a5),%d1
         bsr     window
         bra     set_base                        | (the sprites at the next frame's start: stage_sprites)
 5:      bsr.s   w2_xoff
+.ifdef STE
+        bsr.s   w2_hud
+        fcall   w2_fine
+        rts
+.else
         bra.s   w2_hud
+.endif
 w2_xoff:
         move.w  V_CX(%a5),%d0
         sub.w   V_DX(%a5),%d0
         move.w  %d0,V_XOFF(%a5)
+.ifdef STE
+        move.w  #0x0400,V_HSC(%a5)              | the STE: the camera's odd pixel by its fine scroll
+        tst.w   %d0                             | (the VBL takes it with the screen address)
+        beq.s   1f
+        move.w  #0x0001,V_HSC(%a5)
+1:
+.endif
         rts
 | The status stays in every buffer's margin; a buffer whose own is out of date gets it again.
 w2_hud: lea     V_WHUDB(%a5),%a1
@@ -541,11 +580,148 @@ w2_hud: lea     V_WHUDB(%a5),%a1
         bsr     clear_hud
         move.l  (%sp)+,%a0
         bsr     draw_hud
+.ifdef STE
+        move.w  V_K(%a5),%d0                    | (drawn where the screen shows it without fine scroll)
+        lea     V_HUDSH(%a5),%a0
+        clr.b   0(%a0,%d0.w)
+.endif
         lea     V_HUDA(%a5),%a0                 | (tidy_old leaves it there)
         move.w  V_K(%a5),%d0
         lsl.w   #2,%d0
         clr.l   0(%a0,%d0.w)
 9:      rts
+
+.ifdef STE
+        .section .text.late,"ax"
+| ---- the STE's fine scroll: the margins stay where they are ----------------------------------------------
+| With the fine scroll at 1 the screen shows the buffer a pixel further on, the margins too. So the buffer
+| shown that way gets its status a pixel to the right (V_HUDSH), its picture's first column (pixel 32)
+| black, and the column after its last (pixel 288, in the right margin) from the
+| next buffer, which holds it 2 pixels in (pixel 286) when it is at its column (else it stays black for
+| that frame); and back before the buffer moves on to its next column (V_EDGE: w2_row), the first column
+| from the second. The blitter does the columns: two blits of 192 lines each way. The columns are a
+| check build's option (STEDGE=1): they cost the crowded scenes many frames (w2_frog 19 lost of 632
+| instead of 6, w2_lava 13 instead of 5); without them the picture's two edges move a pixel with the
+| fine scroll.
+w2_fine:
+        move.w  V_K(%a5),%d7
+        move.w  V_XOFF(%a5),%d6
+        lea     V_HUDSH(%a5),%a0
+        cmp.b   0(%a0,%d7.w),%d6
+        beq.s   1f
+        move.b  %d6,0(%a0,%d7.w)
+        bsr     fe_hud
+1:
+.ifdef STEDGE
+        lea     V_EDGE(%a5),%a0
+        cmp.b   0(%a0,%d7.w),%d6
+        beq.s   9f
+        move.b  %d6,0(%a0,%d7.w)
+        tst.w   %d6
+        beq     fe_back
+        bra     fe_on
+.endif
+9:      rts
+| the status (24 lines of the left margin) a pixel right (d6 1) or back left (d6 0)
+fe_hud: move.w  %d7,%d1
+        move.w  V_DISP(%a5),%d0
+        fcall   window
+        lea     HUD_TOP*LINE(%a0),%a0
+        moveq   #23,%d0
+        tst.w   %d6
+        beq.s   3f
+2:      .irp    p,0,2,4,6
+        lsr.w   \p(%a0)
+        roxr.w  8+\p(%a0)
+        .endr
+        lea     LINE(%a0),%a0
+        dbra    %d0,2b
+        rts
+3:      .irp    p,0,2,4,6
+        lsl.w   8+\p(%a0)
+        roxl.w  \p(%a0)
+        .endr
+        lea     LINE(%a0),%a0
+        dbra    %d0,3b
+        rts
+.ifdef STEDGE
+| a1 = buffer d7's picture, first line, group 2
+fe_where:
+        move.w  %d7,%d1
+        move.w  V_DISP(%a5),%d0
+        fcall   window
+        lea     (W2TOP*LINE+16)(%a0),%a1
+        rts
+| the blitter's settings for 4 words a line, 192 lines: source a0 steps d0 a line, destination a1
+fe_blit:
+        lea     0xffff8a20.w,%a3
+        move.w  #2,(%a3)+                       | 8A20
+        move.w  %d0,(%a3)+                      | 8A22
+        move.l  %a0,(%a3)+                      | 8A24
+        move.w  %d1,(%a3)+                      | 8A28 end masks
+        move.w  %d1,(%a3)+
+        move.w  %d1,(%a3)+
+        move.w  #2,(%a3)+                       | 8A2E
+        move.w  %d3,(%a3)+                      | 8A30
+        move.l  %a1,(%a3)+                      | 8A32
+        move.w  #4,(%a3)+                       | 8A36
+        move.w  #192,(%a3)+                     | 8A38
+        move.w  %d2,(%a3)+                      | 8A3A HOP, op
+        move.w  %d4,(%a3)                       | 8A3C go, HOG; skew
+        rts
+fe_on:  bsr     fe_where                        | the first column black
+        move.l  %a1,%a0
+        move.w  #LINE-6,%d3
+        move.w  #0x8000,%d1
+        move.w  #0x0200,%d2                     | 0
+        move.w  #0xC000,%d4
+        bsr     fe_blit
+        move.w  %d7,-(%sp)                      | the next buffer at its column?
+        addq.w  #1,%d7
+        and.w   #W2BUFS-1,%d7
+        fcall   w2_target
+        lea     V_WCOL(%a5),%a0
+        move.w  %d7,%d1
+        add.w   %d1,%d1
+        cmp.w   0(%a0,%d1.w),%d0
+        bne.s   8f
+        lea     V_WROW(%a5),%a0
+        tst.w   0(%a0,%d1.w)
+        bne.s   8f
+        bsr     fe_where                        | its pixel 286 (group 17, bit 1) into our pixel 288 (group
+        lea     15*8(%a1),%a0                   | 18, bit 15): skew 2 with the extra first read
+        move.w  (%sp)+,%d7
+        bsr     fe_where
+        lea     16*8(%a1),%a1
+        move.w  #LINE-8,%d0
+        move.w  #0x8000,%d1
+        move.w  #LINE-6,%d3
+        move.w  #0x0203,%d2
+        move.w  #0xC082,%d4                     | FXSR, skew 2
+        bra     fe_blit
+8:      move.w  (%sp)+,%d7
+        rts
+fe_back:
+        bsr     fe_where                        | the first column back: from the second (a step to the
+        lea     8(%a1),%a0                      | next column, which comes next, changes every word that is
+        move.w  #LINE-6,%d0                     | not the same as the next one, so the rest are right)
+        move.w  #0x8000,%d1
+        move.w  #LINE-6,%d3
+        move.w  #0x0203,%d2
+        move.w  #0xC000,%d4
+        bsr     fe_blit
+fe_clr288:
+        bsr     fe_where                        | pixel 288 black
+        lea     16*8(%a1),%a1
+        move.l  %a1,%a0
+        move.w  #0x8000,%d1
+        move.w  #LINE-6,%d3
+        move.w  #0x0200,%d2
+        move.w  #0xC000,%d4
+        bra     fe_blit
+.endif
+        .text
+.endif
 
 | ---- Pit's world ----------------------------------------------------------------------------------------
 | $AAE1: d0 = the map number at screen (y d2.b, x d3.b): the block at the camera + x (keeps d2, d3)

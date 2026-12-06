@@ -16,13 +16,26 @@ pause:
         bsr     pack_get_far
         move.l  V_WIN(%a5),%d0                  | the screen's tiles, map and pictures are kept packed: they
         sub.l   V_BUF(%a5),%d0                  | are unpacked into a buffer that is not the one shown (the
+.ifdef STE
+        moveq   #-1,%d1                         | stage is drawn again in all four afterwards)
+11:     addq.w  #1,%d1                          | (an STE's buffer is more than 64 KB: no divu)
+        sub.l   #BUFSIZE,%d0
+        bcc.s   11b
+        move.w  %d1,%d0
+.else
         divu    #BUFSIZE,%d0                    | stage is drawn again in all four afterwards)
+.endif
         addq.w  #2,%d0
         and.w   #3,%d0
         bne.s   0f
         moveq   #1,%d0                          | buffer 0 holds the packed file
 0:
+.ifdef STE
+        mulu    #BUFSIZE/2,%d0
+        add.l   %d0,%d0
+.else
         mulu    #BUFSIZE,%d0
+.endif
         add.l   V_BUF(%a5),%d0
         move.l  %d0,V_UNP(%a5)
         move.l  %d0,%a1

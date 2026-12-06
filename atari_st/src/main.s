@@ -24,7 +24,14 @@
         .include "test_input.s"
 .endif
 
+.ifdef STE
+| The STE's lines are 168 bytes: its fine scroll ($FF8265) shows a line from a pixel 0-15 on and then
+| reads 8 bytes more, so the sideways stages move a pixel at a time; with no fine scroll the 8 bytes are
+| passed over ($FF820F = 4 words). Both are set in the VBL from V_HSC.
+LINE            = 168
+.else
 LINE            = 160
+.endif
 RING            = 200                   | lines in a ring
 .ifdef STE
 | The STE starts the picture at any line ($FF820D), so the upright stages move a line at a time: a window
@@ -49,12 +56,16 @@ W2PX            = 1
 W2BUFS          = 8
 W2PX            = 2                             | pixels between one buffer and the next
 .endif
+.ifdef STE
+W2STRIDE        = 196*LINE                      | (any address will do: the bars still overlap)
+.else
 W2STRIDE        = 123*256
+.endif
 .ifdef W2FINE
 BUFTOTAL        = 15*W2STRIDE+200*LINE          | 504320: more than the four rings
 .else
 .ifdef STE
-BUFTOTAL        = 4*BUFSIZE                     | 256000: more than the eight sideways windows
+BUFTOTAL        = 4*BUFSIZE                     | 268800: more than the eight sideways windows
 .else
 BUFTOTAL        = 7*W2STRIDE+200*LINE           | 252416: more than the four rings (4 * BUFSIZE = 250880)
 .endif
@@ -354,7 +365,11 @@ V_OHP           = V_SKYREADY+88         | .l  the lists the sprites drawn now go
 V_FPRE          = V_SKYREADY+92         | .w  the fortress: the next room's picture made while Pit goes out
                                         |     (fortmore.s, fort_pre: a step a frame; -1 done)
 V_FPX           = V_SKYREADY+94         | .w  the buffer shown meanwhile
-V_SIZE0         = V_SKYREADY+96
+V_HSC           = V_SKYREADY+96         | .b .b the STE's line offset ($FF820F: 4, or 0 with a fine scroll) and
+                                        |     fine scroll ($FF8265), written in the VBL
+V_EDGE          = V_SKYREADY+98         | .b x8 the STE: a sideways buffer's edges made for its fine scroll (world2.s)
+V_HUDSH         = V_SKYREADY+106        | .b x8 the STE: its status shifted a pixel right
+V_SIZE0         = V_SKYREADY+114
 | The per-buffer arrays: with sixteen sideways buffers (W2FINE) they are here, after the rest.
 .ifdef W2FINE
 V_HUDAB         = V_SIZE0               | 16 .l
@@ -577,6 +592,11 @@ start:
         bsr     wait_vbl
         clr.b   0xffff8260.w                    | low resolution
         bclr    #1,0xffff820a.w                 | 60 Hz
+.ifdef STE
+        move.w  #0x0400,V_HSC(%a5)              | lines of 168 bytes, no fine scroll
+        move.b  #4,0xffff820f.w
+        clr.b   0xffff8265.w
+.endif
         move.w  #200,V_CLIPB(%a5)
         bsr     game_new                        | a new game
 .ifdef START_STAGE
@@ -946,6 +966,10 @@ leave:
         addq.w  #1,%d0
         cmp.w   #11,%d0
         bne.s   6b
+.ifdef STE
+        clr.b   0xffff820f.w
+        clr.b   0xffff8265.w
+.endif
         move.w  V_OLDRES(%a5),%d0
         move.b  %d0,0xffff820a.w
         lsr.w   #8,%d0
@@ -1001,6 +1025,13 @@ leave_super:
 
 | ---- interrupts ---------------------------------------------------------------------------------
 vbl_handler:
+.ifdef STE
+        move.l  %a0,-(%sp)
+        lea     vars(%pc),%a0
+        move.b  V_HSC(%a0),0xffff820f.w
+        move.b  V_HSC+1(%a0),0xffff8265.w
+        move.l  (%sp)+,%a0
+.endif
 .ifdef TEST
         move.l  %a0,-(%sp)                      | (the test build runs the sound once a game frame, from its
         lea     vars(%pc),%a0                   | log, which keeps the frame's requests: test.s)

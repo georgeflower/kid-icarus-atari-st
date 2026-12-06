@@ -305,11 +305,10 @@ the port should work towards two more versions, chosen at start-up or built sepa
   `st1mb` and `ste` draw the sprites with the blitter (crowded scenes: platform 12 lost frames to 2,
   w2_frog 12 to 4, the fortress's hammer room 14 to 0); the STE's upright stages move a line a frame
   (`$FF820D`). Tried and left as a check option (`W2FINE`): sixteen sideways buffers a pixel apart,
-  which made the crowded sideways scenes lose far more frames (w2_frog 25, the sky 60), so World 2 and
-  the sky still move two pixels a step. Left: World 2 and the sky a pixel at a time on the STE (its
-  fine scroll `$FF8265` fetches 8 more bytes a line, so the sideways buffers would need lines of 168
-  bytes: every routine that draws there takes the line's length as 160), and the room tests
-  (`room_test.py`) only build the 512 KB code.
+  which made the crowded sideways scenes lose far more frames (w2_frog 25, the sky 60). On the STE
+  World 2 and the sky now move a pixel at a time with its fine scroll (lines of 168 bytes); the
+  status stays still, the picture's edges move a pixel with it (keeping them still too, `STEDGE`,
+  cost too many frames). Left: the room tests (`room_test.py`) only build the 512 KB code.
 
 - **ST with 1 MB**: room for more scroll buffers. Upright stages could move one line a frame as the NES's
   camera does (eight buffers instead of four), World 2 and the sky world one pixel at a time (sixteen

@@ -62,6 +62,14 @@ ending:
         bmi.s   3b
 5:      moveq   #0,%d2
         move.w  (%a3)+,%d2
+.ifdef STE
+        divu    #160,%d2                        | (the pack's places are for lines of 160 bytes)
+        move.l  %d2,%d0
+        swap    %d0
+        and.l   #0xFFFF,%d0
+        mulu    #LINE,%d2
+        add.l   %d0,%d2
+.endif
         move.l  V_BUF(%a5),%a1
         add.l   %d2,%a1
         moveq   #0,%d2

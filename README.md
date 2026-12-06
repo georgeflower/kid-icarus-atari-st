@@ -50,8 +50,8 @@ make -C atari_st TARGET=ste     # build/ICARUS_STE.ST: an STE with 1 MB
 ```
 
 With 1 MB everything is kept in memory, so the game does not read the disk again after it starts. The
-blitter draws the sprites, so the crowded screens keep their speed. On the STE the upright stages
-scroll one line at a time, as on the NES (on the ST, two).
+blitter draws the sprites, so the crowded screens keep their speed. On the STE the stages scroll a
+line or a pixel at a time, as on the NES (on the ST, two).
 
 ## Check Pit against the NES
 

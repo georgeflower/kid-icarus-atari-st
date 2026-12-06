@@ -1005,11 +1005,21 @@ damage, a table), read it from the disassembly rather than guessing.
   The platform scene loses 7 frames there (2 on a Mega ST): the buffer changes every frame the camera
   moves, so more is taken off and drawn. The whole suite matches on both (run them one at a time: two
   suites at once share the room tests' build).
-  **Sideways a pixel at a time** (`W2FINE`, sixteen buffers a pixel apart, `W2PX`, the per-buffer arrays
-  moved after `V_SIZE0`): tried on 1 MB and left as an option: a new buffer every frame made w2_frog lose
-  25 frames and the sky 60 even with the blitter. The STE's fine scroll (`$FF8265`) would do it with
-  the eight buffers, but it fetches 8 more bytes a line, so the sideways buffers would need lines of 168
-  bytes, and every routine that draws there uses `LINE` (160). Tests for these machines run Hatari with
+  **Sideways a pixel at a time on the STE**: its lines are 168 bytes (`LINE`; every routine that draws
+  takes the line's length from it, the rest of the 160s in the code are pictures' sizes): the fine
+  scroll (`$FF8265`) reads 8 bytes more a line, and without it they are passed over (`$FF820F` = 4
+  words). The eight sideways buffers stay; a buffer is shown with fine scroll 1 at the camera's odd
+  pixel (`V_XOFF`), both registers written in the VBL from `V_HSC` (they act at once, the screen address
+  only from the next picture). The margins move with the fine scroll, so the status in a buffer shown
+  that way is shifted a pixel right (`w2_fine`, `V_HUDSH`; about 3,000 cycles). The picture's two edges
+  still move a pixel with it: `STEDGE=1` is a check build that keeps them still too (the first column
+  made black, the one after the last filled from the next buffer, by the blitter; `V_EDGE`, `fe_on`,
+  `fe_back`), but it cost the crowded scenes many frames (w2_frog 19 lost of 632 instead of 5, w2_lava
+  13 instead of 5). The ending's pack has places for lines of 160 bytes (`ending.s` turns them). The
+  pause screen's buffer number is found without `divu` (a buffer is over 64 KB).
+  `W2FINE` (sixteen sideways buffers a pixel apart, `W2PX`, the per-buffer arrays after `V_SIZE0`) was
+  tried on 1 MB without fine scroll and left as an option: a new buffer every frame made w2_frog lose 25
+  frames and the sky 60 even with the blitter. Tests for these machines run Hatari with
   2 MB (the test build's log). `room_test.py` builds only the 512 KB code.
 - **Speed (decided): 60 Hz, the NES's own speed.** The program switches the shifter to 60 Hz at start
   (`$FF820A` bit 1 clear) and puts the old mode back when it leaves. Game logic runs one NES frame per VBL.
@@ -1221,7 +1231,8 @@ damage, a table), read it from the disassembly rather than guessing.
   `ICARUS.PRG` and not at 110,470 (the sky world in `.text` made it 113 KB and the game stopped starting).
   The sky overlay and external pause pack brought it to 107,444 bytes; with the sprites drawn at the
   frame's start, the band lists and the sky's trimmed pictures it is 108,624; with the fortress's
-  rooms made while Pit goes out and the sprites' empty lines left out, 109,362.
+  rooms made while Pit goes out and the sprites' empty lines left out, 109,362; 109,382 with the STE's
+  variables.
 - Branches across the code: the first code no longer reaches the last with a 16-bit branch either
   (`check_reach.py` says so): such calls go through a stub in the middle (`draw_boss_far`,
   `draw_shop_far`, `nes_row_far`, `draw_sprite_far`, `pw_text_far`, with `snd_stop`, `stage_music` and
