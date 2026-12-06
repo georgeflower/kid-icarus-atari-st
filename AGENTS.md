@@ -1020,7 +1020,7 @@ damage, a table), read it from the disassembly rather than guessing.
   `W2FINE` (sixteen sideways buffers a pixel apart, `W2PX`, the per-buffer arrays after `V_SIZE0`) was
   tried on 1 MB without fine scroll and left as an option: a new buffer every frame made w2_frog lose 25
   frames and the sky 60 even with the blitter. Tests for these machines run Hatari with
-  2 MB (the test build's log). `room_test.py` builds only the 512 KB code.
+  2 MB (the test build's log); `room_test.py` takes `TARGET` the same way.
 - **Speed (decided): 60 Hz, the NES's own speed.** The program switches the shifter to 60 Hz at start
   (`$FF820A` bit 1 clear) and puts the old mode back when it leaves. Game logic runs one NES frame per VBL.
 - **Screen (decided): no overscan.** The NES's 256-pixel-wide picture sits in the middle of the ST's 320, and

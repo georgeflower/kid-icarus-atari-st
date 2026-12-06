@@ -308,7 +308,8 @@ the port should work towards two more versions, chosen at start-up or built sepa
   which made the crowded sideways scenes lose far more frames (w2_frog 25, the sky 60). On the STE
   World 2 and the sky now move a pixel at a time with its fine scroll (lines of 168 bytes); the
   status stays still, the picture's edges move a pixel with it (keeping them still too, `STEDGE`,
-  cost too many frames). Left: the room tests (`room_test.py`) only build the 512 KB code.
+  cost too many frames). The room tests run on every machine (`TARGET`). Left: trying the three disks on
+  a real Mega ST and STE.
 
 - **ST with 1 MB**: room for more scroll buffers. Upright stages could move one line a frame as the NES's
   camera does (eight buffers instead of four), World 2 and the sky world one pixel at a time (sixteen

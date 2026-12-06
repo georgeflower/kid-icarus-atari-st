@@ -101,6 +101,9 @@ if pickle.load(open(os.environ.get('STATE') or ROOT + '/build/w1_room%02x.pkl' %
     syms += ['--defsym', 'TEST_W3=1']
 if os.environ.get('CHAMST'):
     syms += ['--defsym', 'CHAMST=%s' % os.environ['CHAMST']]
+T_ = os.environ.get('TARGET', 'st512')    # the machine, as the Makefile's TARGET
+syms += {'st1m': ['--defsym', 'MEM1M=1'], 'st1mb': ['--defsym', 'MEM1M=1', '--defsym', 'BLIT=1'],
+         'ste': ['--defsym', 'MEM1M=1', '--defsym', 'BLIT=1', '--defsym', 'STE=1']}.get(T_, [])
 B_ = 'build/pw'
 subprocess.run(['m68k-linux-gnu-as', '-m68000', '-I', 'build/generated', '-I', 'src'] + syms +
                ['-o', B_ + '/h.o', 'src/main.s'], cwd=d, check=True)
@@ -112,7 +115,8 @@ if os.path.exists(HD + '/CHAM.BIN'):
 env = dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy')
 avi = os.environ.get('AVI')
 subprocess.run(['timeout', '600', 'hatari', '--confirm-quit', 'false', '--tos',
-                os.environ.get('TOS', '/home/claude/nes2st/emutos-512k-0.9.12/etos512k.img'), '--machine', 'st', '--memsize', '1',
+                os.environ.get('TOS', '/home/claude/nes2st/emutos-512k-0.9.12/etos512k.img'),
+                '--machine', {'st1mb': 'megast', 'ste': 'ste'}.get(T_, 'st'), '--memsize', '1' if T_ == 'st512' else '2',
                 '--harddrive', HD + '', '--gemdos-drive', 'C', '--auto', 'C:\\CHAM.PRG', '--fast-forward', 'true',
                 '--sound', 'off', '--run-vbls', str(frames * 2 + 1500)] + (['--avirecord', '--avi-file', avi] if avi else []),
                env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
