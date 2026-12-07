@@ -1137,10 +1137,23 @@ draw_sky:
         move.w  %d7,%d0
         lsl.w   #2,%d0
         add.w   %d0,%a3
-        moveq   #0,%d0
+        moveq   #0,%d0                          | $A96C: tiles by ((FC >> 3) & 3) * 2 + the part's base
         move.b  FC(%a5),%d0
-        and.w   #3,%d0
-        add.w   #SKY_PIC_90,%d0
+        lsr.b   #2,%d0
+        and.w   #6,%d0
+        cmp.w   #2,%d7                          | bases $10, $08, $00, $00
+        bhs.s   1f
+        addq.w  #8,%d0
+        tst.w   %d7
+        bne.s   1f
+        addq.w  #8,%d0
+1:
+        move.b  V_EN+E_TG(%a5),%d1              | facing by slot 0's target
+        and.b   #15,%d1
+        cmp.b   #8,%d1
+        bhs.s   0f
+        addq.w  #1,%d0
+0:      add.w   #SKY_WALK,%d0
         move.w  %d7,%d1
         add.w   %d1,%d1
         addq.w  #4,%d1
@@ -1156,21 +1169,26 @@ draw_sky:
         move.b  E_FL(%a2),%d1
         and.b   #0xF8,%d1
         beq.s   4f
-        moveq   #SKY_PIC_30,%d0
+        moveq   #SKY_PIC_82,%d0                 | $20: $C667's pose 2
         cmp.b   #0x20,%d1
-        beq.s   5f
-        moveq   #SKY_PIC_63,%d0
-        cmp.b   #0x20,%d1
-        bne.s   6f
-5:      moveq   #SKY_PIC_63,%d0
+        beq.s   7f
+        cmp.b   #0x50,%d1                       | $50: $C667's $14/$15 by FC bit 3
+        bne.s   5f
+        moveq   #SKY_PIC_94,%d0
+        btst    #3,FC(%a5)
+        bne.s   7f
+        moveq   #SKY_PIC_95,%d0
         bra.s   7f
-6:      moveq   #SKY_PIC_40,%d0
-        cmp.b   #0x38,%d1
-        beq.s   7f
-        moveq   #SKY_PIC_42,%d0
-        cmp.b   #0x40,%d1
-        beq.s   7f
-        moveq   #SKY_PIC_46,%d0
+5:      moveq   #SKY_PIC_40,%d0                 | $30/$40: $90/$40, +1 going right, +2 FC bit 3 clear
+        cmp.b   #0x30,%d1
+        bne.s   6f
+        moveq   #SKY_PIC_90,%d0
+6:      tst.b   E_VX(%a2)
+        bmi.s   0f
+        addq.w  #1,%d0
+0:      btst    #3,FC(%a5)
+        bne.s   7f
+        addq.w  #2,%d0
 7:      lea     V_G2PIC(%a5),%a3
         move.w  %d7,%d1
         lsl.w   #2,%d1
@@ -1219,7 +1237,7 @@ sky_draw_object:
         sub.w   #17,%d3
         moveq   #0,%d0
         move.b  E_X(%a2),%d0
-        subq.w  #8,%d0
+        subq.w  #4,%d0
         moveq   #24,%d6                         | the lines from the bottom with nothing in them
         lea     240(%a0),%a1
 1:      tst.w   -10(%a1)
