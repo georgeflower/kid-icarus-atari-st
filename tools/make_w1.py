@@ -177,7 +177,8 @@ def planar16(pixels, opaque=None):
     return mask, planes
 
 
-FIXED_COLOURS = [0x0F, 0x30, 0x26, 0x07, 0x31, 0x02, 0x15, 0x12]   # ST 0-7 in every stage: Pit, status, snakes
+FIXED_COLOURS = [0x0F, 0x30, 0x26, 0x07, 0x31, 0x02, 0x15, 0x12]   # ST 0-7 outside the sky: Pit, status, snakes
+SKY_COLOURS = FIXED_COLOURS[:6] + [0x09, 0x2A]
 
 
 def block_gfx(w1, m, nes_pal, sub, pal, back=0):
@@ -1547,7 +1548,11 @@ def main():
     W2L = []                                    # (far data, with the pause and entry screens')
     stage_buf = max(stage_buf, world2_data(args.rom, W2L, base, report))
     sky = Sky(args.rom)
-    cols, nblocks, pal, _, raw_size, packed = sideways_pack(sky, 0, base)
+    sky_base = Palette()
+    sky_base.nes = list(SKY_COLOURS)
+    sky_base.mapped = {}
+    sky_base.cap = 8
+    cols, nblocks, pal, _, raw_size, packed = sideways_pack(sky, 0, sky_base)
     stage_buf = max(stage_buf, raw_size)
     W2L.append("SKY_COLS = %d" % cols)
     W2L.append("sky_pal:")
@@ -1804,15 +1809,15 @@ def main():
         report.append("World %d's pictures: %d bytes packed to %d" % (n + 1, len(raw), len(PACKS[(10, 11, 15)[n]][1])))
     skysp = sky.palette(0)[16:32]
     # the sky's own row of JMPs and tables (bank 3 $9C30, not World 3's at $8000): $A1DB's poses
-    # $40-$43/$90-$93, $C667's 2 ($20) and $14/$15 ($50)
-    sky_pose_ids = (0x40, 0x41, 0x42, 0x43, 0x90, 0x91, 0x92, 0x93, 0x82, 0x94, 0x95)
+    # $40-$43/$90-$93, $46 ($38), $C667's 2 ($20) and $14/$15 ($50)
+    sky_pose_ids = (0x40, 0x41, 0x42, 0x43, 0x90, 0x91, 0x92, 0x93, 0x82, 0x94, 0x95, 0x46)
     sky_sprites = w2_run_poses(args.rom, list(sky_pose_ids), bank=3, row=0x1C30)
     sky_pose_pics = []
     for index, pose in enumerate(sky_pose_ids):
         sprites = sky_sprites[pose]
         parts = [(t, attr & 0xC0, dx + 4, dy + 17) for dy, t, attr, dx in sprites]
         colour = 4 * (sprites[0][2] & 3)
-        sky_pose_pics.append(compose(sky, parts, 24, skysp[colour:colour + 4], base))
+        sky_pose_pics.append(compose(sky, parts, 24, skysp[colour:colour + 4], sky_base))
         W2L.append("SKY_PIC_%02X = %d" % (pose, index))
     # the walkers ($A96C): two tiles at x-4 and x+4 from $A9C6[y]/$A9C7[y], palette 2; facing right
     # as they are, else mirrored with the tiles swapped. Picture SKY_WALK + y (y even) + facing.
@@ -1821,9 +1826,9 @@ def main():
     W2L.append("SKY_WALK = %d" % len(sky_pose_pics))
     for y in range(0, 24, 2):
         a, b = walk[y], walk[y + 1]
-        sky_pose_pics.append(compose(sky, [(a, 0, 0, 17), (b, 0, 8, 17)], 24, skysp[8:12], base))
-        sky_pose_pics.append(compose(sky, [(b, 0x40, 0, 17), (a, 0x40, 8, 17)], 24, skysp[8:12], base))
-    sky_pose_pics.append(compose(sky, [(0xA9, 0, 4, 17)], 24, skysp[4:8], base))
+        sky_pose_pics.append(compose(sky, [(a, 0, 0, 17), (b, 0, 8, 17)], 24, skysp[8:12], sky_base))
+        sky_pose_pics.append(compose(sky, [(b, 0x40, 0, 17), (a, 0x40, 8, 17)], 24, skysp[8:12], sky_base))
+    sky_pose_pics.append(compose(sky, [(0xA9, 0, 4, 17)], 24, skysp[4:8], sky_base))
     W2L.append("SKY_PIC_SHOT = %d" % (len(sky_pose_pics) - 1))
     sky_raw = bytearray()
     for pic in sky_pose_pics:

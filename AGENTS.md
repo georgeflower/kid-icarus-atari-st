@@ -960,9 +960,13 @@ damage, a table), read it from the disassembly rather than guessing.
   `sky_flight.txt` with `--sky-enemies`, from the first `$9DC9` frame, now matches all 969 frames and
   their sound requests. A numeric forward label sent types `$30`/`$40` into the rock's AI at frame 529;
   named targets fix that and the later missing hurt sound. Sky sprites are drawn only in `draw_sky`,
-  with two distinct save slots per 24-line picture (each slot holds at most 17 lines). The ordinary enemies' pictures come from the sky's own pose tables (row `$9C30`): `$30`/`$40`
-  poses `$90`/`$40` (+1 going right, +2 frame counter bit 3 clear), `$20` `$C667` 2, `$50` `$94`/`$95`, the
-  walkers `$48` from `$A96C` (base `$10`/`$08`/`$00` by slot, a guess for slots 1-3; not yet checked by eye).
+  with two distinct save slots per 24-line picture (each slot holds at most 17 lines). The ordinary
+  enemies' pictures come from the sky's own pose tables (row `$9C30`): `$30`/`$40` poses `$90`/`$40`
+  (+1 going right, +2 frame counter bit 3 clear), `$38` pose `$46`, `$20` `$C667` 2, `$50` `$94`/`$95`.
+  The walkers `$48` use `$A96C`: `$A7EC` runs only slots `$C0`, `$C8`, `$D0`, with bases `$10`, `$08`, `$00`.
+  The sky's sprite palette keeps Pit's normal colours and replaces slots 6-7 with NES greens `$09`/`$2A`;
+  its background and enemy pictures are built for that palette. Other worlds keep their usual colours.
+  The reddish ovals are real: the NES shows type `$30` in poses `$92`/`$93` (captured at flight frame 532).
 - **The ending (area 9, bank 4 `$805A`)**: its phase is `$81` (jump table `$81F5`: 1 `$8365` the walk,
   3 `$83CA` the flash, 7 `$830E` the story, 8 `$833D` the credits, 9 nothing). `$4B` (`$8189`: hearts and
   other tests) picks one of its variants. From the area-9 password state (`build/a9/a9_start.pkl`, area 9

@@ -14,7 +14,7 @@ import world2
 
 def check_pack(world, stage):
     base = make_w1.Palette()
-    base.nes = list(make_w1.FIXED_COLOURS)
+    base.nes = list(make_w1.SKY_COLOURS if isinstance(world, sky.Sky) else make_w1.FIXED_COLOURS)
     base.mapped = {}
     base.cap = 8
     cols, count, pal, _, size, packed = make_w1.sideways_pack(world, stage, base)

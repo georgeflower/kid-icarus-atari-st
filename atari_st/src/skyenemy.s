@@ -1125,7 +1125,8 @@ sky_boss_init:
 | origin; make_w1.py composes them into one 16-pixel-wide image for the ST.
 draw_sky:
         moveq   #0,%d7
-1:      move.w  %d7,%d0
+sky_draw_walker:
+        move.w  %d7,%d0
         lsl.w   #3,%d0
         lea     V_EN(%a5),%a2
         add.w   %d0,%a2
@@ -1159,8 +1160,8 @@ draw_sky:
         addq.w  #4,%d1
         bsr     sky_draw_object
 2:      addq.w  #1,%d7
-        cmp.w   #4,%d7
-        bne.s   1b
+        cmp.w   #3,%d7                          | $A7EC runs only $C0, $C8 and $D0
+        bne.s   sky_draw_walker
         moveq   #0,%d7
 3:      move.w  %d7,%d0
         lsl.w   #4,%d0
@@ -1169,6 +1170,9 @@ draw_sky:
         move.b  E_FL(%a2),%d1
         and.b   #0xF8,%d1
         beq.s   4f
+        moveq   #SKY_PIC_46,%d0                 | $A463: type $38 has one pose
+        cmp.b   #0x38,%d1
+        beq.s   7f
         moveq   #SKY_PIC_82,%d0                 | $20: $C667's pose 2
         cmp.b   #0x20,%d1
         beq.s   7f
