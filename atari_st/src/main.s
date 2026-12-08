@@ -1217,8 +1217,15 @@ read_pad:
         beq.s   12f
         move.w  #1,V_AIM(%a5)
 12:     tst.w   V_AIM(%a5)
-        beq.s   13f
-        bset    #3,%d0                          | aiming up
+        bne.s   15f
+        tst.w   V_ST(%a5)                       | up still held after a jump: once Pit is back on
+        beq.s   16f                             | the ground, aim until up is let go
+        move.w  #2,V_UPPREV(%a5)                | (in the air since up was pushed)
+        bra.s   13f
+16:     cmp.w   #2,V_UPPREV(%a5)
+        bne.s   13f
+        move.w  #1,V_AIM(%a5)
+15:     bset    #3,%d0                          | aiming up
         bra.s   14f
 13:     bset    #7,%d0                          | jump
 14:     move.w  V_HELD(%a5),%d1
