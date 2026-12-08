@@ -1965,48 +1965,164 @@ ds_flush:
 | ones are taken off.
 ds_late:
         move.w  V_LATE(%a5),%d7
-        beq.s   9f
+        beq     9f
         move.w  #2,V_PRIS(%a5)
         move.w  V_OLDK(%a5),%d0                 | (the buffer shown, with the old ones)
         bsr     clean_src
         cmp.w   V_K(%a5),%d0
-        beq.s   2f
-        move.w  %d7,-(%sp)
-        moveq   #0,%d7
+        bne.s   5f                              | (the camera moved: only the old ones off, at once)
+        bsr     sprite_win
+        move.w  V_LASTVBL(%a5),%d1              | (wait until each of them is either far enough below the
+4:      cmp.w   V_VBL(%a5),%d1                  | beam that the drawing gets there first, or behind it)
+        bne.s   5f
+        moveq   #0,%d6
+        move.b  0xffff8205.w,%d6
+        swap    %d6
+        move.b  0xffff8207.w,%d6
+        lsl.w   #8,%d6
+        move.b  0xffff8209.w,%d6
+        sub.l   V_WIN(%a5),%d6
+        bpl.s   6f
+        moveq   #0,%d6
+6:      divu    #LINE,%d6
+        move.w  %d1,-(%sp)
+        bsr     late_ok
+        movem.w (%sp)+,%d1                      | (keeps the flags)
+        bne.s   4b
+5:      move.w  V_OLDK(%a5),%d0
+        cmp.w   V_K(%a5),%d0
+        beq.s   8f
+        moveq   #0,%d7                          | (moved: only the old ones off)
 1:      move.l  V_OHL(%a5),%a3
         add.w   %d7,%a3
         bsr     old_list
         addq.w  #1,%d7
-        cmp.w   (%sp),%d7
+        cmp.w   V_LATE(%a5),%d7
         bne.s   1b
-        addq.l  #2,%sp
         bra.s   3f
-2:      bsr     sprite_win
-        move.w  V_LATE(%a5),%d6                 | (a short frame: wait until the beam has gone past them,
-        lsl.w   #3,%d6                          | or past 128 lines: drawing from the top, which takes about
-        cmp.w   #128,%d6                        | as long as the beam, stays behind it)
-        bls.s   6f
-        move.w  #128,%d6
-6:      mulu    #LINE,%d6
-        add.l   V_WIN(%a5),%d6
-        move.w  V_LASTVBL(%a5),%d1
-4:      cmp.w   V_VBL(%a5),%d1
-        bne.s   5f
-        moveq   #0,%d0
-        move.b  0xffff8205.w,%d0
-        swap    %d0
-        move.b  0xffff8207.w,%d0
-        lsl.w   #8,%d0
-        move.b  0xffff8209.w,%d0
-        cmp.l   %d6,%d0
-        bcs.s   4b
-5:      moveq   #0,%d7
+8:      moveq   #0,%d7
         move.w  V_LATE(%a5),%d6
         bsr     ds_pass
 3:      clr.w   V_LATE(%a5)
         clr.w   V_ON(%a5)
         clr.w   V_PRIS(%a5)
 9:      rts
+
+| Z set when ds_late can start with the beam on window line d6 (above the window: 0): in ds_pass's order,
+| each old one taken off and new one drawn is either still below the beam when the drawing has done it
+| (the work before and its own counted in full: a line drawn one line, one taken off a quarter, two more
+| a picture) or behind the beam already when the drawing gets there (the work before counted short:
+| three quarters, an eighth). (A fixed wait to line 128 was not enough: with empty bands above, the
+| drawing caught up with the beam and the sprites low in the picture went missing for many frames in a
+| row; waiting for the lowest one cost many frames.)
+late_ok:
+        moveq   #0,%d5                          | d5: the work so far in full, d4: counted short
+        moveq   #0,%d4
+        move.w  V_LATE(%a5),%d7
+        moveq   #3,%d1                          | the first four bands' old ones
+1:      cmp.w   %d7,%d1
+        bcc.s   2f
+        bsr.s   lo_old
+        bne.s   9f
+2:      dbra    %d1,1b
+        moveq   #0,%d0
+3:      move.w  %d0,%d1                         | the old ones four bands down
+        addq.w  #4,%d1
+        cmp.w   %d7,%d1
+        bcc.s   4f
+        bsr.s   lo_old
+        bne.s   9f
+4:      lea     V_QH(%a5),%a1                   | this band's new ones
+        moveq   #0,%d3
+        move.b  0(%a1,%d0.w),%d3
+5:      beq.s   6f
+        lsl.w   #4,%d3
+        lea     V_Q-16(%a5),%a0
+        add.w   %d3,%a0
+        move.w  8(%a0),%d2                      | lines
+        move.w  6(%a0),%d1                      | top
+        move.w  %d2,%d3                         | behind: bottom <= beam + work short?
+        add.w   %d1,%d3
+        sub.w   %d6,%d3
+        cmp.w   %d4,%d3
+        ble.s   7f
+        add.w   %d2,%d5                         | else ahead: top > beam + work in full, its own too
+        move.w  %d2,%d3
+        lsr.w   #2,%d3
+        add.w   %d3,%d5
+        addq.w  #2,%d5
+        move.w  %d1,%d3
+        sub.w   %d6,%d3
+        cmp.w   %d5,%d3
+        bgt.s   8f
+        moveq   #1,%d0                          | (neither: not yet)
+        rts
+7:      add.w   %d2,%d5
+        move.w  %d2,%d3
+        lsr.w   #2,%d3
+        add.w   %d3,%d5
+        addq.w  #2,%d5
+8:      move.w  %d2,%d3
+        lsr.w   #2,%d3
+        sub.w   %d3,%d2
+        add.w   %d2,%d4
+        moveq   #0,%d3
+        move.b  11(%a0),%d3
+        bra.s   5b
+6:      addq.w  #1,%d0
+        cmp.w   %d7,%d0
+        bcs.s   3b
+        moveq   #0,%d0
+9:      rts
+
+| late_ok: the old ones of band d1 (V_OHL); Z clear when one is neither
+lo_old:
+        movem.l %d0/%d1,-(%sp)
+        move.l  V_OHL(%a5),%a3
+        moveq   #0,%d3
+        move.b  0(%a3,%d1.w),%d3
+        lsl.w   #3,%d1                          | d1: the band's top line
+1:      tst.w   %d3
+        beq.s   8f
+        subq.w  #1,%d3
+        add.w   %d3,%d3
+        lea     slot_offs(%pc),%a2
+        move.w  0(%a2,%d3.w),%d3
+        move.l  V_OAB(%a5),%a2
+        add.w   %d3,%a2
+        moveq   #0,%d3
+        move.b  8(%a2),%d3
+        move.w  (%a2),%d2
+        bpl.s   1b                              | (taken off already)
+        and.w   #0x3FFF,%d2
+        move.w  %d1,%d0                         | behind: band's top + 8 + lines <= beam + work short?
+        addq.w  #8,%d0
+        add.w   %d2,%d0
+        sub.w   %d6,%d0
+        cmp.w   %d4,%d0
+        ble.s   2f
+        move.w  %d2,%d0                         | else ahead: its top > beam + work in full
+        lsr.w   #2,%d0
+        add.w   %d0,%d5
+        addq.w  #2,%d5
+        move.w  %d1,%d0
+        sub.w   %d6,%d0
+        cmp.w   %d5,%d0
+        bgt.s   3f
+        movem.l (%sp)+,%d0/%d1
+        moveq   #1,%d2
+        rts
+2:      move.w  %d2,%d0
+        lsr.w   #2,%d0
+        add.w   %d0,%d5
+        addq.w  #2,%d5
+3:      lsr.w   #3,%d2
+        add.w   %d2,%d4
+        bra.s   1b
+8:      movem.l (%sp)+,%d0/%d1
+        moveq   #0,%d2
+        rts
+
 
 | The bands' lists of sprites to draw, empty (a list ds_late did not draw)
 qh_clear:
@@ -2562,6 +2678,77 @@ draw_pit:
 
         .include "recol.s"                      | pit_recol (made by tools/make_w1.py)
 
+| ds_now for Pit in an upright stage: drawn only where the background is the NES's backdrop (ST colour
+| 0), so the bushes, pillars and the rest of the stage's picture stand in front of him, as on the NES,
+| whose Pit has the sprites' priority bit set. The backdrop is read from a buffer with no sprites
+| (clean_src for V_K: when the camera has moved V_PEND is the old one) at the same world line. a0 picture, a1 first line, d2 its ring line, d5 shift,
+| d6 lines, d7 group.
+bh_draw:
+        move.l  %a6,-(%sp)
+        move.l  V_DLT(%a5),-(%sp)               | (V_DPH and V_DLT are old_list's: kept)
+        move.w  V_DPH(%a5),-(%sp)
+        move.w  V_K(%a5),%d0                    | a buffer not V_K, V_PEND or (still: = V_K) V_OLDK
+        movem.l %d2-%d6/%a0-%a1,-(%sp)
+        bsr     clean_src
+        movem.l (%sp)+,%d2-%d6/%a0-%a1
+        add.w   V_DPH(%a5),%d2                  | the source's ring line, and the bytes there from here
+        move.l  V_DLT(%a5),%d4
+5:      cmp.w   #RING,%d2
+        bcs.s   6f
+        sub.w   #RING,%d2
+        sub.l   #RING*LINE,%d4
+        bra.s   5b
+6:      lea     0(%a1,%d4.l),%a6
+        move.w  (%sp)+,V_DPH(%a5)
+        move.l  (%sp)+,V_DLT(%a5)
+        lea     8(%a1),%a2                      | second group, or a scratch place at the right edge
+        move.w  #LINE-8,%a4
+        cmp.w   #15,%d7
+        bne.s   7f
+        lea     V_SCR(%a5),%a2
+        move.w  #-8,%a4
+7:      subq.w  #1,%d6
+8:      moveq   #0,%d0                          | d0: drawn, first group high, second low
+        move.w  (%a0)+,%d0
+        swap    %d0
+        lsr.l   %d5,%d0
+        move.w  (%a6),%d1                       | less the background that is not the backdrop
+        or.w    2(%a6),%d1
+        or.w    4(%a6),%d1
+        or.w    6(%a6),%d1
+        swap    %d1
+        move.w  8(%a6),%d1
+        or.w    10(%a6),%d1
+        or.w    12(%a6),%d1
+        or.w    14(%a6),%d1
+        not.l   %d1
+        and.l   %d1,%d0
+        move.l  %d0,%d4                         | d4 low: keep in the first group, d1: in the second
+        not.l   %d4
+        move.w  %d4,%d1
+        swap    %d4
+        .rept   3                               | planes 0-2
+        moveq   #0,%d3
+        move.w  (%a0)+,%d3
+        swap    %d3
+        lsr.l   %d5,%d3
+        and.l   %d0,%d3
+        and.w   %d1,(%a2)
+        or.w    %d3,(%a2)+
+        swap    %d3
+        and.w   %d4,(%a1)
+        or.w    %d3,(%a1)+
+        .endr
+        addq.w  #2,%a0                          | plane 3 (sprites use colours 0-7)
+        and.w   %d4,(%a1)+
+        and.w   %d1,(%a2)+
+        lea     LINE-8(%a1),%a1
+        add.w   %a4,%a2
+        lea     LINE(%a6),%a6
+        dbra    %d6,8b
+        move.l  (%sp)+,%a6
+        rts
+
 | d3 = NES screen line -> ST line in the window (the view starts at NES line 32; lag of the display)
 nes_row:
         sub.w   #VIEW_TOP,%d3
@@ -2759,6 +2946,12 @@ ds_now:
         lea     LINE-16(%a2),%a2
         dbra    %d0,3b
 31:
+        cmp.w   #2,V_PRIS(%a5)                  | an upright stage: Pit (slots 0, 1) is behind the background,
+        bne.s   37f                             | as on the NES (his sprites' priority bit, $20)
+        moveq   #0x7E,%d0
+        and.b   %d4,%d0
+        beq     bh_draw
+37:
 .ifdef BLIT
         bra     blit_draw                       | (a blitter: the picture drawn by it)
 .endif

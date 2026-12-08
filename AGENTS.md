@@ -1115,12 +1115,15 @@ damage, a table), read it from the disassembly rather than guessing.
   top; it began when the drawing moved to the frame's start). So in an upright stage with the camera
   still, `ds_split` (one pass over the bands' lists, about 2,000 cycles) works out from the beam's line
   and each band's work which bands the beam would reach first, moves that line down past anything that
-  crosses it, and `ds_late` draws those top bands after the logic and the scroll, once the beam has gone
-  past them (or past line 128: drawing from the top keeps behind it): they show a frame later, but
-  whole. If the camera moved meanwhile only their old ones are taken off. A fuller analysis (each band's
+  crosses it, and `ds_late` draws those top bands after the logic and the scroll, once each old one to
+  take off and new one to draw is either still far enough below the beam that the drawing gets there
+  first or behind the beam already (`late_ok`: the work before it counted in full for the first, short
+  for the second): they show a frame later, but whole. (A fixed wait to line 128 let the drawing catch
+  up with the beam when the bands above were empty: in `pit_enemies` Pit and the snakes went missing
+  for 80 frames in a row; waiting for the lowest one cost many frames.) If the camera moved meanwhile only their old ones are taken off. A fuller analysis (each band's
   old ones counted apart) cost 7,000 cycles a frame and many more lost frames; a limit on how far down
   the split may go left the cuts in (a line of Monoeyes reaches down the picture). It costs the crowded
-  scenes some frames: platform 14 of 190 (12 before), hopper 10 of 100 (1), feather 9 of 350 (1). Within a band the one asked for first
+  scenes some frames (see the timing below). Within a band the one asked for first
   (Pit) comes last, in front. In the upright stages the four buffers hold one picture, so what a sprite
   covered is not saved: it comes from a buffer with no sprites at the same world line (`rs_clean`,
   `clean_src`; a slot then holds its lines with bit 15 set, bit 14 for one word wide, its address and its
@@ -1150,9 +1153,16 @@ damage, a table), read it from the disassembly rather than guessing.
   Space or Alt = fire. Esc or Tab opens the NES's pause screen (`pause.s`); in it, Esc or Tab goes back
   (the stage is drawn again by `stage_view`), Q leaves the game. Return is SELECT (the hammer in hand or
   away, in the fortress). `read_pad` in `main.s` turns this into NES pad bits.
-- **Timing with sound**: frames lost with a song playing, as the tests run now: hopper 10 (of 100),
-  platform 14 (of 190), feather 9 (of 350), w3_50 7 (of 1129) (the top bands drawn late, above; 2, 12, 1
-  and 1 before), w2_frog 12 (of 632), w2_lava 8 (of 658),
+- **Pit behind the stage's picture** (Worlds 1 and 3): the NES gives Pit's sprites the priority bit
+  (`$20`, seen in OAM in every frame of the flock and 3-1 tests), so bushes, pillars and the ground's
+  edge stand in front of him. `bh_draw` (`ds_now` for slots 0 and 1 in an upright stage) draws him only
+  where the background is ST colour 0, read from a buffer with no sprites at the same world line
+  (`clean_src` for `V_K`). A background colour that maps to black does not hide him. It costs about
+  170 cycles a line of Pit more than the plain drawing. Not in World 2 or the sky (their buffers hold
+  no clean copy) nor in the fortress and rooms.
+- **Timing with sound**: frames lost with a song playing, as the tests run now: hopper 19 (of 100),
+  platform 19 (of 190), feather 19 (of 350), crawler 16 (of 700), w3_50 30 (of 1129) (Pit behind the
+  stage's picture and `late_ok`; before them 10, 14, 9, 0 and 7), w2_frog 14 (of 632), w2_lava 9 (of 658),
   sky_enemies 0 (of 968), fort_hammer 14 (of 388); the others lose 0 to 2 (the fortress's rooms change
   without loss now: `fort_pre`). In the sideways and fortress scenes that still lose frames the drawing
   is most of it: about 500 cycles a sprite line sideways (saving and drawing), 400 in the fortress, and
@@ -1257,7 +1267,9 @@ damage, a table), read it from the disassembly rather than guessing.
   The sky overlay and external pause pack brought it to 107,444 bytes; with the sprites drawn at the
   frame's start, the band lists and the sky's trimmed pictures it is 108,624; with the fortress's
   rooms made while Pit goes out and the sprites' empty lines left out, 109,362; 109,382 with the STE's
-  variables; 109,910 with the top bands drawn late (a test build at 110,248 still started).
+  variables; 109,910 with the top bands drawn late (a test build at 110,248 still started); 110,150
+  with Pit behind the stage's picture and `late_ok` (Medusa's two tables went into the sky's overlay,
+  `skytab.s`, for room; it starts on EmuTOS 512k).
 - Branches across the code: the first code no longer reaches the last with a 16-bit branch either
   (`check_reach.py` says so): such calls go through a stub in the middle (`draw_boss_far`,
   `draw_shop_far`, `nes_row_far`, `draw_sprite_far`, `pw_text_far`, with `snd_stop`, `stage_music` and
