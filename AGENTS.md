@@ -422,6 +422,9 @@ damage, a table), read it from the disassembly rather than guessing.
   compares the second fireball, the boss's whole slot, his health, the burst's round, radius and pieces
   out, and the centurions' arrows; in a shop the ST takes the kind (`$04EB`) and `$3A` from the state. `--avi FILE` records the ST's run, every frame (not fast-forwarded): look at it after
   anything that draws (the comparison does not see the picture).
+  `--film DIR` keeps the NES's picture of every finished frame, the ST's recording and its frames' VBLs,
+  and `tools/side_by_side.py DIR OUT.mp4` makes a film of the two playing the same script side by side
+  (the ST's frame is the AVI frame at its VBL plus an offset found by comparing the pictures).
 - **The fortress's enemies** (bank 5 `$82C4` places them when a room is built, `$82EC` runs them after Pit and
   the arrows, but not on the frame Pit leaves, `$931F`): the room's byte at `$712F` gives the kind in the high
   nibble and a list in the low. A room's build first clears `$0700-$07FF` (`$EF02`: zeros, `$F8` in every
