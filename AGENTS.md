@@ -1102,7 +1102,21 @@ damage, a table), read it from the disassembly rather than guessing.
 - **Sprites in the stages (upright and sideways, the sky too)** are drawn at the start of the next frame
   (`stage_sprites` in `main.s`), right after the VBL, from the top of the picture down (`V_SORT`, `V_Q`,
   a list per band of 8 lines; `ds_flush`), so the drawing runs ahead of the beam and nothing waits for it.
-  `show` only scrolls, sets the screen address and the status. Within a band the one asked for first
+  `show` only scrolls, sets the screen address and the status. The list itself is made at the end of the
+  frame before (`sprite_queue`, `V_SORT` 2), so the frame's start goes straight to the drawing; when the
+  camera has moved in an upright stage, the next buffer is not on screen until the VBL, so its sprites
+  are drawn into it then and there (`V_SORT` 3). Drawing ahead of the beam is not always fast enough: a
+  sprite line costs about as long as the beam takes for a line, and with several Monoeyes high in the
+  picture the beam overtook the drawing, which showed them cut or missing for a frame (seen from 1-1's
+  top; it began when the drawing moved to the frame's start). So in an upright stage with the camera
+  still, `ds_split` (one pass over the bands' lists, about 2,000 cycles) works out from the beam's line
+  and each band's work which bands the beam would reach first, moves that line down past anything that
+  crosses it, and `ds_late` draws those top bands after the logic and the scroll, once the beam has gone
+  past them (or past line 128: drawing from the top keeps behind it): they show a frame later, but
+  whole. If the camera moved meanwhile only their old ones are taken off. A fuller analysis (each band's
+  old ones counted apart) cost 7,000 cycles a frame and many more lost frames; a limit on how far down
+  the split may go left the cuts in (a line of Monoeyes reaches down the picture). It costs the crowded
+  scenes some frames: platform 14 of 190 (12 before), hopper 10 of 100 (1), feather 9 of 350 (1). Within a band the one asked for first
   (Pit) comes last, in front. In the upright stages the four buffers hold one picture, so what a sprite
   covered is not saved: it comes from a buffer with no sprites at the same world line (`rs_clean`,
   `clean_src`; a slot then holds its lines with bit 15 set, bit 14 for one word wide, its address and its
@@ -1132,8 +1146,9 @@ damage, a table), read it from the disassembly rather than guessing.
   Space or Alt = fire. Esc or Tab opens the NES's pause screen (`pause.s`); in it, Esc or Tab goes back
   (the stage is drawn again by `stage_view`), Q leaves the game. Return is SELECT (the hammer in hand or
   away, in the fortress). `read_pad` in `main.s` turns this into NES pad bits.
-- **Timing with sound**: frames lost with a song playing, as the tests run now: hopper 2 (of 100),
-  platform 12 (of 190), feather 1 (of 350), w3_50 1 (of 1129), w2_frog 12 (of 632), w2_lava 8 (of 658),
+- **Timing with sound**: frames lost with a song playing, as the tests run now: hopper 10 (of 100),
+  platform 14 (of 190), feather 9 (of 350), w3_50 7 (of 1129) (the top bands drawn late, above; 2, 12, 1
+  and 1 before), w2_frog 12 (of 632), w2_lava 8 (of 658),
   sky_enemies 0 (of 968), fort_hammer 14 (of 388); the others lose 0 to 2 (the fortress's rooms change
   without loss now: `fort_pre`). In the sideways and fortress scenes that still lose frames the drawing
   is most of it: about 500 cycles a sprite line sideways (saving and drawing), 400 in the fortress, and
@@ -1238,7 +1253,7 @@ damage, a table), read it from the disassembly rather than guessing.
   The sky overlay and external pause pack brought it to 107,444 bytes; with the sprites drawn at the
   frame's start, the band lists and the sky's trimmed pictures it is 108,624; with the fortress's
   rooms made while Pit goes out and the sprites' empty lines left out, 109,362; 109,382 with the STE's
-  variables.
+  variables; 109,910 with the top bands drawn late (a test build at 110,248 still started).
 - Branches across the code: the first code no longer reaches the last with a 16-bit branch either
   (`check_reach.py` says so): such calls go through a stub in the middle (`draw_boss_far`,
   `draw_shop_far`, `nes_row_far`, `draw_sprite_far`, `pw_text_far`, with `snd_stop`, `stage_music` and
