@@ -484,7 +484,10 @@ def pause_screen(rom, L):
     return [p for p in pics]
 
 
-def title_screen(rom, L):
+PORT_CREDIT = "PORTED TO ATARI ST BY Q"
+
+
+def title_screen(rom, L, font):
     """The title (bank 1 $A05A, area 0): name tables 0 and 2 one above the other (480 lines), scrolled up one
     line every second frame and held 128 frames whenever one of them reaches the top ($A209); the sparkle
     on the logo ($A5CA/$A602: sprite tiles $92/$94/$93/$AE, palette 1, behind the background) moves with
@@ -524,6 +527,25 @@ def title_screen(rom, L):
                     for x, v in enumerate(row):
                         raw[k * 240 + r * 8 + y][c * 8 + x] = v
                         img[k * 240 + r * 8 + y][c * 8 + x] = sp.index(pal[q * 4 + v]) if v else 0
+    # the port's credit between the logo and "(C)1986 Nintendo", which moves a row down (name table 2,
+    # row 20, columns 9-20, to row 21), in the copyright's colour and World 1's font
+    top = 240 + 20 * 8
+    ink = next(img[top + y][x] for y in range(8) for x in range(72, 176) if raw[top + y][x])
+    for y in range(7, -1, -1):
+        for x in range(72, 176):
+            img[top + 8 + y][x], raw[top + 8 + y][x] = img[top + y][x], raw[top + y][x]
+            img[top + y][x], raw[top + y][x] = 0, 0
+    text = PORT_CREDIT
+    x0 = (256 - 8 * len(text)) // 2
+    for i, ch in enumerate(text):
+        if ch == " ":
+            continue
+        glyph = font[0x16 + ord(ch) - ord("A")]
+        for y in range(8):
+            for x in range(8):
+                if glyph[y] & 0x80 >> x:
+                    img[top + y][x0 + 8 * i + x] = ink
+                    raw[top + y][x0 + 8 * i + x] = 1
     for t, dx, dy in ((0x92, 0, 0), (0x94, 8, 0), (0x93, 0, 8), (0xAE, 8, 8)):    # the sparkle: (57, 240 + 72)
         for y, row in enumerate(tile(spbase, t)):
             for x, v in enumerate(row):
@@ -1790,7 +1812,7 @@ def main():
     add_pack(16, "ROOMS3.DAT", w3pk)
     report.append("World 3's rooms: %d bytes packed to %d" % (len(w3raw), len(w3pk)))
 
-    stage_buf = max([stage_buf, title_screen(args.rom, PL), ending_data(args.rom, PL)] +
+    stage_buf = max([stage_buf, title_screen(args.rom, PL, font), ending_data(args.rom, PL)] +
                     [fortress_data(args.rom, PL, base, k) for k in range(3)])
     wsize = 0
     done = set()

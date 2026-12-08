@@ -196,7 +196,8 @@ damage, a table), read it from the disassembly rather than guessing.
   frame counter has passed 127, and at 240 starts the other table and clears the counter (held 128 frames at
   each top); the sparkle on the logo (`$A5CA`/`$A602`, tiles `$92 $94 $93 $AE`, palette 1, behind the
   background) moves with the picture. START: the menu. On the ST in `title.s`: `make_w1.py` keeps the 480
-  lines (sparkle drawn in) as tiles, packed, unpacked into `stage_buf`; the four scroll buffers hold it as a
+  lines (sparkle drawn in, and the port's credit `PORT_CREDIT` on name table 2's row 20 in World 1's
+  font, with "(C)1986 Nintendo" moved down to row 21) as tiles, packed, unpacked into `stage_buf`; the four scroll buffers hold it as a
   stage (two-line steps); fire, Space or Return goes on, Q leaves.
 - **The menu** (area 1): START on name table row 12 and CONTINUE on row 14 from column 13; the cursor is
   sprite tile 9 at x 80 beside the line, moved by SELECT (up and down do nothing); START picks. CONTINUE
