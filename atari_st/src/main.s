@@ -372,7 +372,9 @@ V_HUDSH         = V_SKYREADY+106        | .b x8 the STE: its status shifted a pi
 V_LATE          = V_SKYREADY+114        | .w  an upright stage: the bands above this one are drawn after the logic
                                         |     (behind the beam, ds_late); 0: none
 V_OLIM          = V_SKYREADY+116        | .l  ds_pass: the end of the old sprites' lists it takes off
-V_SIZE0         = V_SKYREADY+120
+V_DEFER         = V_SKYREADY+120        | .w  show put off the last scroll step (too late in the frame for its sprites)
+V_PENDN         = V_SKYREADY+122        | .w  how many pending world lines (V_PENDW on)
+V_SIZE0         = V_SKYREADY+124
 | The per-buffer arrays: with sixteen sideways buffers (W2FINE) they are here, after the rest.
 .ifdef W2FINE
 V_HUDAB         = V_SIZE0               | 16 .l
@@ -1678,13 +1680,15 @@ tidy_old:
         bsr     clear_hud
 1:      cmp.w   V_PEND(%a5),%d7
         bne.s   2f
-        move.w  V_PENDW(%a5),%d0
+        move.w  V_PENDN(%a5),%d6
+        subq.w  #1,%d6
+3:      move.w  V_PENDW(%a5),%d0
+        add.w   %d6,%d0
         move.w  %d7,%d1
+        move.w  %d6,-(%sp)
         bsr     render_line
-        move.w  V_PENDW(%a5),%d0
-        addq.w  #1,%d0
-        move.w  %d7,%d1
-        bsr     render_line
+        move.w  (%sp)+,%d6
+        dbra    %d6,3b
         move.w  #-1,%d0
         move.w  %d0,V_PEND(%a5)
 2:      move.w  V_K(%a5),V_OLDK(%a5)
@@ -1706,17 +1710,39 @@ show:
 .endif
         cmp.w   V_DISP(%a5),%d0
         beq     hud_check
-        move.w  %d0,V_DISP(%a5)                 | two new lines at the top: into the buffers not on screen,
-        moveq   #3,%d7                          | the one on screen later
+.ifndef STE
+        tst.w   V_DEFER(%a5)                    | the new buffer's sprites are drawn at this frame's end
+        bne.s   20f                             | (sprite_queue): if they could not be done before the
+        move.w  %d0,-(%sp)                      | VBL, the step waits a frame and the buffer shown keeps
+        bsr     step_late                       | its whole picture (once: then the step is four lines)
+        movem.w (%sp)+,%d0
+        beq.s   21f
+        move.w  #1,V_DEFER(%a5)
+        bra     hud_check
+20:     clr.w   V_DEFER(%a5)
+21:
+.endif
+        move.w  V_DISP(%a5),%d6                 | the new lines at the top: two, or four after a step put
+        sub.w   %d0,%d6                         | off (2 to 8, else 2)
+        cmp.w   #2,%d6
+        blt.s   22f
+        cmp.w   #8,%d6
+        ble.s   23f
+22:     moveq   #2,%d6
+23:     move.w  %d6,V_PENDN(%a5)
+        move.w  %d0,V_DISP(%a5)                 | into the buffers not on screen, the one on screen later
+        moveq   #3,%d7
 1:      cmp.w   V_K(%a5),%d7
         beq.s   2f
-        move.w  V_DISP(%a5),%d0
+        move.w  V_PENDN(%a5),%d6
+        subq.w  #1,%d6
+3:      move.w  V_DISP(%a5),%d0
+        add.w   %d6,%d0
         move.w  %d7,%d1
+        move.w  %d6,-(%sp)
         bsr     render_line
-        move.w  V_DISP(%a5),%d0
-        addq.w  #1,%d0
-        move.w  %d7,%d1
-        bsr     render_line
+        move.w  (%sp)+,%d6
+        dbra    %d6,3b
 2:      dbra    %d7,1b
         move.w  V_K(%a5),V_PEND(%a5)
         move.w  V_DISP(%a5),V_PENDW(%a5)
@@ -1735,6 +1761,33 @@ show:
         bsr     draw_hud
         move.l  (%sp)+,%a0
         bra     set_base
+.ifndef STE
+| Z clear when this frame's end is too late to draw all the sprites into the next buffer before the VBL
+| (sprite_queue): the beam already past window line 120 (tried: an estimate from the sprites' lines
+| put off too many steps and left whole frames without sprites; this one gave a clean ride on 1-2's
+| platforms, where the platform, a Monoeye or half of Pit went missing every other frame). After a VBL
+| already: Z set (a whole frame's time).
+step_late:
+        move.w  V_LASTVBL(%a5),%d1
+        cmp.w   V_VBL(%a5),%d1
+        bne.s   8f
+        moveq   #0,%d0
+        move.b  0xffff8205.w,%d0
+        swap    %d0
+        move.b  0xffff8207.w,%d0
+        lsl.w   #8,%d0
+        move.b  0xffff8209.w,%d0
+        sub.l   V_WIN(%a5),%d0
+        bpl.s   1f
+        moveq   #0,%d0
+1:      divu    #LINE,%d0
+        cmp.w   #120,%d0
+        bls.s   8f
+        moveq   #1,%d0
+        rts
+8:      moveq   #0,%d0
+        rts
+.endif
 hud_check:
         move.w  V_HEARTS(%a5),%d0               | same buffer: hearts or health changed: the status again
         cmp.w   V_HUDVAL(%a5),%d0               | (in the margin: no sprite there)
@@ -2414,11 +2467,12 @@ sprite_queue:
         beq.s   1f
         bsr     stage_sprites
         move.w  #3,V_SORT(%a5)
-        rts
+        bra.s   8f
 1:      move.w  #2,V_SORT(%a5)
         clr.w   V_QN(%a5)
         bsr     qh_clear
         bsr     draw_sprites
+8:
 9:      rts
 | V_WIN (and V_WINR in an upright stage) for buffer V_K, as draw_sprites sets them
 sprite_win:
@@ -2708,40 +2762,41 @@ bh_draw:
         lea     V_SCR(%a5),%a2
         move.w  #-8,%a4
 7:      subq.w  #1,%d6
-8:      moveq   #0,%d0                          | d0: drawn, first group high, second low
-        move.w  (%a0)+,%d0
-        swap    %d0
-        lsr.l   %d5,%d0
-        move.w  (%a6),%d1                       | less the background that is not the backdrop
-        or.w    2(%a6),%d1
-        or.w    4(%a6),%d1
-        or.w    6(%a6),%d1
-        swap    %d1
-        move.w  8(%a6),%d1
-        or.w    10(%a6),%d1
-        or.w    12(%a6),%d1
-        or.w    14(%a6),%d1
-        not.l   %d1
-        and.l   %d1,%d0
-        move.l  %d0,%d4                         | d4 low: keep in the first group, d1: in the second
-        not.l   %d4
-        move.w  %d4,%d1
-        swap    %d4
+8:      move.l  8(%a6),%d3                      | the background that is not the backdrop: the second
+        or.l    12(%a6),%d3                     | group's planes ORed together high, the first's low
+        move.w  %d3,%d2
+        swap    %d3
+        or.w    %d2,%d3
+        swap    %d3
+        move.l  (%a6),%d2
+        or.l    4(%a6),%d2
+        move.w  %d2,%d3
+        swap    %d2
+        or.w    %d2,%d3
+        not.l   %d3
+        moveq   #0,%d0                          | d0: drawn there (rotated as ds_now's: the first
+        move.w  (%a0)+,%d0                      | group low, what spills into the second high)
+        ror.l   %d5,%d0
+        and.l   %d3,%d0
+        move.l  %d0,%d3                         | d3: kept (first low), d4: kept in the second
+        not.l   %d3
+        swap    %d3
+        move.w  %d3,%d4
+        swap    %d3
         .rept   3                               | planes 0-2
-        moveq   #0,%d3
-        move.w  (%a0)+,%d3
-        swap    %d3
-        lsr.l   %d5,%d3
-        and.l   %d0,%d3
-        and.w   %d1,(%a2)
-        or.w    %d3,(%a2)+
-        swap    %d3
-        and.w   %d4,(%a1)
-        or.w    %d3,(%a1)+
+        moveq   #0,%d1
+        move.w  (%a0)+,%d1
+        ror.l   %d5,%d1
+        and.l   %d0,%d1
+        and.w   %d3,(%a1)
+        or.w    %d1,(%a1)+
+        swap    %d1
+        and.w   %d4,(%a2)
+        or.w    %d1,(%a2)+
         .endr
         addq.w  #2,%a0                          | plane 3 (sprites use colours 0-7)
-        and.w   %d4,(%a1)+
-        and.w   %d1,(%a2)+
+        and.w   %d3,(%a1)+
+        and.w   %d4,(%a2)+
         lea     LINE-8(%a1),%a1
         add.w   %a4,%a2
         lea     LINE(%a6),%a6

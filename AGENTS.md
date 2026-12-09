@@ -1158,10 +1158,17 @@ damage, a table), read it from the disassembly rather than guessing.
   edge stand in front of him. `bh_draw` (`ds_now` for slots 0 and 1 in an upright stage) draws him only
   where the background is ST colour 0, read from a buffer with no sprites at the same world line
   (`clean_src` for `V_K`). A background colour that maps to black does not hide him. It costs about
-  170 cycles a line of Pit more than the plain drawing. Not in World 2 or the sky (their buffers hold
+  140 cycles a line of Pit more than the plain drawing (the background's four planes read as two longs
+  per group). Not in World 2 or the sky (their buffers hold
   no clean copy) nor in the fortress and rooms.
-- **Timing with sound**: frames lost with a song playing, as the tests run now: hopper 19 (of 100),
-  platform 19 (of 190), feather 19 (of 350), crawler 16 (of 700), w3_50 30 (of 1129) (Pit behind the
+- **A scroll step put off** (`step_late`, `V_DEFER`, not on the STE): when the camera has moved, the next
+  buffer's sprites are all drawn at the frame's end (`sprite_queue`), and a late frame showed that
+  buffer half drawn: on 1-2's platforms the platform, a Monoeye or half of Pit went missing every other
+  frame. Now `show` keeps the buffer shown for one more frame when the beam is already past window line
+  120 (and no VBL has come); the next step is then four lines (`V_PENDN` lines pending for the old
+  buffer). Estimating the sprites' work instead put off too many steps and left whole frames empty.
+- **Timing with sound**: frames lost with a song playing, as the tests run now: hopper 18 (of 100),
+  platform 19 (of 190), feather 18 (of 350), crawler 15 (of 700), w3_50 31 (of 1129) (Pit behind the
   stage's picture and `late_ok`; before them 10, 14, 9, 0 and 7), w2_frog 14 (of 632), w2_lava 9 (of 658),
   sky_enemies 0 (of 968), fort_hammer 14 (of 388); the others lose 0 to 2 (the fortress's rooms change
   without loss now: `fort_pre`). In the sideways and fortress scenes that still lose frames the drawing
@@ -1269,7 +1276,8 @@ damage, a table), read it from the disassembly rather than guessing.
   rooms made while Pit goes out and the sprites' empty lines left out, 109,362; 109,382 with the STE's
   variables; 109,910 with the top bands drawn late (a test build at 110,248 still started); 110,150
   with Pit behind the stage's picture and `late_ok` (Medusa's two tables went into the sky's overlay,
-  `skytab.s`, for room; it starts on EmuTOS 512k).
+  `skytab.s`, for room); 110,260 with the put-off scroll step. It starts on EmuTOS 512k, but little room
+  is left: the next code for all stages needs something moved out first.
 - Branches across the code: the first code no longer reaches the last with a 16-bit branch either
   (`check_reach.py` says so): such calls go through a stub in the middle (`draw_boss_far`,
   `draw_shop_far`, `nes_row_far`, `draw_sprite_far`, `pw_text_far`, with `snd_stop`, `stage_music` and
