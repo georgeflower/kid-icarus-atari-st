@@ -411,8 +411,7 @@ w2h_wait:
         clr.b   E_VX(%a2)
         clr.b   E_VY(%a2)
         move.b  #0x80,6(%a2)
-        lea     stage_table(%pc),%a0
-        add.l   #w2_hp-stage_table,%a0
+        far     w2_hp,%a0
         move.b  10(%a0),G_HP(%a2)
         clr.b   G_FL(%a2)
         move.b  #0xF0,E_Y(%a2)
@@ -466,8 +465,7 @@ w2_rock:
         clr.b   E_TG(%a2)
         clr.b   E_VX(%a2)
         clr.b   E_VY(%a2)
-        lea     stage_table(%pc),%a0            | $9DD6
-        add.l   #w2_hp-stage_table,%a0
+        far     w2_hp,%a0            | $9DD6
         move.b  4(%a0),G_HP(%a2)
         clr.b   G_FL(%a2)
         addq.b  #1,E_FL(%a2)
@@ -582,8 +580,7 @@ w2f_wait:
         move.b  #0x0D,E_TG(%a2)
         clr.b   E_VY(%a2)
         move.b  #0xD0,E_VX(%a2)
-        lea     stage_table(%pc),%a0            | $9DD6
-        add.l   #w2_hp-stage_table,%a0
+        far     w2_hp,%a0            | $9DD6
         move.b  5(%a0),G_HP(%a2)
         clr.b   G_FL(%a2)
         move.b  #0x9A,E_Y(%a2)
@@ -680,8 +677,7 @@ w2fl_wait:                                      | $9EE6
         move.b  #0xF0,E_X(%a2)
         clr.b   E_VX(%a2)
         clr.b   E_VY(%a2)
-        lea     stage_table(%pc),%a0            | $9DD6
-        add.l   #w2_hp-stage_table,%a0
+        far     w2_hp,%a0            | $9DD6
         move.b  8(%a0),G_HP(%a2)
         clr.b   G_FL(%a2)
         addq.b  #1,E_FL(%a2)
@@ -777,8 +773,7 @@ w2t_wait:                                       | $A136
         move.b  #0xFF,E_VX(%a2)
         clr.b   E_VY(%a2)
         clr.b   6(%a2)
-        lea     stage_table(%pc),%a0            | $9DD6
-        add.l   #w2_hp-stage_table,%a0
+        far     w2_hp,%a0            | $9DD6
         move.b  7(%a0),G_HP(%a2)
         clr.b   G_FL(%a2)
         subq.b  #8,E_Y(%a2)
@@ -1005,8 +1000,7 @@ w2ta_wait:                                      | $A78A
         cmp.b   #0x40,ES3(%a5)
         bcs.s   9f
         move.b  #0x0D,E_TG(%a2)                 | $A6D7
-        lea     stage_table(%pc),%a0            | $9DD6
-        add.l   #w2_hp-stage_table,%a0
+        far     w2_hp,%a0            | $9DD6
         move.b  9(%a0),7(%a2)
         clr.b   8(%a2)
         addq.b  #1,E_FL(%a2)

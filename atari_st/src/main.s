@@ -374,7 +374,13 @@ V_LATE          = V_SKYREADY+114        | .w  an upright stage: the bands above 
 V_OLIM          = V_SKYREADY+116        | .l  ds_pass: the end of the old sprites' lists it takes off
 V_DEFER         = V_SKYREADY+120        | .w  show put off the last scroll step (too late in the frame for its sprites)
 V_PENDN         = V_SKYREADY+122        | .w  how many pending world lines (V_PENDW on)
-V_SIZE0         = V_SKYREADY+124
+V_RBHON         = V_SKYREADY+124        | .w  a chamber of World 1 or 3: Pit behind the room's picture (bh_room)
+V_BHKL          = V_SKYREADY+126        | .w  bh_draw: the key's line of the picture being drawn
+V_BHKP          = V_SKYREADY+128        | .l  its key's place in V_BHKEY
+V_BHKEY         = V_SKYREADY+132        | 2 x 4 .w  per Pit slot: line, lines, group, what is known (bh_hit)
+V_BHT           = V_SKYREADY+148        | 64 .w  the backdrop masks' tags: group * 4096 + line (bh_fill)
+V_BHM           = V_SKYREADY+276        | 64 .l  per line & 31 (twice): the backdrop, inverted (bh_fill)
+V_SIZE0         = V_SKYREADY+532
 | The per-buffer arrays: with sixteen sideways buffers (W2FINE) they are here, after the rest.
 .ifdef W2FINE
 V_HUDAB         = V_SIZE0               | 16 .l
@@ -496,7 +502,6 @@ _start:
         .data
         .even
 vars:           .space  V_SIZE
-bh_flags:       .space  256                     | per block: 0 not looked at, 1 all backdrop, 2 not (bh_draw)
 pit_scratch:    .space  PIT_LINES*10            | Pit in a hurt palette (pit_recol)
 basepage:       .long   0
 old_ssp:        .long   0
@@ -1374,10 +1379,7 @@ stage_no:
 1:      rts
 
 new_stage:
-        lea     bh_flags(%pc),%a0               | (the stage's blocks change: bh_draw looks at them again)
-        moveq   #63,%d0
-0:      clr.l   (%a0)+
-        dbra    %d0,0b
+        bsr     bh_forget                       | (the picture under Pit changes)
         bsr     w2_off
         bsr     item_reset                      | $8426, $A9F9
         clr.l   V_BOFF(%a5)
@@ -2743,37 +2745,13 @@ draw_pit:
 | (clean_src for V_K: when the camera has moved V_PEND is the old one) at the same world line. a0 picture, a1 first line, d2 its ring line, d5 shift,
 | d6 lines, d7 group.
 bh_draw:
-        movem.l %d2/%d6-%d7/%a0-%a1,-(%sp)      | the blocks under the picture all backdrop (their pixels
-        sub.w   V_WINR(%a5),%d2                 | 0): nothing can stand in front of him, the plain drawing
-        add.w   V_DISP(%a5),%d2                 | (d2: the world line of his first line)
-        add.w   %d2,%d6
-        subq.w  #1,%d6                          | d6: his last
-        cmp.w   V_SLINES(%a5),%d6
-        bcc.s   4f
-        lsr.w   #4,%d2
-        lsr.w   #4,%d6
-        sub.w   %d2,%d6                         | rows - 1
-        lsl.w   #4,%d2
-        move.l  V_SGFX(%a5),%a0
-        add.w   %d2,%a0
-        add.w   %d7,%a0                         | his first block
-        moveq   #0,%d2                          | columns - 1: 1 when shifted into the next (not at the
-        tst.w   %d5                             | right edge)
-        beq.s   1f
-        cmp.w   #15,%d7
-        beq.s   1f
-        moveq   #1,%d2
-1:      move.w  %d2,%d7
-2:      bsr     bh_empty
-        bne.s   4f
-        dbra    %d7,2b
-        sub.w   %d2,%a0
-        lea     15(%a0),%a0                     | the next row
-        move.w  %d2,%d7
-        dbra    %d6,2b
-        movem.l (%sp)+,%d2/%d6-%d7/%a0-%a1
-        bra     ds_plain
-4:      movem.l (%sp)+,%d2/%d6-%d7/%a0-%a1
+        move.w  %d2,%d0                         | the key: his first line in the world (bh_hit)
+        sub.w   V_WINR(%a5),%d0
+        add.w   V_DISP(%a5),%d0
+        bsr     bh_hit
+        subq.w  #1,%d1
+        beq.s   bh_kept                         | (the masks as last time)
+        bpl     ds_plain                        | (nothing in front of him, as last time)
         move.l  %a6,-(%sp)
         move.l  V_DLT(%a5),-(%sp)               | (V_DPH and V_DLT are old_list's: kept)
         move.w  V_DPH(%a5),-(%sp)
@@ -2782,15 +2760,25 @@ bh_draw:
         bsr     clean_src
         movem.l (%sp)+,%d2-%d6/%a0-%a1
         add.w   V_DPH(%a5),%d2                  | the source's ring line, and the bytes there from here
-        move.l  V_DLT(%a5),%d4
+        move.l  V_DLT(%a5),%d1
 5:      cmp.w   #RING,%d2
         bcs.s   6f
         sub.w   #RING,%d2
-        sub.l   #RING*LINE,%d4
+        sub.l   #RING*LINE,%d1
         bra.s   5b
-6:      lea     0(%a1,%d4.l),%a6
+6:      lea     0(%a1,%d1.l),%a6
         move.w  (%sp)+,V_DPH(%a5)
         move.l  (%sp)+,V_DLT(%a5)
+bh_filled:
+        bsr     bh_fill
+        subq.w  #1,%d1
+        beq.s   bh_loop
+        move.l  (%sp)+,%a6                      | (nothing in front of him)
+        bra     ds_plain
+bh_kept:
+        move.l  %a6,-(%sp)
+        move.l  %a4,%a6
+bh_loop:                                        | (a6 on the stack, a6 the masks of his lines: bh_fill)
         lea     8(%a1),%a2                      | second group, or a scratch place at the right edge
         move.w  #LINE-8,%a4
         cmp.w   #15,%d7
@@ -2798,22 +2786,14 @@ bh_draw:
         lea     V_SCR(%a5),%a2
         move.w  #-8,%a4
 7:      subq.w  #1,%d6
-8:      move.l  8(%a6),%d3                      | the background that is not the backdrop: the second
-        or.l    12(%a6),%d3                     | group's planes ORed together high, the first's low
-        move.w  %d3,%d2
-        swap    %d3
-        or.w    %d2,%d3
-        swap    %d3
-        move.l  (%a6),%d2
-        or.l    4(%a6),%d2
-        move.w  %d2,%d3
-        swap    %d2
-        or.w    %d2,%d3
-        not.l   %d3
-        moveq   #0,%d0                          | d0: drawn there (rotated as ds_now's: the first
-        move.w  (%a0)+,%d0                      | group low, what spills into the second high)
-        ror.l   %d5,%d0
-        and.l   %d3,%d0
+        tst.w   %d5
+        beq     bh_one
+        cmp.w   #8,%d5
+        bhi     bh_left
+8:      moveq   #0,%d0                          | d0: drawn there (rotated as ds_now's: the first
+        move.w  (%a0)+,%d0                      | group low, what spills into the second high), not
+        ror.l   %d5,%d0                         | where the background has colour
+        and.l   (%a6)+,%d0
         move.l  %d0,%d3                         | d3: kept (first low), d4: kept in the second
         not.l   %d3
         swap    %d3
@@ -2835,36 +2815,178 @@ bh_draw:
         and.w   %d4,(%a2)+
         lea     LINE-8(%a1),%a1
         add.w   %a4,%a2
-        lea     LINE(%a6),%a6
+        dbra    %d6,8b
+        move.l  (%sp)+,%a6
+        rts
+bh_one:                                         | not shifted: the first word only (half the time)
+        move.w  (%a0)+,%d0
+        move.l  (%a6)+,%d3
+        and.w   %d3,%d0
+        move.w  %d0,%d3
+        not.w   %d3
+        .rept   3
+        move.w  (%a0)+,%d1
+        and.w   %d0,%d1
+        and.w   %d3,(%a1)
+        or.w    %d1,(%a1)+
+        .endr
+        addq.w  #2,%a0
+        and.w   %d3,(%a1)+
+        lea     LINE-8(%a1),%a1
+        dbra    %d6,bh_one
+        move.l  (%sp)+,%a6
+        rts
+bh_left:                                        | shifts 9-15 as 7-1 to the left (fewer cycles): the first
+        neg.w   %d5                             | group high, the second low, the masks swapped to match
+        add.w   #16,%d5
+8:      moveq   #0,%d0
+        move.w  (%a0)+,%d0
+        lsl.l   %d5,%d0
+        move.l  (%a6)+,%d3
+        swap    %d3
+        and.l   %d3,%d0
+        move.l  %d0,%d3                         | d4: kept in the second, d3: kept in the first
+        not.l   %d3
+        move.w  %d3,%d4
+        swap    %d3
+        .rept   3
+        moveq   #0,%d1
+        move.w  (%a0)+,%d1
+        lsl.l   %d5,%d1
+        and.l   %d0,%d1
+        and.w   %d4,(%a2)
+        or.w    %d1,(%a2)+
+        swap    %d1
+        and.w   %d3,(%a1)
+        or.w    %d1,(%a1)+
+        .endr
+        addq.w  #2,%a0
+        and.w   %d4,(%a2)+
+        and.w   %d3,(%a1)+
+        lea     LINE-8(%a1),%a1
+        add.w   %a4,%a2
         dbra    %d6,8b
         move.l  (%sp)+,%a6
         rts
 
-| bh_draw: block (a0)+ (the map's byte) all backdrop? Z set if so. Each block is looked at once a stage
-| (bh_flags: its 128 bytes ORed). Uses d0, d1, a1.
-bh_empty:
-        moveq   #0,%d0
-        move.b  (%a0)+,%d0
-        lea     bh_flags(%pc),%a1
-        move.b  0(%a1,%d0.w),%d1
-        bne.s   8f
-        move.w  %d0,-(%sp)
-        move.l  V_SMT(%a5),%a1
-        lsl.w   #7,%d0
-        add.w   %d0,%a1
-        moveq   #0,%d1
+| the masks kept for Pit (bh_hit, bh_fill) forgotten: the picture under him changes (a new stage, a room)
+bh_forget:
+        clr.l   V_BHKEY+4(%a5)
+        clr.l   V_BHKEY+12(%a5)
+        lea     V_BHT(%a5),%a0
         moveq   #31,%d0
-3:      or.l    (%a1)+,%d1
-        dbra    %d0,3b
-        move.w  (%sp)+,%d0
-        lea     bh_flags(%pc),%a1
-        tst.l   %d1
-        sne     %d1                             | (0 or -1: 1 empty, 2 not)
-        neg.b   %d1
-        addq.b  #1,%d1
-        move.b  %d1,0(%a1,%d0.w)
-8:      cmp.b   #1,%d1
+0:      move.l  #-1,(%a0)+
+        dbra    %d0,0b
         rts
+| bh_draw, bh_room: what is known for slot d4 with key d0 (his first line), d6 lines, group d7? d1: 0
+| nothing, 1 his lines' masks at a4, 2 nothing in front of him (the plain drawing). Uses a2.
+bh_hit:
+        moveq   #1,%d1
+        and.b   %d4,%d1
+        lea     V_BHKEY(%a5),%a2
+        lsl.w   #3,%d1
+        add.w   %d1,%a2
+        move.l  %a2,V_BHKP(%a5)
+        move.w  %d0,V_BHKL(%a5)
+        moveq   #31,%d1
+        and.w   %d0,%d1
+        lsl.w   #2,%d1
+        lea     V_BHM(%a5),%a4
+        add.w   %d1,%a4
+        moveq   #0,%d1
+        cmp.w   (%a2),%d0
+        bne.s   9f
+        cmp.w   2(%a2),%d6
+        bne.s   9f
+        cmp.w   4(%a2),%d7
+        bne.s   9f
+        move.w  6(%a2),%d1
+9:      rts
+| bh_fill: his lines' masks for bh_hit's key, d6 lines, group d7, from the clean copy at a6. The background at
+| a place does not change, so each line's mask is kept (V_BHM at line & 31, tagged in V_BHT, both twice: a
+| picture reads them straight on) and only lines not seen before are read: Pit standing or walking along a
+| block reads none, and jumping only the lines he reaches. d1: 1 the masks at a6, 2 none with colour (the
+| plain drawing); kept for the key (bh_key). Uses d0-d3, a2, a4.
+bh_fill:
+        movem.l %d4-%d7/%a3,-(%sp)
+        move.w  V_BHKL(%a5),%d0
+        moveq   #31,%d1
+        and.w   %d0,%d1
+        and.w   #0x0FFF,%d0
+        ror.w   #4,%d7
+        or.w    %d7,%d0                         | d0: the first line's tag
+        lea     V_BHT(%a5),%a3
+        add.w   %d1,%a3
+        add.w   %d1,%a3
+        lea     V_BHM(%a5),%a4
+        moveq   #32,%d7
+        sub.w   %d1,%d7                         | d7: lines to the first copy's end
+        lsl.w   #2,%d1
+        add.w   %d1,%a4
+        move.l  %a4,-(%sp)
+        move.l  %a6,%a2
+        moveq   #-1,%d4                         | d4: all the masks ANDed
+        move.w  %d6,%d1
+        subq.w  #1,%d1
+        move.w  #128,%d5                        | d5, d6: the other copy, after the first, then before
+        moveq   #64,%d6
+1:      cmp.w   (%a3),%d0
+        beq.s   3f
+        move.l  8(%a2),%d3                      | the background that is not the backdrop: the second
+        or.l    12(%a2),%d3                     | group's planes ORed together high, the first's low
+        move.w  %d3,%d2
+        swap    %d3
+        or.w    %d2,%d3
+        swap    %d3
+        move.l  (%a2),%d2
+        or.l    4(%a2),%d2
+        move.w  %d2,%d3
+        swap    %d2
+        or.w    %d2,%d3
+        not.l   %d3
+        move.w  %d0,(%a3)
+        move.w  %d0,0(%a3,%d6.w)
+        move.l  %d3,(%a4)
+        move.l  %d3,0(%a4,%d5.w)
+3:      and.l   (%a4)+,%d4
+        addq.w  #2,%a3
+        addq.w  #1,%d0
+        lea     LINE(%a2),%a2
+        subq.w  #1,%d7
+        bne.s   4f
+        neg.w   %d5
+        neg.w   %d6
+4:      dbra    %d1,1b
+        move.l  (%sp)+,%a6
+        moveq   #1,%d1
+        not.l   %d4
+        bne.s   5f
+        moveq   #2,%d1
+5:      movem.l (%sp)+,%d4-%d7/%a3
+| bh_hit's key kept with what is known (d1). Uses a2.
+bh_key:
+        move.l  V_BHKP(%a5),%a2
+        move.w  V_BHKL(%a5),(%a2)+
+        move.w  %d6,(%a2)+
+        move.w  %d7,(%a2)+
+        move.w  %d1,(%a2)
+        rts
+
+| ds_now for Pit in a chamber of World 1 or 3 (the NES's $0722 bit 7 there, as in the upright stages; not in
+| World 2's rooms or the fortress): the backdrop read from buffer 1 at the same place, which holds the room
+| without sprites. Registers as bh_draw's, d2 the window line.
+bh_room:
+        move.w  %d2,%d0                         | (the key: the window line; bh_forget as the room starts
+        bsr     bh_hit                          | and ends)
+        subq.w  #1,%d1
+        beq     bh_kept
+        bpl     ds_plain
+        move.l  %a6,-(%sp)
+        move.l  %a1,%a6
+        sub.l   V_WIN(%a5),%a6
+        add.l   V_PWIN(%a5),%a6
+        bra     bh_filled
+
 
 | d3 = NES screen line -> ST line in the window (the view starts at NES line 32; lag of the display)
 nes_row:
@@ -3063,11 +3185,20 @@ ds_now:
         lea     LINE-16(%a2),%a2
         dbra    %d0,3b
 31:
+.ifdef NOBH
+        bra     ds_plain                        | (a check build: Pit always in front, to time the difference)
+.endif
         cmp.w   #2,V_PRIS(%a5)                  | an upright stage: Pit (slots 0, 1) is behind the background,
-        bne.s   37f                             | as on the NES (his sprites' priority bit, $20)
+        bne.s   38f                             | as on the NES (his sprites' priority bit, $20)
         moveq   #0x7E,%d0
         and.b   %d4,%d0
         beq     bh_draw
+        bra.s   37f
+38:     tst.w   V_RBHON(%a5)                    | a chamber of World 1 or 3: the same against buffer 1,
+        beq.s   37f                             | the room's clean copy
+        moveq   #0x7E,%d0
+        and.b   %d4,%d0
+        beq     bh_room
 37:
 ds_plain:
 .ifdef BLIT
@@ -3456,6 +3587,8 @@ stage_done_far:
         bra     stage_done
 corridor_far:
         bra     corridor
+bh_forget_far:
+        bra     bh_forget
 stage_no_far:
         bra     stage_no
 frame_end_far:

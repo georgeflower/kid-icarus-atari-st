@@ -323,10 +323,10 @@ the port should work towards two more versions, chosen at start-up or built sepa
 
 ## 6. Since Pit went behind the stage's picture
 
-- Done: World 2's enemies are an overlay (`OVLW.DAT`): the program is 107,532 bytes, about 2.7 KB under
-  where EmuTOS 512k stops starting it.
-- Done: Pit is drawn the plain way when the blocks under him hold only backdrop.
-- Left: the crowded scenes still lose more frames than before Pit went behind (hopper 16 of 100, was
-  10; crawler 16 of 700, was 0; w3_50 34 of 1129, was 7). Pit behind the background in World 2, the
-  sky, the fortresses and the chambers.
-
+- Done: World 2's enemies are an overlay (`OVLW.DAT`).
+- Done: Pit goes behind the pools and walls of the chambers in Worlds 1 and 3, as on the NES. World 2,
+  its rooms, the fortresses and the sky do not do it on the NES (checked: no priority bit there).
+- Done: the background under Pit is kept per line (a ring of masks), so it is read only where he has
+  not been: Pit-behind now costs 1 to 3 lost frames in most crowded scenes (crawler 6 of 700, was 16;
+  hopper 16 of 100, 13 without it), 12 in w3_50 (24 of 1129, was 34), where Pit jumps all the time.
+- Left: the remaining frames lost in the crowded scenes are the sprites' general load, not Pit-behind.

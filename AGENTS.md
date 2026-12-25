@@ -1153,16 +1153,22 @@ damage, a table), read it from the disassembly rather than guessing.
   Space or Alt = fire. Esc or Tab opens the NES's pause screen (`pause.s`); in it, Esc or Tab goes back
   (the stage is drawn again by `stage_view`), Q leaves the game. Return is SELECT (the hammer in hand or
   away, in the fortress). `read_pad` in `main.s` turns this into NES pad bits.
-- **Pit behind the stage's picture** (Worlds 1 and 3): the NES gives Pit's sprites the priority bit
-  (`$20`, seen in OAM in every frame of the flock and 3-1 tests), so bushes, pillars and the ground's
-  edge stand in front of him. `bh_draw` (`ds_now` for slots 0 and 1 in an upright stage) draws him only
-  where the background is ST colour 0, read from a buffer with no sprites at the same world line
-  (`clean_src` for `V_K`). A background colour that maps to black does not hide him. It costs about
-  140 cycles a line of Pit more than the plain drawing (the background's four planes read as two longs
-  per group), so first the blocks under the picture are looked up in the map (`V_SGFX`, as `render_line`
-  does): when each is all backdrop (`bh_flags`, a byte a block, 128 bytes ORed the first time it is
-  asked, cleared by `new_stage`) the plain drawing is used (`ds_plain`). Not in World 2 or the sky (their buffers hold
-  no clean copy) nor in the fortress and rooms.
+- **Pit behind the stage's picture** (Worlds 1 and 3 and their chambers): the NES gives Pit's sprites the
+  priority bit when `$0722` has bit 7 (`$C4DF`): set in Worlds 1 and 3, their chambers and the corridor,
+  clear in World 2 (its rooms too), the fortresses and the sky (checked in OAM). So bushes, pillars, the
+  ground's edge and the rooms' pools stand in front of him. `bh_draw` (`ds_now` for slots 0 and 1 in an
+  upright stage) draws him only where the background is ST colour 0, read from a buffer with no sprites
+  at the same world line (`clean_src` for `V_K`); in a chamber (`bh_room`, `V_RBHON`) from buffer 1, the
+  room's clean copy, at the same place. A background colour that maps to black does not hide him. The
+  background at a place does not change, so each line's mask (the four planes ORed, inverted, two groups
+  in a long) is kept in a ring of 32 lines tagged with group and world line (`V_BHM`, `V_BHT`, stored
+  twice so a picture reads straight through), and each of Pit's two pictures keeps its last key (line,
+  lines, group: `V_BHKEY`): standing or walking along a block reads no background, a jump only the lines
+  newly reached, and a picture with no colour under it takes the plain drawing (`ds_plain`). The drawing
+  has `ds_plain`'s three cases (one word unshifted, right shifts 1-8, 9-15 as 7-1 to the left).
+  `bh_forget` clears it all (a new stage, into and out of a room). `make NOBH=1` (`pit_test.py` takes it
+  from the environment) leaves Pit in front, to time the difference. The stages' blocks share ST colours
+  1-7 with the sprites (1-1 has 2,228 such pixels), so plane 3 alone cannot tell colour from backdrop.
 - **A scroll step put off** (`step_late`, `V_DEFER`, not on the STE): when the camera has moved, the next
   buffer's sprites are all drawn at the frame's end (`sprite_queue`), and a late frame showed that
   buffer half drawn: on 1-2's platforms the platform, a Monoeye or half of Pit went missing every other
