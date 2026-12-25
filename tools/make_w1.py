@@ -1063,7 +1063,7 @@ def add_pack(num, name, data):
     World 2's fortress, 10-11 the worlds' own pictures, 12-14 World 3's stages, 15 its pictures, 16 its
     rooms, 17 its fortress, 18 the entry screen, 19 the fortress's code (an overlay, made by the Makefile:
     data None), 20 the sky stage, 21 the sky enemies' pictures, 22 the sky's code, 23 the pause screen, 24 the
-    ending's movie, 25 the credits."""
+    ending's movie, 25 the credits, 26 World 2's enemies' code (an overlay, as 19 and 22)."""
     PACKS[num] = (name, None if data is None else bytes(data))
 
 
@@ -1408,6 +1408,7 @@ def main():
                            (17 + 1, "ENTRY.DAT"))
     add_pack(19, "OVLF.DAT", None)              # the fortress's overlay: the Makefile makes it from the link
     add_pack(22, "OVLS.DAT", None)
+    add_pack(26, "OVLW.DAT", None)              # World 2's enemies (the overlay of w2enemy.s)
     words(L, "crystal_gfx", [compose(w1, [(0x99, 0, 0, 0)], 8, nes_pal[16:20], base)],
           "a protective crystal ($D93D: tile $99, palette 0)")
     words(L, "hud_gfx", hud, "digits, heart, health box")

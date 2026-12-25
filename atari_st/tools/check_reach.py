@@ -52,7 +52,7 @@ def check_displacements(listing: Path, symbols: dict[str, int]) -> tuple[list[st
         if found:
             name = (found.group(1) or found.group(2) or found.group(3)).lstrip(".")
             section = name if name in ("text", "data", "bss", "rodata", "text.late") else "other"
-            if name in ("text.ovlf", "text.ovls") and name[5:] + "_start" in symbols:
+            if name in ("text.ovlf", "text.ovls", "text.ovlw") and name[5:] + "_start" in symbols:
                 section = name                  # an overlay: offsets from its first label
                 base[name] = symbols[name[5:] + "_start"]
             continue

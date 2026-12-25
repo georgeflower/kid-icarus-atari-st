@@ -1,3 +1,9 @@
+| World 2's enemies are an overlay (OVLW.DAT, pack 26: ovl_load from w2_start): read into ovl_area
+| for World 2's stages only. What other parts of the game call stays in the program (at the end).
+.ifdef DISKDATA
+        .section .text.ovlw,"ax"                | (the play build only: elsewhere in the program as before)
+ovlw_start:
+.endif
 | World 2's enemies (bank 2 $9B17 on: the walkers' slots $A597, the second group $9F30, the shot $A327, the
 | stage's item $AA07). They are World 1's kinds in new clothes: the same slots, samples, hits and ends
 | (enemies.s), but the camera moves sideways, so each loses the camera's step from its x ($9F17) where
@@ -235,7 +241,7 @@ w2_shot:
         addq.b  #6,%d2
         move.b  3(%a2),%d3
         addq.b  #4,%d3
-        bsr     sample_at
+        bsr     sample_at_far
         move.w  V_SCROLLED(%a5),%d1             | $9F17
         sub.b   %d1,3(%a2)
         cmp.b   #0x40,%d0
@@ -261,13 +267,6 @@ w2_shot:
 
 | $04D1, the screen the types are taken by: $1B (the camera's screen and one) as the frame before left
 | it (the NES sets it when it builds a screen or a column, after the frame's objects)
-w2_screen:
-        move.w  V_CX(%a5),%d0
-        sub.w   V_SCROLLED(%a5),%d0
-        lsr.w   #8,%d0
-        addq.w  #1,%d0
-        rts
-
 | $9F30: the second group (V_G2, as $0760-$079F). With all four slots free they get the type of the
 | camera's screen ($BC3F by $04D1; 13: none), at most four times running ($DCD5), and wait at (154, 247);
 | else each runs by its type.
@@ -279,7 +278,7 @@ w2_group:
         or.b    32+E_FL(%a2),%d0
         or.b    48+E_FL(%a2),%d0
         bne.s   5f
-        bsr.s   w2_screen
+        bsr     w2_screen
         move.w  V_WCOLS(%a5),%d1                | (the group's list follows the walkers': screens + 2 each)
         lsr.w   #4,%d1
         addq.w  #2,%d1
@@ -403,41 +402,6 @@ w2g_hit:                                        | (the second group's hit: $A414
 
 | $A08A: its timer ($0706): from $80 up one a frame while rising (the y speed is its top nibble), at $F8
 | it turns (timer and both speeds 1), then up to $78 while falling
-w2h_hop:
-        move.b  6(%a2),%d0
-        bmi.s   1f
-        bne.s   2f
-        move.w  %d7,%d1                         | $A091: resting (it never is: for the record)
-        lsl.b   #4,%d1
-        add.b   FC(%a5),%d1
-        and.b   #0x3F,%d1
-        bne.s   9f
-        move.b  #0x40,E_VX(%a2)
-        move.b  PX(%a5),%d1
-        cmp.b   E_X(%a2),%d1
-        bcc.s   3f
-        move.b  #0xB0,E_VX(%a2)
-3:      move.b  #0x80,6(%a2)
-9:      rts
-1:      addq.b  #1,%d0                          | $A070
-        move.b  %d0,6(%a2)
-        cmp.b   #0xF8,%d0
-        bcc.s   4f
-        and.b   #0xF0,%d0
-        move.b  %d0,E_VY(%a2)
-        rts
-4:      move.b  #1,6(%a2)                       | $A083
-        move.b  #1,E_VX(%a2)
-        move.b  #1,E_VY(%a2)
-        rts
-2:      cmp.b   #0x78,%d0                       | $A051
-        bcc.s   5f
-        addq.b  #1,%d0
-5:      move.b  %d0,6(%a2)
-        and.b   #0xF0,%d0
-        move.b  %d0,E_VY(%a2)
-        rts
-
 | $A03C, $9FBC: it starts
 w2h_wait:
         move.w  %d7,%d0
@@ -793,26 +757,6 @@ w2_thief:
         subq.b  #1,G_FL(%a2)
 9:      rts
 
-w2t_steal:                                      | $A16B
-        tst.b   G_FL(%a2)
-        bne.s   9f
-        move.b  #0x7F,G_FL(%a2)
-        snd     1,0x20
-        moveq   #2,%d1
-        lea     V_WKIND(%a5),%a0
-1:      move.b  0(%a0,%d1.w),%d0
-        move.b  %d0,%d2
-        and.b   #0xF0,%d2
-        bne.s   2f
-        and.w   #0x0F,%d0
-        bne.s   3f
-2:      dbra    %d1,1b
-9:      rts
-3:      lea     V_WEAP(%a5),%a0
-        and.b   #0x0F,-1(%a0,%d0.w)
-        or.b    #0x80,-1(%a0,%d0.w)
-        rts
-
 w2t_wait:                                       | $A136
         move.w  %d7,%d0
         lsl.b   #5,%d0
@@ -1067,3 +1011,71 @@ w2ta_wait:                                      | $A78A
         clr.b   8(%a2)
         addq.b  #1,E_FL(%a2)
 9:      rts
+
+| Kept in the program: w2_screen (item.s), w2h_hop (the sky's enemies), w2t_steal (World 3's thief).
+        .text
+w2_screen:
+        move.w  V_CX(%a5),%d0
+        sub.w   V_SCROLLED(%a5),%d0
+        lsr.w   #8,%d0
+        addq.w  #1,%d0
+        rts
+
+
+w2h_hop:
+        move.b  6(%a2),%d0
+        bmi.s   1f
+        bne.s   2f
+        move.w  %d7,%d1                         | $A091: resting (it never is: for the record)
+        lsl.b   #4,%d1
+        add.b   FC(%a5),%d1
+        and.b   #0x3F,%d1
+        bne.s   9f
+        move.b  #0x40,E_VX(%a2)
+        move.b  PX(%a5),%d1
+        cmp.b   E_X(%a2),%d1
+        bcc.s   3f
+        move.b  #0xB0,E_VX(%a2)
+3:      move.b  #0x80,6(%a2)
+9:      rts
+1:      addq.b  #1,%d0                          | $A070
+        move.b  %d0,6(%a2)
+        cmp.b   #0xF8,%d0
+        bcc.s   4f
+        and.b   #0xF0,%d0
+        move.b  %d0,E_VY(%a2)
+        rts
+4:      move.b  #1,6(%a2)                       | $A083
+        move.b  #1,E_VX(%a2)
+        move.b  #1,E_VY(%a2)
+        rts
+2:      cmp.b   #0x78,%d0                       | $A051
+        bcc.s   5f
+        addq.b  #1,%d0
+5:      move.b  %d0,6(%a2)
+        and.b   #0xF0,%d0
+        move.b  %d0,E_VY(%a2)
+        rts
+
+
+w2t_steal:                                      | $A16B
+        tst.b   G_FL(%a2)
+        bne.s   9f
+        move.b  #0x7F,G_FL(%a2)
+        snd     1,0x20
+        moveq   #2,%d1
+        lea     V_WKIND(%a5),%a0
+1:      move.b  0(%a0,%d1.w),%d0
+        move.b  %d0,%d2
+        and.b   #0xF0,%d2
+        bne.s   2f
+        and.w   #0x0F,%d0
+        bne.s   3f
+2:      dbra    %d1,1b
+9:      rts
+3:      lea     V_WEAP(%a5),%a0
+        and.b   #0x0F,-1(%a0,%d0.w)
+        or.b    #0x80,-1(%a0,%d0.w)
+        rts
+
+

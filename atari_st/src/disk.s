@@ -12,10 +12,11 @@
 | d0.w = a pack's number (0-2 World 1's stages, 3 its fortress, 4-6 World 2's stages, 7 the title, 8 World
 | 2's rooms, 9 World 2's fortress, 10-11 and 15 the worlds' pictures, 12-14 World 3's stages, 16 its
 | rooms, 17 its fortress, 18 the entry screen, 19 the fortress's code, 20 the sky stage, 21 sky enemies'
-| pictures, 22 the sky's code, 23 the pause screen, 24 the ending's movie, 25 the credits) -> a0 = its
+| pictures, 22 the sky's code, 23 the pause screen, 24 the ending's movie, 25 the credits, 26 World 2's
+| enemies' code) -> a0 = its
 | bytes, a2 = their end.
 | Uses d0, d1.
-| d0.w = an overlay's pack (19 the fortress's code, 22 the sky's): unless there already, read and unpacked into
+| d0.w = an overlay's pack (19 the fortress's code, 22 the sky's, 26 World 2's enemies): unless there already, read and unpacked into
 | ovl_area (link_ovl.ld). Only the play build has overlays; elsewhere their code is in the program.
 ovl_load:
 .ifdef DISKDATA

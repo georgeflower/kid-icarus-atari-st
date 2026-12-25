@@ -1159,7 +1159,9 @@ damage, a table), read it from the disassembly rather than guessing.
   where the background is ST colour 0, read from a buffer with no sprites at the same world line
   (`clean_src` for `V_K`). A background colour that maps to black does not hide him. It costs about
   140 cycles a line of Pit more than the plain drawing (the background's four planes read as two longs
-  per group). Not in World 2 or the sky (their buffers hold
+  per group), so first the blocks under the picture are looked up in the map (`V_SGFX`, as `render_line`
+  does): when each is all backdrop (`bh_flags`, a byte a block, 128 bytes ORed the first time it is
+  asked, cleared by `new_stage`) the plain drawing is used (`ds_plain`). Not in World 2 or the sky (their buffers hold
   no clean copy) nor in the fortress and rooms.
 - **A scroll step put off** (`step_late`, `V_DEFER`, not on the STE): when the camera has moved, the next
   buffer's sprites are all drawn at the frame's end (`sprite_queue`), and a late frame showed that
@@ -1167,8 +1169,8 @@ damage, a table), read it from the disassembly rather than guessing.
   frame. Now `show` keeps the buffer shown for one more frame when the beam is already past window line
   120 (and no VBL has come); the next step is then four lines (`V_PENDN` lines pending for the old
   buffer). Estimating the sprites' work instead put off too many steps and left whole frames empty.
-- **Timing with sound**: frames lost with a song playing, as the tests run now: hopper 18 (of 100),
-  platform 19 (of 190), feather 18 (of 350), crawler 15 (of 700), w3_50 31 (of 1129) (Pit behind the
+- **Timing with sound**: frames lost with a song playing, as the tests run now: hopper 16 (of 100),
+  platform 16 (of 190), feather 16 (of 350), crawler 16 (of 700), w3_50 34 (of 1129) (Pit behind the
   stage's picture and `late_ok`; before them 10, 14, 9, 0 and 7), w2_frog 14 (of 632), w2_lava 9 (of 658),
   sky_enemies 0 (of 968), fort_hammer 14 (of 388); the others lose 0 to 2 (the fortress's rooms change
   without loss now: `fort_pre`). In the sideways and fortress scenes that still lose frames the drawing
@@ -1264,7 +1266,12 @@ damage, a table), read it from the disassembly rather than guessing.
   branches from their first labels (`ovlf_start`, `ovls_start`). `fortobj.s`, `fortmore.s` and
   `fortboss.s` (8.2 KB) are loaded by `fort_start`; `skyenemy.s`, sky setup, camera and screen loop
   share the hole (`.text.ovls`, `OVLS.DAT`, pack 22). Pack 21 is the sky's pictures, not its code.
-  `w2_start` loads 22 before any sky-overlay call or stage unpacking. Main code calls each overlay
+  `w2_start` loads 22 before any sky-overlay call or stage unpacking, and for World 2's own stages pack 26
+  (`OVLW.DAT`, `.text.ovlw`): `w2enemy.s`, World 2's enemies (3.2 KB), but `w2_screen`, `w2h_hop` and
+  `w2t_steal`, which the stage's item, the sky and World 3's thief call, stay in the program. The
+  frame calls it through `w2_enemies_far`, it reaches `sample_at` through `sample_at_far`. Only the
+  play build has the section; the test builds keep `w2enemy.s` in `.text` (in the flat link a
+  section of its own put its calls out of reach). Main code calls each overlay
   only in its own world; `new_stage` clears the
   hammer in hand and the eggplant outside one (their code is in the overlay).
   **Keeping under the limit**: new code for one part of the game goes into that part's overlay, not
@@ -1276,8 +1283,8 @@ damage, a table), read it from the disassembly rather than guessing.
   rooms made while Pit goes out and the sprites' empty lines left out, 109,362; 109,382 with the STE's
   variables; 109,910 with the top bands drawn late (a test build at 110,248 still started); 110,150
   with Pit behind the stage's picture and `late_ok` (Medusa's two tables went into the sky's overlay,
-  `skytab.s`, for room); 110,260 with the put-off scroll step. It starts on EmuTOS 512k, but little room
-  is left: the next code for all stages needs something moved out first.
+  `skytab.s`, for room); 110,260 with the put-off scroll step; 107,532 with World 2's enemies an
+  overlay and `bh_flags` (it starts on EmuTOS 512k).
 - Branches across the code: the first code no longer reaches the last with a 16-bit branch either
   (`check_reach.py` says so): such calls go through a stub in the middle (`draw_boss_far`,
   `draw_shop_far`, `nes_row_far`, `draw_sprite_far`, `pw_text_far`, with `snd_stop`, `stage_music` and

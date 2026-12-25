@@ -496,6 +496,7 @@ _start:
         .data
         .even
 vars:           .space  V_SIZE
+bh_flags:       .space  256                     | per block: 0 not looked at, 1 all backdrop, 2 not (bh_draw)
 pit_scratch:    .space  PIT_LINES*10            | Pit in a hurt palette (pit_recol)
 basepage:       .long   0
 old_ssp:        .long   0
@@ -803,7 +804,7 @@ frame:
         bne.w   61f
         tst.w   V_W2(%a5)                       | (the sideways stages' enemies: not yet)
         beq.s   59f
-        bsr     w2_enemies                      | ($9B17 on: w2enemy.s)
+        bsr     w2_enemies_far                  | ($9B17 on: w2enemy.s, an overlay)
         bra.s   60f
 59:
 .ifndef PROF2
@@ -1373,6 +1374,10 @@ stage_no:
 1:      rts
 
 new_stage:
+        lea     bh_flags(%pc),%a0               | (the stage's blocks change: bh_draw looks at them again)
+        moveq   #63,%d0
+0:      clr.l   (%a0)+
+        dbra    %d0,0b
         bsr     w2_off
         bsr     item_reset                      | $8426, $A9F9
         clr.l   V_BOFF(%a5)
@@ -2738,6 +2743,37 @@ draw_pit:
 | (clean_src for V_K: when the camera has moved V_PEND is the old one) at the same world line. a0 picture, a1 first line, d2 its ring line, d5 shift,
 | d6 lines, d7 group.
 bh_draw:
+        movem.l %d2/%d6-%d7/%a0-%a1,-(%sp)      | the blocks under the picture all backdrop (their pixels
+        sub.w   V_WINR(%a5),%d2                 | 0): nothing can stand in front of him, the plain drawing
+        add.w   V_DISP(%a5),%d2                 | (d2: the world line of his first line)
+        add.w   %d2,%d6
+        subq.w  #1,%d6                          | d6: his last
+        cmp.w   V_SLINES(%a5),%d6
+        bcc.s   4f
+        lsr.w   #4,%d2
+        lsr.w   #4,%d6
+        sub.w   %d2,%d6                         | rows - 1
+        lsl.w   #4,%d2
+        move.l  V_SGFX(%a5),%a0
+        add.w   %d2,%a0
+        add.w   %d7,%a0                         | his first block
+        moveq   #0,%d2                          | columns - 1: 1 when shifted into the next (not at the
+        tst.w   %d5                             | right edge)
+        beq.s   1f
+        cmp.w   #15,%d7
+        beq.s   1f
+        moveq   #1,%d2
+1:      move.w  %d2,%d7
+2:      bsr     bh_empty
+        bne.s   4f
+        dbra    %d7,2b
+        sub.w   %d2,%a0
+        lea     15(%a0),%a0                     | the next row
+        move.w  %d2,%d7
+        dbra    %d6,2b
+        movem.l (%sp)+,%d2/%d6-%d7/%a0-%a1
+        bra     ds_plain
+4:      movem.l (%sp)+,%d2/%d6-%d7/%a0-%a1
         move.l  %a6,-(%sp)
         move.l  V_DLT(%a5),-(%sp)               | (V_DPH and V_DLT are old_list's: kept)
         move.w  V_DPH(%a5),-(%sp)
@@ -2802,6 +2838,32 @@ bh_draw:
         lea     LINE(%a6),%a6
         dbra    %d6,8b
         move.l  (%sp)+,%a6
+        rts
+
+| bh_draw: block (a0)+ (the map's byte) all backdrop? Z set if so. Each block is looked at once a stage
+| (bh_flags: its 128 bytes ORed). Uses d0, d1, a1.
+bh_empty:
+        moveq   #0,%d0
+        move.b  (%a0)+,%d0
+        lea     bh_flags(%pc),%a1
+        move.b  0(%a1,%d0.w),%d1
+        bne.s   8f
+        move.w  %d0,-(%sp)
+        move.l  V_SMT(%a5),%a1
+        lsl.w   #7,%d0
+        add.w   %d0,%a1
+        moveq   #0,%d1
+        moveq   #31,%d0
+3:      or.l    (%a1)+,%d1
+        dbra    %d0,3b
+        move.w  (%sp)+,%d0
+        lea     bh_flags(%pc),%a1
+        tst.l   %d1
+        sne     %d1                             | (0 or -1: 1 empty, 2 not)
+        neg.b   %d1
+        addq.b  #1,%d1
+        move.b  %d1,0(%a1,%d0.w)
+8:      cmp.b   #1,%d1
         rts
 
 | d3 = NES screen line -> ST line in the window (the view starts at NES line 32; lag of the display)
@@ -3007,6 +3069,7 @@ ds_now:
         and.b   %d4,%d0
         beq     bh_draw
 37:
+ds_plain:
 .ifdef BLIT
         bra     blit_draw                       | (a blitter: the picture drawn by it)
 .endif
@@ -3507,6 +3570,15 @@ steer_left_far:
         bra     steer_left
 w2h_hop_far:
         bra     w2h_hop
+.ifdef DISKDATA
+w2_enemies_far:                                 | (World 2's enemies are an overlay: out of the frame's reach)
+        bra     w2_enemies
+sample_at_far:
+        bra     sample_at
+.else
+w2_enemies_far = w2_enemies
+sample_at_far = sample_at
+.endif
 w2_sample_far:
         bra     w2_sample
 g_gone_far:

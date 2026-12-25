@@ -26,9 +26,10 @@ SECTIONS
   {
     .ovlf { *(.text.ovlf) }
     .ovls { *(.text.ovls) }
+    .ovlw { *(.text.ovlw) }
   }
 
-  ASSERT(OVL_SIZE == 0 || (SIZEOF(.ovlf) <= OVL_SIZE && SIZEOF(.ovls) <= OVL_SIZE), "an overlay is larger than the hole")
+  ASSERT(OVL_SIZE == 0 || (SIZEOF(.ovlf) <= OVL_SIZE && SIZEOF(.ovls) <= OVL_SIZE && SIZEOF(.ovlw) <= OVL_SIZE), "an overlay is larger than the hole")
 
   /DISCARD/ :
   {

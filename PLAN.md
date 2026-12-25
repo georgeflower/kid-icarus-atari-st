@@ -320,3 +320,13 @@ the port should work towards two more versions, chosen at start-up or built sepa
   draws the sprites and the new rows and columns, which frees time for the crowded screens.
 - **STE DMA sound**: the NES's channels mixed as samples (the pulse duties, the triangle and the noise as
   they sound on the NES) instead of the YM2149's squares and noise; the YM stays for the ST.
+
+## 6. Since Pit went behind the stage's picture
+
+- Done: World 2's enemies are an overlay (`OVLW.DAT`): the program is 107,532 bytes, about 2.7 KB under
+  where EmuTOS 512k stops starting it.
+- Done: Pit is drawn the plain way when the blocks under him hold only backdrop.
+- Left: the crowded scenes still lose more frames than before Pit went behind (hopper 16 of 100, was
+  10; crawler 16 of 700, was 0; w3_50 34 of 1129, was 7). Pit behind the background in World 2, the
+  sky, the fortresses and the chambers.
+
