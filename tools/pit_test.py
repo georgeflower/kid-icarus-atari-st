@@ -161,6 +161,8 @@ def run_nes(rom, steps, frames, start=None, state=None):
                     LEAD_LAGS += 1              # the same, so the ST's script starts that much later
                 continue
             last_fc = nes.ram[0x14]
+            if FILM:                            # --film: each finished frame's picture
+                nes.render(os.path.join(FILM, "nes_%05d.png" % len(FCS)))
             FCS.append(frame_fc)
             PADS.append(b)                      # the pad of each frame the NES finished (the fortress's input)
             fd = nes.ram[0xFD] + nes.ram[0x1A] * 240     # $FD counts 239-0 in each screen, $1A the screens
@@ -230,6 +232,7 @@ RNG = []                                        # the NES's $26 each frame, for 
 RAY_RNG = []                                    # the value returned by Medusa's $AC93 call, when it occurs
 EFS = []                                        # and its $EF (the sound code's random bits)
 FCS = []                                        # the NES's 16-bit frame counter for each completed frame
+FILM = None                                     # --film DIR: the pictures for tools/side_by_side.py
 
 
 def run_st(rom, steps, frames, tos, fc0, start=None, avi=None):
@@ -321,14 +324,20 @@ def main():
                     "tools/scripts/to_1_1.txt, to_1_2.txt)")
     ap.add_argument("--poke", help="ADDR=VAL,... (hex) into the NES's RAM at the start, e.g. 150=1 for a "
                     "feather; the ST gets Pit's items ($014E-$0151) from it")
+    ap.add_argument("--film", help="keep the NES's picture of every finished frame, the ST's run (st.avi) and "
+                    "its frames' VBLs in this folder, for tools/side_by_side.py")
     ap.add_argument("--no-enemies", action="store_true", help="the fortress: its enemies cleared on both")
     ap.add_argument("--sky-motion", action="store_true",
                     help="compare the experimental sky flight build with enemies disabled")
     ap.add_argument("--sky-enemies", action="store_true",
                     help="compare sky-world enemies from a saved sky-world state")
     args = ap.parse_args()
-    global NO_ENEMIES, SKY_MOTION, SKY_ENEMIES
+    global NO_ENEMIES, SKY_MOTION, SKY_ENEMIES, FILM
     NO_ENEMIES = args.no_enemies
+    if args.film:
+        FILM = args.film
+        os.makedirs(FILM, exist_ok=True)
+        args.avi = os.path.join(FILM, "st.avi")
     SKY_MOTION = args.sky_motion
     SKY_ENEMIES = args.sky_enemies
     if SKY_MOTION and not args.state:
@@ -352,6 +361,8 @@ def main():
         if not frames:
             raise SystemExit("no completed NES frames to compare")
     st = run_st(args.rom, steps, frames, args.tos, fc0, start, args.avi)
+    if FILM:
+        open(os.path.join(FILM, "st_vbl.txt"), "w").write("\n".join(str(r[3]) for r in st) + "\n")
     if (SKY_MOTION or SKY_ENEMIES) and len(st) != len(nes):
         raise SystemExit("frame log length mismatch: NES %d, ST %d" % (len(nes), len(st)))
     cam_nes0 = nes[0][2]

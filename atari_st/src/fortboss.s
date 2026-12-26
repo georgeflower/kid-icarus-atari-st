@@ -535,16 +535,16 @@ f_fball:
         tst.b   INV(%a5)
         bne.s   3f
         movem.l %a2-%a3,-(%sp)
-        bsr     touch_pit_far                       | $DA41
+        fcall   touch_pit_far                   | $DA41 (fcall: out of reach in the sky's test build)
         movem.l (%sp)+,%a2-%a3
         tst.b   INV(%a5)
         bne.s   8f
 3:      move.b  E_VY(%a2),%d0                   | $DC12, $DC01
         lea     E_Y(%a2),%a0
-        bsr     step_pos_far
+        fcall   step_pos_far
         move.b  E_VX(%a2),%d0
         lea     E_X(%a2),%a0
-        bsr     step_pos_far
+        fcall   step_pos_far
         clr.b   (%a3)                           | $AB10
         move.b  E_Y(%a2),1(%a3)
         move.b  E_X(%a2),2(%a3)

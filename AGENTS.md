@@ -196,7 +196,8 @@ damage, a table), read it from the disassembly rather than guessing.
   frame counter has passed 127, and at 240 starts the other table and clears the counter (held 128 frames at
   each top); the sparkle on the logo (`$A5CA`/`$A602`, tiles `$92 $94 $93 $AE`, palette 1, behind the
   background) moves with the picture. START: the menu. On the ST in `title.s`: `make_w1.py` keeps the 480
-  lines (sparkle drawn in) as tiles, packed, unpacked into `stage_buf`; the four scroll buffers hold it as a
+  lines (sparkle drawn in, and the port's credit `PORT_CREDIT` on name table 2's row 20 in World 1's
+  font, with "(C)1986 Nintendo" moved down to row 21) as tiles, packed, unpacked into `stage_buf`; the four scroll buffers hold it as a
   stage (two-line steps); fire, Space or Return goes on, Q leaves.
 - **The menu** (area 1): START on name table row 12 and CONTINUE on row 14 from column 13; the cursor is
   sprite tile 9 at x 80 beside the line, moved by SELECT (up and down do nothing); START picks. CONTINUE
@@ -421,6 +422,9 @@ damage, a table), read it from the disassembly rather than guessing.
   compares the second fireball, the boss's whole slot, his health, the burst's round, radius and pieces
   out, and the centurions' arrows; in a shop the ST takes the kind (`$04EB`) and `$3A` from the state. `--avi FILE` records the ST's run, every frame (not fast-forwarded): look at it after
   anything that draws (the comparison does not see the picture).
+  `--film DIR` keeps the NES's picture of every finished frame, the ST's recording and its frames' VBLs,
+  and `tools/side_by_side.py DIR OUT.mp4` makes a film of the two playing the same script side by side
+  (the ST's frame is the AVI frame at its VBL plus an offset found by comparing the pictures).
 - **The fortress's enemies** (bank 5 `$82C4` places them when a room is built, `$82EC` runs them after Pit and
   the arrows, but not on the frame Pit leaves, `$931F`): the room's byte at `$712F` gives the kind in the high
   nibble and a list in the low. A room's build first clears `$0700-$07FF` (`$EF02`: zeros, `$F8` in every
@@ -1102,7 +1106,24 @@ damage, a table), read it from the disassembly rather than guessing.
 - **Sprites in the stages (upright and sideways, the sky too)** are drawn at the start of the next frame
   (`stage_sprites` in `main.s`), right after the VBL, from the top of the picture down (`V_SORT`, `V_Q`,
   a list per band of 8 lines; `ds_flush`), so the drawing runs ahead of the beam and nothing waits for it.
-  `show` only scrolls, sets the screen address and the status. Within a band the one asked for first
+  `show` only scrolls, sets the screen address and the status. The list itself is made at the end of the
+  frame before (`sprite_queue`, `V_SORT` 2), so the frame's start goes straight to the drawing; when the
+  camera has moved in an upright stage, the next buffer is not on screen until the VBL, so its sprites
+  are drawn into it then and there (`V_SORT` 3). Drawing ahead of the beam is not always fast enough: a
+  sprite line costs about as long as the beam takes for a line, and with several Monoeyes high in the
+  picture the beam overtook the drawing, which showed them cut or missing for a frame (seen from 1-1's
+  top; it began when the drawing moved to the frame's start). So in an upright stage with the camera
+  still, `ds_split` (one pass over the bands' lists, about 2,000 cycles) works out from the beam's line
+  and each band's work which bands the beam would reach first, moves that line down past anything that
+  crosses it, and `ds_late` draws those top bands after the logic and the scroll, once each old one to
+  take off and new one to draw is either still far enough below the beam that the drawing gets there
+  first or behind the beam already (`late_ok`: the work before it counted in full for the first, short
+  for the second): they show a frame later, but whole. (A fixed wait to line 128 let the drawing catch
+  up with the beam when the bands above were empty: in `pit_enemies` Pit and the snakes went missing
+  for 80 frames in a row; waiting for the lowest one cost many frames.) If the camera moved meanwhile only their old ones are taken off. A fuller analysis (each band's
+  old ones counted apart) cost 7,000 cycles a frame and many more lost frames; a limit on how far down
+  the split may go left the cuts in (a line of Monoeyes reaches down the picture). It costs the crowded
+  scenes some frames (see the timing below). Within a band the one asked for first
   (Pit) comes last, in front. In the upright stages the four buffers hold one picture, so what a sprite
   covered is not saved: it comes from a buffer with no sprites at the same world line (`rs_clean`,
   `clean_src`; a slot then holds its lines with bit 15 set, bit 14 for one word wide, its address and its
@@ -1132,8 +1153,31 @@ damage, a table), read it from the disassembly rather than guessing.
   Space or Alt = fire. Esc or Tab opens the NES's pause screen (`pause.s`); in it, Esc or Tab goes back
   (the stage is drawn again by `stage_view`), Q leaves the game. Return is SELECT (the hammer in hand or
   away, in the fortress). `read_pad` in `main.s` turns this into NES pad bits.
-- **Timing with sound**: frames lost with a song playing, as the tests run now: hopper 2 (of 100),
-  platform 12 (of 190), feather 1 (of 350), w3_50 1 (of 1129), w2_frog 12 (of 632), w2_lava 8 (of 658),
+- **Pit behind the stage's picture** (Worlds 1 and 3 and their chambers): the NES gives Pit's sprites the
+  priority bit when `$0722` has bit 7 (`$C4DF`): set in Worlds 1 and 3, their chambers and the corridor,
+  clear in World 2 (its rooms too), the fortresses and the sky (checked in OAM). So bushes, pillars, the
+  ground's edge and the rooms' pools stand in front of him. `bh_draw` (`ds_now` for slots 0 and 1 in an
+  upright stage) draws him only where the background is ST colour 0, read from a buffer with no sprites
+  at the same world line (`clean_src` for `V_K`); in a chamber (`bh_room`, `V_RBHON`) from buffer 1, the
+  room's clean copy, at the same place. A background colour that maps to black does not hide him. The
+  background at a place does not change, so each line's mask (the four planes ORed, inverted, two groups
+  in a long) is kept in a ring of 32 lines tagged with group and world line (`V_BHM`, `V_BHT`, stored
+  twice so a picture reads straight through), and each of Pit's two pictures keeps its last key (line,
+  lines, group: `V_BHKEY`): standing or walking along a block reads no background, a jump only the lines
+  newly reached, and a picture with no colour under it takes the plain drawing (`ds_plain`). The drawing
+  has `ds_plain`'s three cases (one word unshifted, right shifts 1-8, 9-15 as 7-1 to the left).
+  `bh_forget` clears it all (a new stage, into and out of a room). `make NOBH=1` (`pit_test.py` takes it
+  from the environment) leaves Pit in front, to time the difference. The stages' blocks share ST colours
+  1-7 with the sprites (1-1 has 2,228 such pixels), so plane 3 alone cannot tell colour from backdrop.
+- **A scroll step put off** (`step_late`, `V_DEFER`, not on the STE): when the camera has moved, the next
+  buffer's sprites are all drawn at the frame's end (`sprite_queue`), and a late frame showed that
+  buffer half drawn: on 1-2's platforms the platform, a Monoeye or half of Pit went missing every other
+  frame. Now `show` keeps the buffer shown for one more frame when the beam is already past window line
+  120 (and no VBL has come); the next step is then four lines (`V_PENDN` lines pending for the old
+  buffer). Estimating the sprites' work instead put off too many steps and left whole frames empty.
+- **Timing with sound**: frames lost with a song playing, as the tests run now: hopper 16 (of 100),
+  platform 16 (of 190), feather 16 (of 350), crawler 16 (of 700), w3_50 34 (of 1129) (Pit behind the
+  stage's picture and `late_ok`; before them 10, 14, 9, 0 and 7), w2_frog 14 (of 632), w2_lava 9 (of 658),
   sky_enemies 0 (of 968), fort_hammer 14 (of 388); the others lose 0 to 2 (the fortress's rooms change
   without loss now: `fort_pre`). In the sideways and fortress scenes that still lose frames the drawing
   is most of it: about 500 cycles a sprite line sideways (saving and drawing), 400 in the fortress, and
@@ -1228,7 +1272,12 @@ damage, a table), read it from the disassembly rather than guessing.
   branches from their first labels (`ovlf_start`, `ovls_start`). `fortobj.s`, `fortmore.s` and
   `fortboss.s` (8.2 KB) are loaded by `fort_start`; `skyenemy.s`, sky setup, camera and screen loop
   share the hole (`.text.ovls`, `OVLS.DAT`, pack 22). Pack 21 is the sky's pictures, not its code.
-  `w2_start` loads 22 before any sky-overlay call or stage unpacking. Main code calls each overlay
+  `w2_start` loads 22 before any sky-overlay call or stage unpacking, and for World 2's own stages pack 26
+  (`OVLW.DAT`, `.text.ovlw`): `w2enemy.s`, World 2's enemies (3.2 KB), but `w2_screen`, `w2h_hop` and
+  `w2t_steal`, which the stage's item, the sky and World 3's thief call, stay in the program. The
+  frame calls it through `w2_enemies_far`, it reaches `sample_at` through `sample_at_far`. Only the
+  play build has the section; the test builds keep `w2enemy.s` in `.text` (in the flat link a
+  section of its own put its calls out of reach). Main code calls each overlay
   only in its own world; `new_stage` clears the
   hammer in hand and the eggplant outside one (their code is in the overlay).
   **Keeping under the limit**: new code for one part of the game goes into that part's overlay, not
@@ -1238,7 +1287,10 @@ damage, a table), read it from the disassembly rather than guessing.
   The sky overlay and external pause pack brought it to 107,444 bytes; with the sprites drawn at the
   frame's start, the band lists and the sky's trimmed pictures it is 108,624; with the fortress's
   rooms made while Pit goes out and the sprites' empty lines left out, 109,362; 109,382 with the STE's
-  variables.
+  variables; 109,910 with the top bands drawn late (a test build at 110,248 still started); 110,150
+  with Pit behind the stage's picture and `late_ok` (Medusa's two tables went into the sky's overlay,
+  `skytab.s`, for room); 110,260 with the put-off scroll step; 107,532 with World 2's enemies an
+  overlay and `bh_flags` (it starts on EmuTOS 512k).
 - Branches across the code: the first code no longer reaches the last with a 16-bit branch either
   (`check_reach.py` says so): such calls go through a stub in the middle (`draw_boss_far`,
   `draw_shop_far`, `nes_row_far`, `draw_sprite_far`, `pw_text_far`, with `snd_stop`, `stage_music` and

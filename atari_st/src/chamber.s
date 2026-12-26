@@ -97,6 +97,10 @@ chamber:
         move.w  %d0,V_FHUD+2(%a5)
         move.w  %d0,V_FHUD+4(%a5)
         bsr     room_copies
+        clr.w   V_RBHON(%a5)                    | Pit behind the room's picture: Worlds 1 and 3 ($0722 bit 7;
+        tst.w   V_RW2(%a5)                      | World 2's rooms leave it clear)
+        seq     V_RBHON+1(%a5)
+        bsr     bh_forget_far
         move.l  V_WIN(%a5),%a0                  | buffer 3 shown
         bsr     set_base_far
         move.w  #0x99,V_PY(%a5)                 | $81C2: Pit at (153, 200) facing left
@@ -222,6 +226,8 @@ r_dead: bsr     r_show
         clr.l   V_BOFF(%a5)
         clr.l   V_BOFF+4(%a5)
         clr.w   V_PRIS(%a5)
+        clr.w   V_RBHON(%a5)
+        bsr     bh_forget_far
         clr.w   V_SLOFF(%a5)
         move.w  (%sp)+,V_SROWS(%a5)
         move.l  (%sp)+,V_SCOLL(%a5)
@@ -233,6 +239,8 @@ r_leave:
         clr.l   V_BOFF(%a5)                     | (the stage's buffers: no rings moved, sprites saved)
         clr.l   V_BOFF+4(%a5)
         clr.w   V_PRIS(%a5)
+        clr.w   V_RBHON(%a5)
+        bsr     bh_forget_far
         clr.w   V_SLOFF(%a5)
 
         move.w  (%sp)+,V_SROWS(%a5)             | back to the stage ($8212)

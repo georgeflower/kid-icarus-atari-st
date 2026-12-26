@@ -37,7 +37,7 @@ LD := $(TOOLCHAIN_PREFIX)ld
 OBJCOPY := $(TOOLCHAIN_PREFIX)objcopy
 NM := $(TOOLCHAIN_PREFIX)nm
 
-ASFLAGS := -m68000 -I $(BUILD_DIR)/generated -I $(SRC_DIR) $(TARGET_FLAGS) $(if $(STEDGE),--defsym STEDGE=1) $(if $(W2FINE),--defsym W2FINE=1) $(if $(NOBEAM),--defsym NOBEAM=1) $(if $(NOSND),--defsym NOSND=1) $(if $(PROF),--defsym PROF$(PROF)=1) $(if $(START_STAGE),--defsym START_STAGE=$(START_STAGE),$(if $(START_SKY),--defsym START_STAGE=4)) $(if $(START_SKY),--defsym START_SKY=1) $(if $(START_EXIT),--defsym START_EXIT=1) $(if $(START_ROOM),--defsym TEST_ROOM=$(START_ROOM)) $(if $(START_FNUM),--defsym TEST_FNUM=$(START_FNUM)) $(if $(START_W3),--defsym TEST_W3=1) $(if $(PAUSESHOT),--defsym PAUSESHOT=1) $(if $(BOSSHP),--defsym BOSSHP=$(BOSSHP)) $(if $(START_DOOR),--defsym START_DOOR=$(START_DOOR) $(if $(START_STAGE),,--defsym START_STAGE=0)) $(if $(START_HEALTH),--defsym START_HEALTH=$(START_HEALTH)) $(if $(START_END),--defsym START_END=1)
+ASFLAGS := -m68000 -I $(BUILD_DIR)/generated -I $(SRC_DIR) $(TARGET_FLAGS) $(if $(STEDGE),--defsym STEDGE=1) $(if $(W2FINE),--defsym W2FINE=1) $(if $(NOBEAM),--defsym NOBEAM=1) $(if $(NOSND),--defsym NOSND=1) $(if $(NOBH),--defsym NOBH=1) $(if $(PROF),--defsym PROF$(PROF)=1) $(if $(START_STAGE),--defsym START_STAGE=$(START_STAGE),$(if $(START_SKY),--defsym START_STAGE=4)) $(if $(START_SKY),--defsym START_SKY=1) $(if $(START_EXIT),--defsym START_EXIT=1) $(if $(START_ROOM),--defsym TEST_ROOM=$(START_ROOM)) $(if $(START_FNUM),--defsym TEST_FNUM=$(START_FNUM)) $(if $(START_W3),--defsym TEST_W3=1) $(if $(PAUSESHOT),--defsym PAUSESHOT=1) $(if $(BOSSHP),--defsym BOSSHP=$(BOSSHP)) $(if $(START_DOOR),--defsym START_DOOR=$(START_DOOR) $(if $(START_STAGE),,--defsym START_STAGE=0)) $(if $(START_HEALTH),--defsym START_HEALTH=$(START_HEALTH)) $(if $(START_END),--defsym START_END=1)
 LDFLAGS := -T link.ld -nostdlib -e _start
 
 # `make` makes one thing: the disk image. Everything on the way to it stays in build/obj.
@@ -73,11 +73,11 @@ $(OBJ): $(SOURCES) $(GENERATED)
 	@mkdir -p $(OBJ_DIR)
 	$(AS) $(ASFLAGS) $(PLAYFLAGS) -al=$(LISTING) -o $@ $(SRC_DIR)/main.s
 
-# The play build links the overlays (src/main.s: .text.ovlf, .text.ovls) to run in a hole in the code
+# The play build links the overlays (src/main.s: .text.ovlf, .text.ovls; w2enemy.s: .text.ovlw) to run in a hole in the code
 # (link_ovl.ld) and puts each into a file of DATA; the hole's size is the largest overlay's, found by a
 # first link with none. `make EMBED=1` links them in the program as link.ld does for the test builds.
-OVL_FILES := $(if $(EMBED),,$(DATA_DIR)/OVLF.DAT $(DATA_DIR)/OVLS.DAT)
-OVL_SIZE = $$($(TOOLCHAIN_PREFIX)objdump -h $(OBJ_DIR)/pass1.elf | $(PYTHON) -c "import sys; print(max([int(l.split()[2], 16) for l in sys.stdin if l.split()[1:2] in (['.ovlf'], ['.ovls'])] + [0]) + 1 & -2)")
+OVL_FILES := $(if $(EMBED),,$(DATA_DIR)/OVLF.DAT $(DATA_DIR)/OVLS.DAT $(DATA_DIR)/OVLW.DAT)
+OVL_SIZE = $$($(TOOLCHAIN_PREFIX)objdump -h $(OBJ_DIR)/pass1.elf | $(PYTHON) -c "import sys; print(max([int(l.split()[2], 16) for l in sys.stdin if l.split()[1:2] in (['.ovlf'], ['.ovls'], ['.ovlw'])] + [0]) + 1 & -2)")
 
 $(ELF): $(OBJ) link.ld link_ovl.ld
 ifeq ($(EMBED),)
@@ -98,6 +98,10 @@ $(DATA_DIR)/OVLF.DAT: $(ELF) $(TOOLS_DIR)/lzpack.py
 $(DATA_DIR)/OVLS.DAT: $(ELF) $(TOOLS_DIR)/lzpack.py
 	$(OBJCOPY) -O binary -j .ovls $< $(OBJ_DIR)/ovls.bin
 	$(PYTHON) $(TOOLS_DIR)/lzpack.py $(OBJ_DIR)/ovls.bin $@
+
+$(DATA_DIR)/OVLW.DAT: $(ELF) $(TOOLS_DIR)/lzpack.py
+	$(OBJCOPY) -O binary -j .ovlw $< $(OBJ_DIR)/ovlw.bin
+	$(PYTHON) $(TOOLS_DIR)/lzpack.py $(OBJ_DIR)/ovlw.bin $@
 
 $(PRG): $(BIN) $(TOOLS_DIR)/make_prg.py
 	$(PYTHON) $(TOOLS_DIR)/make_prg.py $< $@

@@ -18,6 +18,7 @@ SECTIONS
     *(.text.boot)
     *(.data*)
     *(.text)
+    *(.text.ovlw)
     *(.text.ovls)
     *(.text.ovlf)
     *(.text.late)

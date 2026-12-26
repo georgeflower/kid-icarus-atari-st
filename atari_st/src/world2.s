@@ -39,11 +39,11 @@ w2_off: clr.w   V_W2(%a5)
 
 | ---- a stage begins ($9A08) ------------------------------------------------------------------------
 w2_start:
+        moveq   #26,%d0                         | the overlay: World 2's enemies, or the sky's code
         tst.b   V_SKYMODE(%a5)
         beq.s   0f
         moveq   #22,%d0
-        bsr     ovl_load
-0:
+0:      bsr     ovl_load
         far     stage_table,%a3
         add.l   #w2_table-stage_table,%a3
         move.w  V_STAGE(%a5),%d0

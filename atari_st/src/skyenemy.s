@@ -1297,4 +1297,6 @@ sky_dying_noscroll:
 sky_boss_damage:
         .byte   1,2,3,4,5,6,6,6
         .even
+        .include "skytab.s"                     | (Medusa's tables: only the sky reads them)
+        .even
         .text
